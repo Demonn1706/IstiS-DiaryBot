@@ -1,0 +1,6 @@
+name = "istis-diary-monitor"
+main = "src/index.js"
+compatibility_date = "2026-12-02"
+
+[observability]
+enabled = true

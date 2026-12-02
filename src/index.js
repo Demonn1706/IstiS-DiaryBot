@@ -8,6 +8,10 @@ export default {
       return json({ ok: true, service: "IstiS Diary Bot", status: "running" });
     }
 
+    if (request.method === "GET" && url.pathname === "/health") {
+      return healthCheck(env);
+    }
+
     if (request.method === "GET" && url.pathname === "/setup") {
       return setupWebhook(url, env);
     }
@@ -129,4 +133,38 @@ function json(data, status = 200) {
     status,
     headers: { "content-type": "application/json; charset=utf-8" }
   });
+}
+
+
+async function healthCheck(env) {
+  const configured = {
+    telegram_bot_token: Boolean(env.TELEGRAM_BOT_TOKEN),
+    webhook_secret: Boolean(env.WEBHOOK_SECRET),
+    setup_key: Boolean(env.SETUP_KEY),
+    telegram_user_id: Boolean(env.TELEGRAM_USER_ID)
+  };
+
+  if (!env.TELEGRAM_BOT_TOKEN) {
+    return json({ ok: false, service: "IstiS Diary Bot", configured, telegram_api: "not_checked" }, 503);
+  }
+
+  try {
+    const info = await telegram(env, "getWebhookInfo", {});
+    const webhook = info.result || {};
+    return json({
+      ok: true,
+      service: "IstiS Diary Bot",
+      configured,
+      telegram_api: "connected",
+      webhook: {
+        configured: Boolean(webhook.url),
+        url: webhook.url || null,
+        pending_update_count: webhook.pending_update_count ?? 0,
+        last_error_date: webhook.last_error_date ?? null,
+        last_error_message: webhook.last_error_message ?? null
+      }
+    });
+  } catch {
+    return json({ ok: false, service: "IstiS Diary Bot", configured, telegram_api: "error", webhook: null }, 502);
+  }
 }

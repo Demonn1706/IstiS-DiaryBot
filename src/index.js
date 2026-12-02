@@ -81,7 +81,7 @@ async function handleTelegramUpdate(request, env) {
     return new Response("OK");
   }
 
-  const command = message.text.trim().split(/\\s+/)[0].split("@")[0].toLowerCase();
+  const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
   let reply;
 
   switch (command) {
@@ -104,7 +104,6 @@ async function handleTelegramUpdate(request, env) {
       text: reply
     });
   } catch {
-    // Telegram will retry webhook updates if an error is returned.
     return new Response("Telegram delivery failed", { status: 502 });
   }
 

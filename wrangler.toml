@@ -2,5 +2,8 @@ name = "istis-diary-monitor"
 main = "src/index.js"
 compatibility_date = "2026-12-02"
 
+[vars]
+TELEGRAM_USER_ID = "9204551895"
+
 [observability]
 enabled = true

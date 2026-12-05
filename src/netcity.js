@@ -579,11 +579,13 @@ async function sendDiaryNotifications(env, chatId, events) {
     console.error("Telegram notification error:", error?.message ?? "unknown error");
   }
 
-  try {
-    const { sendWebPushNotifications } = await import("./push.js");
-    await sendWebPushNotifications(env, events);
-  } catch (error) {
-    console.warn("Web push notification error:", error?.message ?? "unknown error");
+  if (String(chatId) === String(env.TELEGRAM_USER_ID)) {
+    try {
+      const { sendWebPushNotifications } = await import("./push.js");
+      await sendWebPushNotifications(env, events);
+    } catch (error) {
+      console.warn("Web push notification error:", error?.message ?? "unknown error");
+    }
   }
 }
 
@@ -648,9 +650,7 @@ export async function runDiaryMonitor(env) {
       try { await sendTelegramText(env, user.chatId, "⚠️ Не удалось проверить дневник. Проверь доступ к аккаунту или подключи его заново командой /start."); } catch {}
     }
   }
-  if (!users.length) {
-    try { await monitorLegacyOwner(env); }
-    catch (error) { console.error("Legacy diary monitor failed:", error?.message ?? "unknown error"); }
-  }
+  try { await monitorLegacyOwner(env); }
+  catch (error) { console.error("Legacy diary monitor failed:", error?.message ?? "unknown error"); }
   return { monitoredUsers: users.length, results };
 }

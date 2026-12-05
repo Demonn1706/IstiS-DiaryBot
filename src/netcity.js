@@ -908,7 +908,7 @@ async function monitorLegacyOwner(env) {
   if (!env.NETCITY_LOGIN || !env.NETCITY_PASSWORD || !env.TELEGRAM_USER_ID) return null;
   const ownerId = String(env.TELEGRAM_USER_ID);
   const userResponse = await multiStateRequest(env, "/user?id=" + encodeURIComponent(ownerId), "GET");
-  if (userResponse.user?.active || userResponse.user?.deletedAt) return null;
+  if (userResponse.user?.encryptedCredentials || userResponse.user?.deletedAt) return null;
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
   const previousResponse = await stub.fetch("https://diary-state/snapshot");
   const previous = previousResponse.ok ? await previousResponse.json() : null;
@@ -975,8 +975,11 @@ export async function runDiaryMonitor(env) {
   catch (error) { console.error("Legacy diary monitor failed:", error?.message ?? "unknown error"); }
   const ownerId = String(env.TELEGRAM_USER_ID ?? "");
   if (ownerId && env.NETCITY_LOGIN && env.NETCITY_PASSWORD && !users.some(user => String(user.userId) === ownerId)) {
-    try { await deliverDueReminders(env, { userId: ownerId, chatId: ownerId }); }
-    catch (error) { console.warn("Legacy owner reminder scan failed:", error?.message ?? "unknown error"); }
+    const ownerRecord = await multiStateRequest(env, "/user?id=" + encodeURIComponent(ownerId), "GET");
+    if (!ownerRecord.user?.encryptedCredentials && !ownerRecord.user?.deletedAt) {
+      try { await deliverDueReminders(env, { userId: ownerId, chatId: ownerId }); }
+      catch (error) { console.warn("Legacy owner reminder scan failed:", error?.message ?? "unknown error"); }
+    }
   }
   return { monitoredUsers: users.length, results };
 }

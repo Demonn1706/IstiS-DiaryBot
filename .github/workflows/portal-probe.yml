@@ -38,6 +38,9 @@ jobs:
               console.log("status:", response.status, "final:", response.url);
               console.log("content-type:", response.headers.get("content-type"));
               console.log("body-length:", body.length);
+              if (path === "/webapi/logindata") {
+                try { console.log("server-version:", JSON.parse(body).version); } catch {}
+              }
 
               if (path === "/" || path.includes("studentdiary")) {
                 const title = body.match(new RegExp("<title[^>]*>(.*?)</title>", "is"));
@@ -50,7 +53,7 @@ jobs:
                   const parsed = JSON.parse(body);
                   if (Array.isArray(parsed)) {
                     console.log("json-array-length:", parsed.length);
-                    console.log("first-item-keys:", JSON.stringify(Object.keys(parsed[0] ?? {})));
+                    console.log("schools:", JSON.stringify(parsed.map(({ id, name, shortName, cityId, provinceId }) => ({ id, name, shortName, cityId, provinceId }))));
                   } else {
                     console.log("json-keys:", JSON.stringify(Object.keys(parsed ?? {})));
                     console.log("safe-fields:", JSON.stringify(Object.fromEntries(

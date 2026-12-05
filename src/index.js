@@ -209,7 +209,7 @@ const USER_COMMANDS = [
 async function configureBotProfile(env) {
   const profileCalls = [
     ["setMyName", { name: "IstiS | Электронный дневник" }],
-    ["setMyDescription", { description: "IstiS — персональный помощник для учебного дневника. Уведомления об оценках, точках и пропусках, история, расписание, задания и статистика. Вопросы и поддержка: @kodirovchhik" }],
+    ["setMyDescription", { description: "IstiS — персональный помощник для учебного дневника. Оценки, точки, пропуски, история, расписание, задания, статистика и почта Сетевого города. Вопросы и поддержка: @kodirovchhik" }],
     ["setMyShortDescription", { short_description: "Оценки, посещаемость и расписание. Поддержка: @kodirovchhik" }]
   ];
   for (const [method, payload] of profileCalls) {
@@ -592,7 +592,7 @@ function buildMailMessageScreen(message, folder, page) {
     for (const item of attachments) lines.push("📎 " + escapeHtml(item.name || item.fileName || "Файл"));
   }
   const keyboard = [];
-  if (message?.mailBox !== "Sent" && message?.mailBox !== "Deleted" && message?.noReply !== true) {
+  if (folder === "Inbox" && message?.noReply !== true) {
     keyboard.push([{ text: "↩️ Ответить", callback_data: "e|reply|" + message.id }]);
   }
   keyboard.push([{ text: "← К списку писем", callback_data: "e|folder|" + folder + "|" + page }]);
@@ -1210,6 +1210,7 @@ async function handleTelegramUpdate(request, env) {
           "• новые оценки, точки и пропуски\n" +
           "• история и статистика успеваемости\n" +
           "• расписание и домашние задания\n" +
+          "• внутренняя почта Сетевого города\n" +
           "• личные напоминания и настройки уведомлений\n\n" +
           "━━━━━━━━━━━━━━━━━━\n" +
           "ПОДКЛЮЧЕНИЕ ДНЕВНИКА\n" +

@@ -169,7 +169,9 @@ const USER_COMMANDS = [
   { command: "reminders", description: "Мои напоминания" },
   { command: "export", description: "Экспорт данных в CSV" },
   { command: "delete", description: "Удалить дневник и данные" },
-  { command: "contact", description: "Связаться с администратором" },
+  { command: "contact", description: "Контакты поддержки" },
+  { command: "admin", description: "Написать администратору" },
+  { command: "close", description: "Закрыть обращение" },
   { command: "help", description: "Помощь и список команд" }
 ];
 
@@ -192,7 +194,7 @@ async function configureBotProfile(env) {
   if (env.TELEGRAM_USER_ID) {
     try {
       await telegram(env, "setMyCommands", {
-        commands: [...USER_COMMANDS, { command: "admin", description: "Панель администратора" }, { command: "broadcast", description: "Объявление пользователям" }],
+        commands: [...USER_COMMANDS.filter(item => item.command !== "admin"), { command: "admin", description: "Панель администратора" }, { command: "tickets", description: "Обращения пользователей" }, { command: "broadcast", description: "Объявление пользователям" }],
         scope: { type: "chat", chat_id: Number(env.TELEGRAM_USER_ID) }
       });
     } catch (error) { console.warn("Admin commands update failed:", error?.message ?? "unknown error"); }
@@ -705,6 +707,76 @@ async function handleReminderCallback(callback, env) {
   await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
 }
 
+async function supportRequest(stub, method, body = {}, query = "") {
+  return stub.fetch("https://diary-state/support" + query, {
+    method,
+    ...(method === "POST" ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})
+  });
+}
+
+async function notifyAdminAboutTicket(env, ticket, isNew = false) {
+  if (!env.TELEGRAM_USER_ID) return;
+  const last = ticket.messages[ticket.messages.length - 1];
+  const text = (isNew ? "📩 <b>Новое обращение</b>" : "💬 <b>Новое сообщение</b>") +
+    "\n\n<b>Тикет:</b> #" + ticket.id +
+    "\n<b>Пользователь:</b> " + escapeHtml(ticket.username || "Пользователь") +
+    "\n<b>Telegram ID:</b> <code>" + escapeHtml(ticket.userId) + "</code>\n\n" +
+    "<b>Текст:</b>\n" + escapeHtml(last?.text || "").slice(0, 3000);
+  await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text, parse_mode: "HTML",
+    reply_markup: { inline_keyboard: [[
+      { text: "↩️ Ответить", callback_data: "t|reply|" + ticket.id },
+      { text: "🔒 Закрыть", callback_data: "t|close|" + ticket.id }
+    ]] } });
+}
+
+async function buildSupportTicketsScreen(stub) {
+  const response = await supportRequest(stub, "GET");
+  const tickets = (await response.json()).tickets ?? [];
+  const open = tickets.filter(ticket => ticket.status === "open").sort((a,b)=>b.id-a.id);
+  const lines = ["📨 <b>Обращения пользователей</b>", "", "Открытых тикетов: <b>" + open.length + "</b>"];
+  const keyboard = [];
+  for (const ticket of open.slice(0, 20)) {
+    lines.push("• #" + ticket.id + " — " + escapeHtml(ticket.username || ticket.userId) + " · сообщений: " + ticket.messages.length);
+    keyboard.push([{ text: "#" + ticket.id + " · " + String(ticket.username || ticket.userId).slice(0, 28), callback_data: "t|open|" + ticket.id }]);
+  }
+  if (!open.length) lines.push("Открытых обращений пока нет.");
+  keyboard.push([{ text: "🔄 Обновить", callback_data: "t|list" }]);
+  return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
+}
+
+async function handleSupportCallback(callback, env) {
+  if (String(callback.from?.id ?? "") !== String(env.TELEGRAM_USER_ID)) {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." }); return;
+  }
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const [, action, rawId] = String(callback.data ?? "").split("|");
+  if (action === "list") {
+    const screen = await buildSupportTicketsScreen(stub);
+    await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup });
+  } else {
+    const response = await supportRequest(stub, "GET", {}, "?ticketId=" + encodeURIComponent(rawId));
+    const ticket = (await response.json()).ticket;
+    if (!ticket) { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Тикет не найден." }); return; }
+    if (action === "reply") {
+      await supportRequest(stub, "POST", { action: "setAdminReply", ticketId: ticket.id });
+      await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id,
+        text: "↩️ Ответ на тикет <b>#" + ticket.id + "</b>\n\nОтправь следующим сообщением текст ответа пользователю.", parse_mode: "HTML" });
+    } else if (action === "close") {
+      await supportRequest(stub, "POST", { action: "close", ticketId: ticket.id });
+      await telegram(env, "sendMessage", { chat_id: ticket.chatId, text: "🔒 Обращение #" + ticket.id + " закрыто администратором. Если понадобится помощь, снова напиши /admin." });
+      await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "🔒 Тикет #" + ticket.id + " закрыт." });
+    } else if (action === "open") {
+      const lines = ["📨 <b>Тикет #" + ticket.id + "</b>", "Статус: " + (ticket.status === "open" ? "🟢 открыт" : "🔒 закрыт"),
+        "Пользователь: " + escapeHtml(ticket.username || ticket.userId), "Telegram ID: <code>" + escapeHtml(ticket.userId) + "</code>", ""];
+      for (const item of ticket.messages.slice(-12)) lines.push((item.from === "admin" ? "👨‍💻 Администратор" : "👤 Пользователь") + " · " + new Date(item.at).toLocaleString("ru-RU"), escapeHtml(item.text), "");
+      const buttons = ticket.status === "open" ? [[{ text: "↩️ Ответить", callback_data: "t|reply|" + ticket.id }, { text: "🔒 Закрыть", callback_data: "t|close|" + ticket.id }]] : [];
+      buttons.push([{ text: "← К обращениям", callback_data: "t|list" }]);
+      await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: lines.join("\n").slice(0, 3900), parse_mode: "HTML", reply_markup: { inline_keyboard: buttons } });
+    }
+  }
+  await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+}
+
 async function handleTelegramUpdate(request, env) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET || !env.DIARY_STATE) {
     return new Response("Bot is not configured", { status: 503 });
@@ -721,6 +793,7 @@ async function handleTelegramUpdate(request, env) {
     else if (callbackData.startsWith("a|")) await handleAdminCallback(update.callback_query, env);
     else if (callbackData.startsWith("r|")) await handleReminderCallback(update.callback_query, env);
     else if (callbackData.startsWith("b|")) await handleBroadcastCallback(update.callback_query, env);
+    else if (callbackData.startsWith("t|")) await handleSupportCallback(update.callback_query, env);
     else await handleJournalCallback(update.callback_query, env);
     return new Response("OK");
   }
@@ -733,6 +806,41 @@ async function handleTelegramUpdate(request, env) {
   const isAdmin = userId === String(env.TELEGRAM_USER_ID);
   const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const plainText = !message.text.trim().startsWith("/");
+  if (isAdmin && plainText) {
+    const pending = await supportRequest(stub, "GET", {}, "?adminReply=1");
+    const ticketId = (await pending.json()).adminReplyTicketId;
+    if (ticketId) {
+      const ticketResult = await supportRequest(stub, "GET", {}, "?ticketId=" + encodeURIComponent(ticketId));
+      const ticket = (await ticketResult.json()).ticket;
+      await supportRequest(stub, "POST", { action: "clearAdminReply" });
+      if (ticket?.status === "open") {
+        await supportRequest(stub, "POST", { action: "append", ticketId, from: "admin", text: message.text.trim() });
+        await telegram(env, "sendMessage", { chat_id: ticket.chatId, text: "👨‍💻 Ответ администратора · тикет #" + ticket.id + "\n\n" + message.text.trim().slice(0, 3500) });
+        await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ Ответ отправлен по тикету #" + ticket.id + "." });
+      } else await telegram(env, "sendMessage", { chat_id: chatId, text: "Тикет закрыт или не найден. Открой /tickets." });
+      return new Response("OK");
+    }
+  }
+  if (!isAdmin && plainText) {
+    const modeResult = await supportRequest(stub, "GET", {}, "?userMode=" + encodeURIComponent(userId));
+    const waiting = (await modeResult.json()).waitingForMessage;
+    const activeResult = await supportRequest(stub, "GET", {}, "?userId=" + encodeURIComponent(userId));
+    const activeTicket = (await activeResult.json()).ticket;
+    if (waiting || activeTicket) {
+      const resultResponse = await supportRequest(stub, "POST", waiting
+        ? { action: "create", userId, chatId, username, text: message.text.trim() }
+        : { action: "append", ticketId: activeTicket.id, from: "user", text: message.text.trim() });
+      const result = await resultResponse.json();
+      if (result.ticket) {
+        await supportRequest(stub, "POST", { action: "setUserMode", userId, waiting: false });
+        await notifyAdminAboutTicket(env, result.ticket, Boolean(result.created));
+        await telegram(env, "sendMessage", { chat_id: chatId, text: (result.created ? "✅ Обращение создано." : "📨 Сообщение добавлено в обращение.") +
+          "\nНомер тикета: #" + result.ticket.id + "\nАдминистратор ответит сюда. Продолжай переписку обычными сообщениями. Для завершения используй /close." });
+      }
+      return new Response("OK");
+    }
+  }
   let reply = "";
   let replyMarkup = null;
   let parseMode = null;
@@ -769,11 +877,40 @@ async function handleTelegramUpdate(request, env) {
         break;
       }
       case "/contact":
-        reply = "✦ IstiS | СВЯЗЬ С АДМИНИСТРАТОРОМ\n\n" +
-          "Если у тебя возник вопрос, проблема с подключением или есть предложение по улучшению сервиса — напиши администратору.\n\n" +
-          "Контакт для связи: @kodirovchhik\n" +
-          "Открыть чат: https://t.me/kodirovchhik";
+        reply = "Для обращения в поддержку используй /admin — бот создаст тикет и передаст сообщение администратору.\\nТакже можно написать напрямую: @kodirovchhik";
         break;
+      case "/admin": {
+        if (isAdmin) {
+          const screen = await buildAdminScreen(stub);
+          reply = screen.text; replyMarkup = screen.reply_markup; parseMode = "HTML";
+        } else {
+          await supportRequest(stub, "POST", { action: "setUserMode", userId, waiting: true });
+          const activeResult = await supportRequest(stub, "GET", {}, "?userId=" + encodeURIComponent(userId));
+          const activeTicket = (await activeResult.json()).ticket;
+          reply = activeTicket
+            ? "📨 У тебя открыт тикет #" + activeTicket.id + ". Напиши сообщение — я передам его администратору."
+            : "✦ IstiS | ПОДДЕРЖКА\\n\\nНапиши следующим сообщением, с чем нужна помощь. Я создам тикет с уникальным номером и передам его администратору. Ответ придёт сюда.";
+        }
+        break;
+      }
+      case "/close": {
+        if (isAdmin) { reply = "Закрывай обращения кнопкой в карточке тикета."; break; }
+        const activeResult = await supportRequest(stub, "GET", {}, "?userId=" + encodeURIComponent(userId));
+        const activeTicket = (await activeResult.json()).ticket;
+        if (!activeTicket) reply = "У тебя нет открытого обращения.";
+        else {
+          await supportRequest(stub, "POST", { action: "close", ticketId: activeTicket.id });
+          if (env.TELEGRAM_USER_ID) await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "🔒 Пользователь закрыл тикет #" + activeTicket.id + "\\n" + (activeTicket.username || activeTicket.userId) });
+          reply = "🔒 Тикет #" + activeTicket.id + " закрыт. Чтобы обратиться снова, напиши /admin.";
+        }
+        break;
+      }
+      case "/tickets": {
+        if (!isAdmin) { reply = "Команда доступна только администратору."; break; }
+        const screen = await buildSupportTicketsScreen(stub);
+        reply = screen.text; replyMarkup = screen.reply_markup; parseMode = "HTML";
+        break;
+      }
       case "/help":
         reply = "✦ IstiS | СПРАВОЧНЫЙ ЦЕНТР\n\n" +
           "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/homework — домашние задания\n\n" +
@@ -782,7 +919,7 @@ async function handleTelegramUpdate(request, env) {
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
           "Мониторинг проверяет изменения автоматически. Уведомления отправляются только владельцу подключённого дневника.\n\n" +
           "ВОПРОСЫ И ПОДДЕРЖКА\n/contact — связаться с администратором\nTelegram: @kodirovchhik";
-        if (isAdmin) reply += "\n/admin — панель администратора\n/broadcast — объявление всем пользователям";
+        if (isAdmin) reply += "\n/admin — панель администратора\n/tickets — обращения пользователей\n/broadcast — объявление всем пользователям";
         break;
       case "/journal": {
         // Refresh Telegram's allowed update types so inline-button callbacks reach this Worker.
@@ -921,17 +1058,6 @@ async function handleTelegramUpdate(request, env) {
         await stub.fetch("https://diary-state/broadcast-pending", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text.slice(0, 3000) }) });
         reply = "📢 <b>Подтвердить рассылку?</b>\n\nПолучателей: активные подключённые пользователи.\n\n" + escapeHtml(text.slice(0, 2500));
         replyMarkup = { inline_keyboard: [[{ text: "✅ Отправить всем", callback_data: "b|confirm" }, { text: "Отмена", callback_data: "b|cancel" }]] };
-        parseMode = "HTML";
-        break;
-      }
-      case "/admin": {
-        if (!isAdmin) {
-          reply = "Эта команда доступна только администратору.";
-          break;
-        }
-        const screen = await buildAdminScreen(stub);
-        reply = screen.text;
-        replyMarkup = screen.reply_markup;
         parseMode = "HTML";
         break;
       }

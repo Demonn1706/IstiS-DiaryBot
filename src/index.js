@@ -770,19 +770,22 @@ async function buildAdminScreen(stub) {
   const weekAgo = Date.now() - 7*24*60*60*1000;
   const recent = connected.filter(user=>Number(user.createdAt)>=weekAgo).length;
   const errors = active.filter(user=>user.lastError).length;
+  const checked = active.filter(user=>user.lastSuccessAt).length;
   const eventsResponse = await stub.fetch("https://diary-state/admin-events");
   const events = (await eventsResponse.json()).events ?? [];
   const eventLabels = { connected: "подключил дневник", deleted: "удалил дневник", paused: "мониторинг на паузе", resumed: "мониторинг возобновлён" };
-  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"С ошибками последней проверки: "+errors,"","<b>Последние события:</b>"];
+  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"Успешно проверены: "+checked,"С ошибками последней проверки: "+errors,"","<b>Последние события:</b>"];
   for (const event of events.slice(-8).reverse()) lines.push("• "+escapeHtml(event.username || event.userId)+" — "+(eventLabels[event.type] || event.type)+" ("+new Date(event.at).toLocaleString("ru-RU")+")");
   if (!events.length) lines.push("Пока событий нет.");
-  lines.push("", "<b>Пользователи:</b>");
+  lines.push("", "<b>Пользователи (последние проверки):</b>");
   const keyboard = [];
   for (const user of connected.slice(-15).reverse()) {
     const status = user.active ? "🟢" : "⏸";
-    const detail = user.lastError ? "ошибка" : user.lastCheckedAt ? "проверен" : "ожидает";
+    const detail = user.lastError ? "ошибка" : user.lastSuccessAt ? "проверен" : "ожидает проверки";
     lines.push(status+" "+escapeHtml(user.username || user.userId)+" — "+detail);
-    if (user.encryptedCredentials !== undefined) {} 
+    lines.push("   Последняя попытка: "+(user.lastCheckedAt ? new Date(user.lastCheckedAt).toLocaleString("ru-RU") : "ещё не было"));
+    lines.push("   Успешная проверка: "+(user.lastSuccessAt ? new Date(user.lastSuccessAt).toLocaleString("ru-RU") : "пока не было"));
+    if (user.lastError) lines.push("   ⚠️ Ошибка ("+(user.consecutiveErrors ?? 1)+" подряд): "+escapeHtml(user.lastError));
     keyboard.push([{ text: (user.active ? "⏸ Пауза " : "▶️ Включить ") + String(user.username || user.userId).slice(0,24), callback_data: "a|toggle|" + user.userId }]);
   }
   keyboard.push([{ text: "📨 Обращения пользователей", callback_data: "t|list" }]);

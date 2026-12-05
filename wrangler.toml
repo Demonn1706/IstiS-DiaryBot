@@ -1,9 +1,22 @@
 name = "istis-diary-monitor"
 main = "src/index.js"
 compatibility_date = "2026-12-02"
+compatibility_flags = ["nodejs_compat"]
 
 [vars]
 TELEGRAM_USER_ID = "9204551895"
+NETCITY_SCHOOL_ID = "2"
 
 [observability]
 enabled = true
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[durable_objects.bindings]]
+name = "DIARY_STATE"
+class_name = "DiaryState"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["DiaryState"]

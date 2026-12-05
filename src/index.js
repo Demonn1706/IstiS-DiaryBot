@@ -31,7 +31,7 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runDiaryMonitor(env).catch(error => {
+    ctx.waitUntil(runDiaryMonitor(env, controller.scheduledTime).catch(error => {
       console.error("Diary monitor failed:", error?.message ?? "unknown error");
     }));
   }

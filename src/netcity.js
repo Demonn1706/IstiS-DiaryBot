@@ -47,7 +47,7 @@ export class DiaryState {
 
     if (path === "/users" && request.method === "GET") {
       const users = await this.state.storage.get("users") ?? {};
-      return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount, encryptedCredentials }) => ({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount, hasCredentials: Boolean(encryptedCredentials) })) });
+      return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastSuccessAt, lastErrorAt, consecutiveErrors, lastError, lastEventCount, encryptedCredentials }) => ({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastSuccessAt, lastErrorAt, consecutiveErrors, lastError, lastEventCount, hasCredentials: Boolean(encryptedCredentials) })) });
     }
 
     if (path === "/admin-events" && request.method === "GET") {
@@ -201,7 +201,15 @@ export class DiaryState {
       const users = await this.state.storage.get("users") ?? {};
       if (!users[userId]) return Response.json({ ok: false }, { status: 404 });
       users[userId].lastCheckedAt = Number(body.lastCheckedAt ?? Date.now());
-      users[userId].lastError = body.lastError ? String(body.lastError).slice(0, 180) : null;
+      if (body.lastError) {
+        users[userId].lastError = String(body.lastError).slice(0, 300);
+        users[userId].lastErrorAt = users[userId].lastCheckedAt;
+        users[userId].consecutiveErrors = Number(users[userId].consecutiveErrors ?? 0) + 1;
+      } else {
+        users[userId].lastError = null;
+        users[userId].lastSuccessAt = users[userId].lastCheckedAt;
+        users[userId].consecutiveErrors = 0;
+      }
       users[userId].lastErrorNotified = body.lastError
         ? Boolean(body.lastErrorNotified ?? users[userId].lastErrorNotified)
         : false;
@@ -1017,9 +1025,8 @@ async function monitorUser(env, user) {
   current.scheduleFetchedAt = previous?.scheduleFetchedAt ?? null;
   current.scheduleError = previous?.scheduleError ?? "Обновление расписания временно приостановлено: NetCity отклоняет запрос.";
 
-  current.scheduleChangePending = Boolean(previous?.scheduleChangePending) ||
-    Boolean(includeSchedule && previous?.schedule?.length && current.schedule?.length &&
-      scheduleSignature(previous.schedule) !== scheduleSignature(current.schedule));
+  // Schedule polling is intentionally separate from the 10-minute grade monitor.
+  current.scheduleChangePending = Boolean(previous?.scheduleChangePending);
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(user.userId), "GET");
   const preferences = preferencesResult.preferences ?? defaultUserPreferences();
   if (!previous) {
@@ -1137,9 +1144,8 @@ async function monitorLegacyOwner(env) {
   current.scheduleFetchedAt = previous?.scheduleFetchedAt ?? null;
   current.scheduleError = previous?.scheduleError ?? "Обновление расписания временно приостановлено: NetCity отклоняет запрос.";
 
-  current.scheduleChangePending = Boolean(previous?.scheduleChangePending) ||
-    Boolean(includeSchedule && previous?.schedule?.length && current.schedule?.length &&
-      scheduleSignature(previous.schedule) !== scheduleSignature(current.schedule));
+  // Schedule polling is intentionally separate from the 10-minute grade monitor.
+  current.scheduleChangePending = Boolean(previous?.scheduleChangePending);
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(ownerId), "GET");
   const preferences = preferencesResult.preferences ?? defaultUserPreferences();
   if (!previous) {

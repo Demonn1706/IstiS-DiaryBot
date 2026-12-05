@@ -1,4 +1,4 @@
-import { runDiaryMonitor, DiaryState, validateDiaryCredentials } from "./netcity.js";
+import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage } from "./netcity.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
@@ -188,6 +188,7 @@ const USER_COMMANDS = [
   { command: "today", description: "Мой учебный день" },
   { command: "schedule", description: "Расписание занятий" },
   { command: "homework", description: "Домашние задания" },
+  { command: "mail", description: "Почта Сетевого города" },
   { command: "stats", description: "Успеваемость и статистика" },
   { command: "settings", description: "Настройки уведомлений" },
   { command: "remind", description: "Создать напоминание" },
@@ -448,6 +449,7 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
   const keyboard = [
     [{text:"🗓 Мой день",callback_data:"m|today"},{text:"📅 Расписание",callback_data:"m|schedule"}],
     [{text:"📘 Задания",callback_data:"m|homework"},{text:"🗂 Планировщик",callback_data:"m|plan"}],
+    [{text:"✉️ Почта NetCity",callback_data:"m|mail"}],
     [{text:"📚 История",callback_data:"m|journal"},{text:"📊 Успеваемость",callback_data:"m|stats"}],
     [{text:"⚙️ Настройки",callback_data:"m|settings"},{text:"⏰ Напоминания",callback_data:"m|reminders"}],
     [{text:"➕ Создать напоминание",callback_data:"m|remind"}]
@@ -518,6 +520,80 @@ async function buildReminderScreen(env, userId) {
   return {text:lines.join("\n").slice(0,3900),reply_markup:{inline_keyboard:keyboard}};
 }
 
+
+async function getMailDraftState(stub, userId, method = "GET", draft = null) {
+  const response = await stub.fetch("https://diary-state/mail-draft?userId=" + encodeURIComponent(userId), {
+    method,
+    headers: draft ? { "Content-Type": "application/json" } : undefined,
+    body: draft ? JSON.stringify(draft) : undefined
+  });
+  if (!response.ok) throw new Error("Не удалось сохранить черновик почты.");
+  return method === "GET" ? response.json() : null;
+}
+
+function mailFolderLabel(folder) {
+  return ({ Inbox: "Входящие", Sent: "Отправленные", Draft: "Черновики", Deleted: "Удалённые" })[folder] ?? "Входящие";
+}
+
+async function buildMailFolderScreen(env, userId, folder = "Inbox", page = 1) {
+  const result = await fetchMailList(env, userId, folder, page, 10);
+  const rows = result.rows ?? [];
+  const pageNumber = Number(result.page ?? page);
+  const pageCount = Math.max(1, Math.ceil(Number(result.totalItems ?? 0) / 10));
+  const lines = [
+    "◆ <b>ISTIS</b>  <i>· ПОЧТА NETCITY</i>", "━━━━━━━━━━━━━━━━━━", "",
+    "✉️ <b>" + mailFolderLabel(folder).toUpperCase() + "</b>",
+    "Писем: <b>" + Number(result.totalItems ?? rows.length) + "</b> · Страница " + pageNumber + "/" + pageCount, ""
+  ];
+  const keyboard = [[
+    { text: (folder === "Inbox" ? "✓ " : "") + "Входящие", callback_data: "e|folder|Inbox|1" },
+    { text: (folder === "Sent" ? "✓ " : "") + "Отправленные", callback_data: "e|folder|Sent|1" }
+  ],[
+    { text: (folder === "Draft" ? "✓ " : "") + "Черновики", callback_data: "e|folder|Draft|1" },
+    { text: (folder === "Deleted" ? "✓ " : "") + "Удалённые", callback_data: "e|folder|Deleted|1" }
+  ]];
+  if (!rows.length) lines.push("В этой папке пока нет сообщений.");
+  for (const row of rows) {
+    const unread = (result.unreadIds ?? []).includes(String(row.id));
+    const sender = String(row.author ?? row.toNames ?? "Без имени");
+    const subject = String(row.subject ?? "Без темы");
+    const sent = String(row.sent ?? "").replace("T", " ").slice(0, 16);
+    lines.push((unread ? "🔵 " : "• ") + "<b>" + escapeHtml(subject) + "</b>");
+    lines.push("   " + escapeHtml(sender) + (sent ? " · " + escapeHtml(sent) : ""));
+    keyboard.push([{ text: (unread ? "● " : "") + subject.slice(0, 42), callback_data: "e|open|" + row.id + "|" + folder + "|" + pageNumber }]);
+  }
+  const nav = [];
+  if (pageNumber > 1) nav.push({ text: "← Новее", callback_data: "e|folder|" + folder + "|" + (pageNumber - 1) });
+  if (pageNumber < pageCount) nav.push({ text: "Старее →", callback_data: "e|folder|" + folder + "|" + (pageNumber + 1) });
+  if (nav.length) keyboard.push(nav);
+  keyboard.push([{ text: "✉️ Новое письмо", callback_data: "e|new" }],[{ text: "⌂ Главный экран", callback_data: "m|home" }]);
+  return { text: lines.join("\n").slice(0, 3900), reply_markup: { inline_keyboard: keyboard } };
+}
+
+function buildMailMessageScreen(message, folder, page) {
+  const author = message?.author?.name ?? message?.authorName ?? "Не указан";
+  const sent = String(message?.sent ?? "").replace("T", " ").slice(0, 16);
+  const lines = [
+    "◆ <b>ISTIS</b>  <i>· ПРОСМОТР ПИСЬМА</i>", "━━━━━━━━━━━━━━━━━━", "",
+    "<b>Тема:</b> " + escapeHtml(message?.subject || "Без темы"),
+    "<b>От:</b> " + escapeHtml(author),
+    "<b>Кому:</b> " + escapeHtml(message?.toNames || "—"),
+    "<b>Дата:</b> " + escapeHtml(sent || "—"), "", "<b>Сообщение</b>",
+    escapeHtml(message?.text || "Текст сообщения пуст.")
+  ];
+  const attachments = message?.fileAttachments ?? [];
+  if (attachments.length) {
+    lines.push("", "<b>Вложения</b>");
+    for (const item of attachments) lines.push("📎 " + escapeHtml(item.name || item.fileName || "Файл"));
+  }
+  const keyboard = [];
+  if (message?.mailBox !== "Sent" && message?.mailBox !== "Deleted" && message?.noReply !== true) {
+    keyboard.push([{ text: "↩️ Ответить", callback_data: "e|reply|" + message.id }]);
+  }
+  keyboard.push([{ text: "← К списку писем", callback_data: "e|folder|" + folder + "|" + page }]);
+  return { text: lines.join("\n").slice(0, 3900), reply_markup: { inline_keyboard: keyboard } };
+}
+
 async function handleMenuCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
   const message = callback.message;
@@ -534,6 +610,7 @@ async function handleMenuCallback(callback, env) {
     else if (action==="tomorrow") screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
     else if (action==="schedule") screen = {text:snapshot?buildScheduleText(snapshot,"week"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
     else if (action==="homework") screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    else if (action==="mail") screen = await buildMailFolderScreen(env,userId,"Inbox",1);
     else if (action==="journal") screen = snapshot?buildJournalScreen(snapshot,"dates",0,"all"):{text:"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
     else if (action==="stats") screen = {text:snapshot?buildStatsText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
     else if (action==="settings") screen = buildSettingsScreen(await loadPreferences(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")),userId),snapshot);
@@ -949,7 +1026,8 @@ async function handleTelegramUpdate(request, env) {
   try { update = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
   if (update.callback_query) {
     const callbackData = String(update.callback_query.data ?? "");
-    if (callbackData.startsWith("s|")) await handleSettingsCallback(update.callback_query, env);
+    if (callbackData.startsWith("e|")) await handleMailCallback(update.callback_query, env);
+    else if (callbackData.startsWith("s|")) await handleSettingsCallback(update.callback_query, env);
     else if (callbackData.startsWith("a|")) await handleAdminCallback(update.callback_query, env);
     else if (callbackData.startsWith("r|")) await handleReminderCallback(update.callback_query, env);
     else if (callbackData.startsWith("b|")) await handleBroadcastCallback(update.callback_query, env);
@@ -1094,6 +1172,16 @@ async function handleTelegramUpdate(request, env) {
           "ВОПРОСЫ И ПОДДЕРЖКА\n/admin — создать тикет и написать администратору\n/close — закрыть своё обращение\n/contact — контакты поддержки\nTelegram: @kodirovchhik";
         if (isAdmin) reply += "\n/admin — панель администратора\n/tickets — обращения пользователей\n/broadcast — объявление всем пользователям";
         break;
+      case "/mail": {
+        const screen = await buildMailFolderScreen(env, userId, "Inbox", 1);
+        reply = screen.text; replyMarkup = screen.reply_markup; parseMode = "HTML";
+        break;
+      }
+      case "/cancel": {
+        await stub.fetch("https://diary-state/mail-draft?userId=" + encodeURIComponent(userId), { method: "DELETE" });
+        reply = "Черновик письма отменён.";
+        break;
+      }
       case "/journal": {
         // Refresh Telegram's allowed update types so inline-button callbacks reach this Worker.
         await telegram(env, "setWebhook", {
@@ -1262,7 +1350,7 @@ async function handleTelegramUpdate(request, env) {
 
   if (reply && command !== "/start") {
     const sections = {
-      "/menu": "ГЛАВНЫЙ ЭКРАН", "/plan": "ПЛАНИРОВЩИК", "/today": "МОЙ ДЕНЬ", "/schedule": "РАСПИСАНИЕ", "/homework": "ЗАДАНИЯ",
+      "/menu": "ГЛАВНЫЙ ЭКРАН", "/plan": "ПЛАНИРОВЩИК", "/today": "МОЙ ДЕНЬ", "/schedule": "РАСПИСАНИЕ", "/homework": "ЗАДАНИЯ", "/mail": "ПОЧТА",
       "/stats": "АНАЛИТИКА", "/settings": "НАСТРОЙКИ", "/journal": "ИСТОРИЯ",
       "/admin": isAdmin ? "АДМИНИСТРАТОР" : "ПОДДЕРЖКА", "/tickets": "ОБРАЩЕНИЯ",
       "/help": "ЦЕНТР ПОМОЩИ", "/status": "СТАТУС АККАУНТА", "/contact": "ПОДДЕРЖКА"

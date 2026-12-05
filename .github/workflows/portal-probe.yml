@@ -40,11 +40,11 @@ jobs:
               console.log("body-length:", body.length);
 
               if (path === "/" || path.includes("studentdiary")) {
-                console.log("title:", body.match(/<title[^>]*>(.*?)<\\/title>/is)?.[1]?.trim() ?? "not found");
+                const title = body.match(new RegExp("<title[^>]*>(.*?)</title>", "is"));
+                console.log("title:", title?.[1]?.trim() ?? "not found");
                 const scripts = [...body.matchAll(/<script[^>]+src=["']([^"']+)/gi)].map(x => x[1]);
                 console.log("scripts:", JSON.stringify(scripts.slice(0, 30)));
-                const versionHints = [...body.matchAll(/(?:version|build|release)[^\\n]{0,100}/gi)].map(x => x[0]);
-                console.log("version-hints:", JSON.stringify(versionHints.slice(0, 10)));
+                console.log("version-hints:", JSON.stringify(body.match(/version.{0,80}/gi)?.slice(0, 10) ?? []));
               } else if (path.includes("prepareloginform") || path.includes("schools/search") || path.includes("auth/getData")) {
                 try {
                   const parsed = JSON.parse(body);
@@ -61,10 +61,10 @@ jobs:
                     )));
                   }
                 } catch {
-                  console.log("body-preview:", body.slice(0, 500).replace(/\s+/g, " "));
+                  console.log("body-preview:", body.slice(0, 500).replace(/\\s+/g, " "));
                 }
               } else {
-                console.log("body-preview:", body.slice(0, 300).replace(/\s+/g, " "));
+                console.log("body-preview:", body.slice(0, 300).replace(/\\s+/g, " "));
               }
             } catch (error) {
               console.log("\\n--- " + path + " ---");

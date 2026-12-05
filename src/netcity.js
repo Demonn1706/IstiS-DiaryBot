@@ -425,6 +425,16 @@ function formatDate(value) {
   return day + "." + month + "." + year;
 }
 
+async function sendTelegramText(env, text) {
+  const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: env.TELEGRAM_USER_ID, text })
+  });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error("Не удалось отправить уведомление в Telegram");
+}
+
 async function sendDiaryNotifications(env, events) {
   if (!events.length) return;
 
@@ -447,13 +457,7 @@ async function sendDiaryNotifications(env, events) {
   if (chunk) chunks.push(chunk);
 
   for (const text of chunks) {
-    const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_USER_ID, text })
-    });
-    const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error("Не удалось отправить уведомление в Telegram");
+    await sendTelegramText(env, text);
   }
 }
 
@@ -467,7 +471,13 @@ export async function runDiaryMonitor(env) {
 
   if (!previous) {
     await stateRequest(env, "PUT", current);
-    await sendDiaryNotifications(env, []);
+    await sendTelegramText(
+      env,
+      "Мониторинг дневника подключён. Сохранено начальное состояние: " +
+      current.marks.length + " оценок, " + current.dots.length +
+      " точек и " + current.absences.length +
+      " отметок посещаемости. Новые события буду отправлять автоматически."
+    );
     return { initialized: true, marks: current.marks.length, dots: current.dots.length, absences: current.absences.length };
   }
 

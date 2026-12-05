@@ -686,6 +686,7 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
     end.setUTCDate(start.getUTCDate() + 6);
     const dateText = value => value.getUTCFullYear() + "-" + String(value.getUTCMonth() + 1).padStart(2, "0") + "-" + String(value.getUTCDate()).padStart(2, "0");
     const diary = await portalJson(session, "student/diary", {
+      headers: { Referer: PORTAL + "/angular/school/studentdiary/" },
       params: {
         studentId,
         weekStart: dateText(start),

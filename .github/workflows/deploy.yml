@@ -29,3 +29,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "7020c641550c75fcd8b2d3713ec24887"
+
+      - name: Verify deployed Worker status
+        run: |
+          code=$(curl -sS --retry 5 --retry-delay 2 -o /tmp/worker-health.json -w "%{http_code}" https://istis-diary-monitor.demoonaqw.workers.dev/health)
+          echo "HTTP status: $code"
+          node -e 'const h=require("/tmp/worker-health.json"); console.log(JSON.stringify({ok:h.ok,telegram_api:h.telegram_api,diary_monitor:h.diary_monitor,configured:h.configured,webhook_configured:h.webhook?.configured},null,2))'

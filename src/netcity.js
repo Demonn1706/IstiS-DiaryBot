@@ -1001,14 +1001,14 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
 async function monitorUser(env, user) {
   const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
   const previous = await stateRequest(env, user.userId, "GET");
-  const includeSchedule = !previous?.scheduleFetchedAt || Date.now() - Number(previous.scheduleFetchedAt) > 60 * 60 * 1000;
-  const current = await fetchCurrentSnapshot(env, credentials, user.schoolId, includeSchedule);
-  if (!includeSchedule && previous) {
-    current.schedule = previous.schedule ?? [];
-    current.assignments = previous.assignments ?? [];
-    current.scheduleFetchedAt = previous.scheduleFetchedAt;
-    current.scheduleError = previous.scheduleError ?? null;
-  }
+  // Keep the 10-minute grades/attendance poll independent from the timetable API.
+  // NetCity currently returns HTTP 403 for student/diary; do not let that slow notifications.
+  const current = await fetchCurrentSnapshot(env, credentials, user.schoolId, false);
+  current.schedule = previous?.schedule ?? [];
+  current.assignments = previous?.assignments ?? [];
+  current.scheduleFetchedAt = previous?.scheduleFetchedAt ?? null;
+  current.scheduleError = previous?.scheduleError ?? "Обновление расписания временно приостановлено: NetCity отклоняет запрос.";
+
   current.scheduleChangePending = Boolean(previous?.scheduleChangePending) ||
     Boolean(includeSchedule && previous?.schedule?.length && current.schedule?.length &&
       scheduleSignature(previous.schedule) !== scheduleSignature(current.schedule));
@@ -1122,14 +1122,13 @@ async function monitorLegacyOwner(env) {
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
   const previousResponse = await stub.fetch("https://diary-state/snapshot");
   const previous = previousResponse.ok ? await previousResponse.json() : null;
-  const includeSchedule = !previous?.scheduleFetchedAt || Date.now() - Number(previous.scheduleFetchedAt) > 60 * 60 * 1000;
-  const current = await fetchCurrentSnapshot(env, { login: env.NETCITY_LOGIN, password: env.NETCITY_PASSWORD }, Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID), includeSchedule);
-  if (!includeSchedule && previous) {
-    current.schedule = previous.schedule ?? [];
-    current.assignments = previous.assignments ?? [];
-    current.scheduleFetchedAt = previous.scheduleFetchedAt;
-    current.scheduleError = previous.scheduleError ?? null;
-  }
+  // Keep the legacy owner's grade/attendance poll fast as well.
+  const current = await fetchCurrentSnapshot(env, { login: env.NETCITY_LOGIN, password: env.NETCITY_PASSWORD }, Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID), false);
+  current.schedule = previous?.schedule ?? [];
+  current.assignments = previous?.assignments ?? [];
+  current.scheduleFetchedAt = previous?.scheduleFetchedAt ?? null;
+  current.scheduleError = previous?.scheduleError ?? "Обновление расписания временно приостановлено: NetCity отклоняет запрос.";
+
   current.scheduleChangePending = Boolean(previous?.scheduleChangePending) ||
     Boolean(includeSchedule && previous?.schedule?.length && current.schedule?.length &&
       scheduleSignature(previous.schedule) !== scheduleSignature(current.schedule));

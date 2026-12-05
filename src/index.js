@@ -559,13 +559,18 @@ async function buildMailFolderScreen(env, userId, folder = "Inbox", page = 1) {
   ]];
   if (!rows.length) lines.push("В этой папке пока нет сообщений.");
   for (const row of rows) {
-    const unread = (result.unreadIds ?? []).includes(String(row.id));
+    const messageId = row.id ?? row.messageId;
+    const unread = (result.unreadIds ?? []).includes(String(messageId));
     const sender = String(row.author ?? row.toNames ?? "Без имени");
     const subject = String(row.subject ?? "Без темы");
     const sent = String(row.sent ?? "").replace("T", " ").slice(0, 16);
     lines.push((unread ? "🔵 " : "• ") + "<b>" + escapeHtml(subject) + "</b>");
     lines.push("   " + escapeHtml(sender) + (sent ? " · " + escapeHtml(sent) : ""));
-    keyboard.push([{ text: (unread ? "● " : "") + subject.slice(0, 42), callback_data: "e|open|" + row.id + "|" + folder + "|" + pageNumber }]);
+    if (messageId !== undefined && messageId !== null && String(messageId).trim()) {
+      keyboard.push([{ text: (unread ? "● " : "") + subject.slice(0, 42), callback_data: "e|open|" + messageId + "|" + folder + "|" + pageNumber }]);
+    } else {
+      keyboard.push([{ text: "⚠️ " + subject.slice(0, 38), callback_data: "e|missing-id" }]);
+    }
   }
   const nav = [];
   if (pageNumber > 1) nav.push({ text: "← Новее", callback_data: "e|folder|" + folder + "|" + (pageNumber - 1) });

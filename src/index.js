@@ -7,6 +7,9 @@ const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 
 const TELEGRAM_API = "https://api.telegram.org";
 
+// IDs acknowledged at webhook entry; avoid sending duplicate callback answers.
+const ACKNOWLEDGED_CALLBACKS = new Set();
+
 export { DiaryState };
 
 export default {
@@ -1127,15 +1130,24 @@ async function handleTelegramUpdate(request, env) {
   let update;
   try { update = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
   if (update.callback_query) {
-    const callbackData = String(update.callback_query.data ?? "");
-    if (callbackData.startsWith("e|")) await handleMailCallback(update.callback_query, env);
-    else if (callbackData.startsWith("s|")) await handleSettingsCallback(update.callback_query, env);
-    else if (callbackData.startsWith("a|")) await handleAdminCallback(update.callback_query, env);
-    else if (callbackData.startsWith("r|")) await handleReminderCallback(update.callback_query, env);
-    else if (callbackData.startsWith("b|")) await handleBroadcastCallback(update.callback_query, env);
-    else if (callbackData.startsWith("t|")) await handleSupportCallback(update.callback_query, env);
-    else if (callbackData.startsWith("m|")) await handleMenuCallback(update.callback_query, env);
-    else await handleJournalCallback(update.callback_query, env);
+    const callback = update.callback_query;
+    const callbackData = String(callback.data ?? "");
+    // Acknowledge immediately so Telegram stops showing the spinner while
+    // NetCity and storage requests continue.
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+    ACKNOWLEDGED_CALLBACKS.add(String(callback.id));
+    try {
+      if (callbackData.startsWith("e|")) await handleMailCallback(callback, env);
+      else if (callbackData.startsWith("s|")) await handleSettingsCallback(callback, env);
+      else if (callbackData.startsWith("a|")) await handleAdminCallback(callback, env);
+      else if (callbackData.startsWith("r|")) await handleReminderCallback(callback, env);
+      else if (callbackData.startsWith("b|")) await handleBroadcastCallback(callback, env);
+      else if (callbackData.startsWith("t|")) await handleSupportCallback(callback, env);
+      else if (callbackData.startsWith("m|")) await handleMenuCallback(callback, env);
+      else await handleJournalCallback(callback, env);
+    } finally {
+      ACKNOWLEDGED_CALLBACKS.delete(String(callback.id));
+    }
     return new Response("OK");
   }
   const message = update.message;
@@ -1600,6 +1612,9 @@ function safeAttachmentFilename(value) {
 }
 
 async function telegram(env, method, payload) {
+  if (method === "answerCallbackQuery" && ACKNOWLEDGED_CALLBACKS.has(String(payload.callback_query_id))) {
+    return { ok: true, result: true };
+  }
   const response = await fetch(`${TELEGRAM_API}/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },

@@ -647,7 +647,11 @@ async function handleMailCallback(callback, env) {
       const filename = safeAttachmentFilename(item.name || item.fileName || item.originalFileName || file.filename);
       await telegramDocument(env, message.chat.id, file.bytes, filename, file.contentType,
         "📎 Вложение из Сетевого города: " + filename);
-      screen = buildMailMessageScreen(mail, parts[4] || "Inbox", Number(parts[5] || 1));
+      // The document is sent as a separate Telegram message. Do not edit the
+      // original mail message afterwards: Telegram may return 400 MESSAGE_NOT_MODIFIED,
+      // which previously produced a false attachment failure after a successful upload.
+      await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+      return;
     } else if (action === "new") {
       screen = {
         text: "◆ <b>ISTIS</b>  <i>· НОВОЕ ПИСЬМО</i>\n━━━━━━━━━━━━━━━━━━\n\nВыбери группу получателей:",
@@ -1633,7 +1637,7 @@ async function telegram(env, method, payload) {
     body: JSON.stringify(payload)
   });
   const data = await response.json();
-  if (!response.ok || !data.ok) throw new Error(`Telegram API error: ${response.status}`);
+  if (!response.ok || !data.ok) throw new Error(`Telegram API error: ${response.status} — ${data.description || "unknown error"}`);
   return data;
 }
 

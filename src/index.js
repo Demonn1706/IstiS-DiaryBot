@@ -180,6 +180,8 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js",{scope
 
 const USER_COMMANDS = [
   { command: "start", description: "Подключить дневник" },
+  { command: "menu", description: "Главный экран IstiS" },
+  { command: "plan", description: "Учебный планировщик" },
   { command: "status", description: "Статус мониторинга" },
   { command: "journal", description: "История оценок и посещаемости" },
   { command: "today", description: "Мой учебный день" },
@@ -419,6 +421,134 @@ async function handleJournalCallback(callback, env) {
 }
 
 
+
+
+function buildMainMenuScreen(snapshot, isAdmin = false) {
+  const marks = snapshot?.marks ?? [];
+  const dots = snapshot?.dots ?? [];
+  const absences = snapshot?.absences ?? [];
+  const values = marks.map(item => Number(String(item.mark ?? "").replace(",", "."))).filter(value => Number.isFinite(value) && value >= 1 && value <= 5);
+  const average = values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2) : "—";
+  const recent = [...marks].sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  const lines = [
+    "◆ <b>ISTIS</b>  <i>· ЛИЧНЫЙ КАБИНЕТ</i>",
+    "━━━━━━━━━━━━━━━━━━",
+    "",
+    "Добро пожаловать в учебный центр.",
+    "",
+    "📊 <b>ТВОЯ УЧЁБА</b>",
+    "Оценок в истории: <b>" + marks.length + "</b>",
+    "Средний балл: <b>" + average + "</b>",
+    "Точек: <b>" + dots.length + "</b>  ·  Пропусков: <b>" + absences.length + "</b>",
+    recent ? "Последняя оценка: <b>" + escapeHtml(recent.mark) + "</b> · " + escapeHtml(recent.subject) : "Новых оценок в сохранённой истории пока нет.",
+    "",
+    "Выбери нужный раздел кнопками ниже."
+  ];
+  const keyboard = [
+    [{text:"🗓 Мой день",callback_data:"m|today"},{text:"📅 Расписание",callback_data:"m|schedule"}],
+    [{text:"📘 Задания",callback_data:"m|homework"},{text:"🗂 Планировщик",callback_data:"m|plan"}],
+    [{text:"📚 История",callback_data:"m|journal"},{text:"📊 Успеваемость",callback_data:"m|stats"}],
+    [{text:"⚙️ Настройки",callback_data:"m|settings"},{text:"⏰ Напоминания",callback_data:"m|reminders"}],
+    [{text:"➕ Создать напоминание",callback_data:"m|remind"}]
+  ];
+  if (isAdmin) keyboard.push([{text:"🛠 Панель администратора",callback_data:"m|admin"},{text:"📨 Обращения",callback_data:"m|tickets"}]);
+  return {text:lines.join("\n"),reply_markup:{inline_keyboard:keyboard}};
+}
+
+async function buildPlannerScreen(env, userId, snapshot) {
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const prefs = await loadPreferences(stub, userId);
+  const offset = Math.max(-12, Math.min(14, Number(prefs.quietHours?.utcOffset ?? 5)));
+  const now = new Date(Date.now() + offset * 60 * 60 * 1000);
+  const todayKey = now.getUTCFullYear()+"-"+String(now.getUTCMonth()+1).padStart(2,"0")+"-"+String(now.getUTCDate()).padStart(2,"0");
+  const tasks = (snapshot?.assignments ?? []).filter(item=>item.dueDate && item.dueDate >= todayKey && item.mark === null).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+  const reminderResponse = await stub.fetch("https://diary-state/reminders?userId="+encodeURIComponent(userId));
+  const reminders = (await reminderResponse.json()).reminders ?? [];
+  const schedule = (snapshot?.schedule ?? []).filter(day=>day.date>=todayKey).slice(0,5);
+  const lines = [
+    "◆ <b>ISTIS</b>  <i>· УЧЕБНЫЙ ПЛАНИРОВЩИК</i>",
+    "━━━━━━━━━━━━━━━━━━",
+    "",
+    "Собранный план занятий, заданий и личных напоминаний.",
+    "",
+    "📅 <b>БЛИЖАЙШИЕ ЗАНЯТИЯ</b>"
+  ];
+  if (!schedule.length) lines.push("Расписание пока не загружено из NetCity.");
+  for (const day of schedule) {
+    const [,month,date] = day.date.split("-");
+    lines.push("<b>"+date+"."+month+"</b>");
+    for (const lesson of (day.lessons ?? []).slice(0,8)) {
+      lines.push((lesson.startTime ? lesson.startTime+" · " : "")+escapeHtml(lesson.subject)+(lesson.room ? " · ауд. "+escapeHtml(lesson.room) : ""));
+    }
+  }
+  lines.push("","📘 <b>НЕСДАННЫЕ ЗАДАНИЯ</b>");
+  if (!tasks.length) lines.push("Нет предстоящих заданий без оценки в сохранённых данных.");
+  for (const task of tasks.slice(0,8)) {
+    const [year,month,date] = task.dueDate.split("-");
+    lines.push("• <b>"+date+"."+month+"</b> · "+escapeHtml(task.subject)+" — "+escapeHtml(task.title));
+  }
+  lines.push("","⏰ <b>ЛИЧНЫЕ НАПОМИНАНИЯ</b>");
+  if (!reminders.length) lines.push("Личных напоминаний пока нет.");
+  for (const item of reminders.slice(0,6)) lines.push("• "+escapeHtml(formatAtOffset(item.dueAt,offset))+" — "+escapeHtml(item.text));
+  lines.push("","Добавляй личные задачи как напоминания — IstiS пришлёт их в нужное время.");
+  const keyboard = [
+    [{text:"Сегодня",callback_data:"m|today"},{text:"Завтра",callback_data:"m|tomorrow"}],
+    [{text:"Все задания",callback_data:"m|homework"},{text:"Мои напоминания",callback_data:"m|reminders"}],
+    [{text:"➕ Добавить задачу",callback_data:"m|remind"}],
+    [{text:"⌂ Главный экран",callback_data:"m|home"}]
+  ];
+  return {text:lines.join("\n").slice(0,3900),reply_markup:{inline_keyboard:keyboard}};
+}
+
+async function buildReminderScreen(env, userId) {
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const response = await stub.fetch("https://diary-state/reminders?userId="+encodeURIComponent(userId));
+  const reminders = (await response.json()).reminders ?? [];
+  const prefs = await loadPreferences(stub,userId);
+  const offset = Math.max(-12,Math.min(14,Number(prefs.quietHours?.utcOffset ?? 5)));
+  const lines = ["◆ <b>ISTIS</b>  <i>· ЛИЧНЫЕ НАПОМИНАНИЯ</i>","━━━━━━━━━━━━━━━━━━","","⏰ <b>Твои задачи и напоминания</b>",""];
+  const keyboard = [];
+  if (!reminders.length) lines.push("Пока нет активных напоминаний.");
+  for (const item of reminders.slice(0,30)) {
+    lines.push("• <b>"+escapeHtml(formatAtOffset(item.dueAt,offset))+"</b> — "+escapeHtml(item.text));
+    keyboard.push([{text:"Удалить · "+String(item.text).slice(0,28),callback_data:"r|delete|"+item.id}]);
+  }
+  keyboard.push([{text:"➕ Создать напоминание",callback_data:"m|remind"}],[{text:"⌂ Главный экран",callback_data:"m|home"}]);
+  return {text:lines.join("\n").slice(0,3900),reply_markup:{inline_keyboard:keyboard}};
+}
+
+async function handleMenuCallback(callback, env) {
+  const userId = String(callback.from?.id ?? "");
+  const message = callback.message;
+  if (!message?.chat?.id || String(message.chat.id)!==userId || message.chat.type!=="private") {
+    try { await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Открой IstiS в личном чате с ботом."}); } catch {}
+    return;
+  }
+  try {
+    const action = String(callback.data ?? "").split("|")[1] ?? "home";
+    const snapshot = await loadJournalSnapshot(env,userId);
+    let screen;
+    if (action==="home") screen = buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID));
+    else if (action==="today") screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    else if (action==="tomorrow") screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    else if (action==="schedule") screen = {text:snapshot?buildScheduleText(snapshot,"week"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    else if (action==="homework") screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    else if (action==="journal") screen = snapshot?buildJournalScreen(snapshot,"dates",0,"all"):{text:"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    else if (action==="stats") screen = {text:snapshot?buildStatsText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    else if (action==="settings") screen = buildSettingsScreen(await loadPreferences(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")),userId),snapshot);
+    else if (action==="plan") screen = await buildPlannerScreen(env,userId,snapshot);
+    else if (action==="reminders") screen = await buildReminderScreen(env,userId);
+    else if (action==="remind") screen = {text:"➕ <b>Новое личное напоминание</b>\n\nОтправь команду в формате:\n<code>/remind ДД.ММ.ГГГГ ЧЧ:ММ Текст задачи</code>\n\nНапример:\n<code>/remind 10.12.2026 09:00 Подготовить доклад</code>\n\nЧасовой пояс берётся из настроек IstiS.",reply_markup:{inline_keyboard:[[{text:"← Назад к планировщику",callback_data:"m|plan"}],[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    else if (action==="admin" && userId===String(env.TELEGRAM_USER_ID)) screen = await buildAdminScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
+    else if (action==="tickets" && userId===String(env.TELEGRAM_USER_ID)) screen = await buildSupportTicketsScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
+    else screen = buildMainMenuScreen(snapshot,false);
+    await telegram(env,"editMessageText",{chat_id:message.chat.id,message_id:message.message_id,text:screen.text,parse_mode:"HTML",reply_markup:screen.reply_markup});
+    await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
+  } catch (error) {
+    console.error("Main menu navigation failed:",error?.message ?? "unknown error");
+    try { await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Не удалось открыть раздел. Попробуй ещё раз."}); } catch {}
+  }
+}
 
 function buildScheduleText(snapshot, mode = "week") {
   const schedule = snapshot?.schedule ?? [];
@@ -817,6 +947,7 @@ async function handleTelegramUpdate(request, env) {
     else if (callbackData.startsWith("r|")) await handleReminderCallback(update.callback_query, env);
     else if (callbackData.startsWith("b|")) await handleBroadcastCallback(update.callback_query, env);
     else if (callbackData.startsWith("t|")) await handleSupportCallback(update.callback_query, env);
+    else if (callbackData.startsWith("m|")) await handleMenuCallback(update.callback_query, env);
     else await handleJournalCallback(update.callback_query, env);
     return new Response("OK");
   }
@@ -902,6 +1033,18 @@ async function handleTelegramUpdate(request, env) {
       case "/contact":
         reply = "Для обращения в поддержку используй /admin — бот создаст тикет и передаст сообщение администратору.\nТакже можно написать напрямую: @kodirovchhik";
         break;
+      case "/menu": {
+        const snapshot = await loadJournalSnapshot(env, userId);
+        const screen = buildMainMenuScreen(snapshot, isAdmin);
+        reply = screen.text; replyMarkup = screen.reply_markup; parseMode = "HTML";
+        break;
+      }
+      case "/plan": {
+        const snapshot = await loadJournalSnapshot(env, userId);
+        const screen = await buildPlannerScreen(env, userId, snapshot);
+        reply = screen.text; replyMarkup = screen.reply_markup; parseMode = "HTML";
+        break;
+      }
       case "/admin": {
         if (isAdmin) {
           const screen = await buildAdminScreen(stub);
@@ -936,7 +1079,7 @@ async function handleTelegramUpdate(request, env) {
       }
       case "/help":
         reply = "✦ IstiS | СПРАВОЧНЫЙ ЦЕНТР\n\n" +
-          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/homework — домашние задания\n\n" +
+          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/menu — главный экран с кнопками\n/plan — учебный планировщик\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/homework — домашние задания\n\n" +
           "АНАЛИТИКА И УПРАВЛЕНИЕ\n/stats — средний балл и посещаемость\n/export — экспорт истории в CSV\n/settings — параметры уведомлений и тихие часы\n\n" +
           "НАПОМИНАНИЯ\n/remind — создать напоминание\n/reminders — список напоминаний\n\n" +
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
@@ -1112,7 +1255,7 @@ async function handleTelegramUpdate(request, env) {
 
   if (reply && command !== "/start") {
     const sections = {
-      "/today": "МОЙ ДЕНЬ", "/schedule": "РАСПИСАНИЕ", "/homework": "ЗАДАНИЯ",
+      "/menu": "ГЛАВНЫЙ ЭКРАН", "/plan": "ПЛАНИРОВЩИК", "/today": "МОЙ ДЕНЬ", "/schedule": "РАСПИСАНИЕ", "/homework": "ЗАДАНИЯ",
       "/stats": "АНАЛИТИКА", "/settings": "НАСТРОЙКИ", "/journal": "ИСТОРИЯ",
       "/admin": isAdmin ? "АДМИНИСТРАТОР" : "ПОДДЕРЖКА", "/tickets": "ОБРАЩЕНИЯ",
       "/help": "ЦЕНТР ПОМОЩИ", "/status": "СТАТУС АККАУНТА", "/contact": "ПОДДЕРЖКА"

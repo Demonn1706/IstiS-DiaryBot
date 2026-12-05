@@ -632,6 +632,7 @@ async function buildAdminScreen(stub) {
     if (user.encryptedCredentials !== undefined) {} 
     keyboard.push([{ text: (user.active ? "⏸ Пауза " : "▶️ Включить ") + String(user.username || user.userId).slice(0,24), callback_data: "a|toggle|" + user.userId }]);
   }
+  keyboard.push([{ text: "📨 Обращения пользователей", callback_data: "t|list" }]);
   keyboard.push([{ text: "🔄 Обновить статистику", callback_data: "a|refresh" }]);
   return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
 }
@@ -877,7 +878,7 @@ async function handleTelegramUpdate(request, env) {
         break;
       }
       case "/contact":
-        reply = "Для обращения в поддержку используй /admin — бот создаст тикет и передаст сообщение администратору.\\nТакже можно написать напрямую: @kodirovchhik";
+        reply = "Для обращения в поддержку используй /admin — бот создаст тикет и передаст сообщение администратору.\nТакже можно написать напрямую: @kodirovchhik";
         break;
       case "/admin": {
         if (isAdmin) {
@@ -889,7 +890,7 @@ async function handleTelegramUpdate(request, env) {
           const activeTicket = (await activeResult.json()).ticket;
           reply = activeTicket
             ? "📨 У тебя открыт тикет #" + activeTicket.id + ". Напиши сообщение — я передам его администратору."
-            : "✦ IstiS | ПОДДЕРЖКА\\n\\nНапиши следующим сообщением, с чем нужна помощь. Я создам тикет с уникальным номером и передам его администратору. Ответ придёт сюда.";
+            : "✦ IstiS | ПОДДЕРЖКА\n\nНапиши следующим сообщением, с чем нужна помощь. Я создам тикет с уникальным номером и передам его администратору. Ответ придёт сюда.";
         }
         break;
       }
@@ -900,7 +901,7 @@ async function handleTelegramUpdate(request, env) {
         if (!activeTicket) reply = "У тебя нет открытого обращения.";
         else {
           await supportRequest(stub, "POST", { action: "close", ticketId: activeTicket.id });
-          if (env.TELEGRAM_USER_ID) await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "🔒 Пользователь закрыл тикет #" + activeTicket.id + "\\n" + (activeTicket.username || activeTicket.userId) });
+          if (env.TELEGRAM_USER_ID) await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "🔒 Пользователь закрыл тикет #" + activeTicket.id + "\n" + (activeTicket.username || activeTicket.userId) });
           reply = "🔒 Тикет #" + activeTicket.id + " закрыт. Чтобы обратиться снова, напиши /admin.";
         }
         break;

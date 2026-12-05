@@ -708,23 +708,24 @@ async function handleMenuCallback(callback, env) {
   }
   try {
     const action = String(callback.data ?? "").split("|")[1] ?? "home";
-    const snapshot = await loadJournalSnapshot(env,userId);
+    const needsSnapshot = ["home","today","tomorrow","schedule","homework","journal","stats","settings","plan"].includes(action);
+    const snapshotPromise = needsSnapshot ? loadJournalSnapshot(env,userId) : Promise.resolve(null);
     let screen;
-    if (action==="home") screen = buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID));
-    else if (action==="today") screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
-    else if (action==="tomorrow") screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
-    else if (action==="schedule") screen = {text:snapshot?buildScheduleText(snapshot,"week"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
-    else if (action==="homework") screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
+    if (action==="home") { const snapshot=await snapshotPromise; screen = buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID)); }
+    else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="tomorrow") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="schedule") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"week"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="homework") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="mail") screen = await buildMailFolderScreen(env,userId,"Inbox",1);
-    else if (action==="journal") screen = snapshot?buildJournalScreen(snapshot,"dates",0,"all"):{text:"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
-    else if (action==="stats") screen = {text:snapshot?buildStatsText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
-    else if (action==="settings") screen = buildSettingsScreen(await loadPreferences(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")),userId),snapshot);
-    else if (action==="plan") screen = await buildPlannerScreen(env,userId,snapshot);
+    else if (action==="journal") { const snapshot=await snapshotPromise; screen = snapshot?buildJournalScreen(snapshot,"dates",0,"all"):{text:"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="stats") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildStatsText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="settings") { const [snapshot,prefs]=await Promise.all([snapshotPromise,loadPreferences(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")),userId)]); screen = buildSettingsScreen(prefs,snapshot); }
+    else if (action==="plan") { const snapshot=await snapshotPromise; screen = await buildPlannerScreen(env,userId,snapshot); }
     else if (action==="reminders") screen = await buildReminderScreen(env,userId);
     else if (action==="remind") screen = {text:"➕ <b>Новое личное напоминание</b>\n\nОтправь команду в формате:\n<code>/remind ДД.ММ.ГГГГ ЧЧ:ММ Текст задачи</code>\n\nНапример:\n<code>/remind 10.12.2026 09:00 Подготовить доклад</code>\n\nЧасовой пояс берётся из настроек IstiS.",reply_markup:{inline_keyboard:[[{text:"← Назад к планировщику",callback_data:"m|plan"}],[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
     else if (action==="admin" && userId===String(env.TELEGRAM_USER_ID)) screen = await buildAdminScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
     else if (action==="tickets" && userId===String(env.TELEGRAM_USER_ID)) screen = await buildSupportTicketsScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
-    else screen = buildMainMenuScreen(snapshot,false);
+    else { const snapshot=await loadJournalSnapshot(env,userId); screen = buildMainMenuScreen(snapshot,false); }
     await telegram(env,"editMessageText",{chat_id:message.chat.id,message_id:message.message_id,text:screen.text,parse_mode:"HTML",reply_markup:screen.reply_markup});
     await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
   } catch (error) {
@@ -857,9 +858,11 @@ async function handleSettingsCallback(callback, env) {
   const message = callback.message;
   if (!message?.chat?.id || String(message.chat.id) !== userId || message.chat.type !== "private") return;
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
-  const prefs = await loadPreferences(stub, userId);
   const parts = String(callback.data ?? "").split("|");
-  const snapshot = await loadJournalSnapshot(env, userId);
+  const [prefs, snapshot] = await Promise.all([
+    loadPreferences(stub, userId),
+    loadJournalSnapshot(env, userId)
+  ]);
   if (parts[1] === "toggle" && ["mark","dot","absence","homework"].includes(parts[2])) prefs.notifications[parts[2]] = !prefs.notifications[parts[2]];
   else if (parts[1] === "extra" && ["morningSummary","eveningSummary","nextLesson","weakSubjectAlert","achievements"].includes(parts[2])) prefs.extras[parts[2]] = !prefs.extras[parts[2]];
   else if (parts[1] === "quiet") prefs.quietHours.enabled = !prefs.quietHours.enabled;

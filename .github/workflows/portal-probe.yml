@@ -1,0 +1,74 @@
+name: Inspect SUSU NetCity portal
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe public portal endpoints
+        run: |
+          node --input-type=module <<'NODE'
+          const origin = "https://poo.susu.ru";
+          const paths = [
+            "/",
+            "/angular/school/studentdiary/",
+            "/webapi/logindata",
+            "/webapi/prepareloginform",
+            "/webapi/schools/search",
+            "/webapi/auth/getData"
+          ];
+
+          for (const path of paths) {
+            try {
+              const method = path.endsWith("/auth/getData") ? "POST" : "GET";
+              const response = await fetch(origin + path, {
+                method,
+                headers: { "User-Agent": "IstiS-DiaryBot-portal-compatibility-check/1.0" },
+                redirect: "follow"
+              });
+              const body = await response.text();
+              console.log("\\n--- " + path + " ---");
+              console.log("status:", response.status, "final:", response.url);
+              console.log("content-type:", response.headers.get("content-type"));
+              console.log("body-length:", body.length);
+
+              if (path === "/" || path.includes("studentdiary")) {
+                console.log("title:", body.match(/<title[^>]*>(.*?)<\\/title>/is)?.[1]?.trim() ?? "not found");
+                const scripts = [...body.matchAll(/<script[^>]+src=["']([^"']+)/gi)].map(x => x[1]);
+                console.log("scripts:", JSON.stringify(scripts.slice(0, 30)));
+                const versionHints = [...body.matchAll(/(?:version|build|release)[^\\n]{0,100}/gi)].map(x => x[0]);
+                console.log("version-hints:", JSON.stringify(versionHints.slice(0, 10)));
+              } else if (path.includes("prepareloginform") || path.includes("schools/search") || path.includes("auth/getData")) {
+                try {
+                  const parsed = JSON.parse(body);
+                  if (Array.isArray(parsed)) {
+                    console.log("json-array-length:", parsed.length);
+                    console.log("first-item-keys:", JSON.stringify(Object.keys(parsed[0] ?? {})));
+                  } else {
+                    console.log("json-keys:", JSON.stringify(Object.keys(parsed ?? {})));
+                    console.log("safe-fields:", JSON.stringify(Object.fromEntries(
+                      Object.entries(parsed ?? {}).filter(([key, value]) =>
+                        /^(ver|version|id|name|cid|sid|pid|cn|sft|scid|lt|salt|timeOut)$/i.test(key) &&
+                        !/^(lt|salt)$/i.test(key) && typeof value !== "object"
+                      )
+                    )));
+                  }
+                } catch {
+                  console.log("body-preview:", body.slice(0, 500).replace(/\s+/g, " "));
+                }
+              } else {
+                console.log("body-preview:", body.slice(0, 300).replace(/\s+/g, " "));
+              }
+            } catch (error) {
+              console.log("\\n--- " + path + " ---");
+              console.log("request-error:", String(error));
+            }
+          }
+          NODE

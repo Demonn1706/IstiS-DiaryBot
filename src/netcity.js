@@ -54,6 +54,40 @@ export class DiaryState {
       return Response.json({ events: (await this.state.storage.get("adminEvents")) ?? [] });
     }
 
+    if (path === "/support") {
+      const tickets = await this.state.storage.get("supportTickets") ?? {};
+      if (request.method === "GET") {
+        const ticketId = url.searchParams.get("ticketId"), userId = url.searchParams.get("userId");
+        if (ticketId) return Response.json({ ticket: tickets[String(ticketId)] ?? null });
+        if (userId) return Response.json({ ticket: Object.values(tickets).filter(item => item.userId === String(userId) && item.status === "open").sort((a,b)=>b.id-a.id)[0] ?? null });
+        if (url.searchParams.get("userMode")) { const modes = await this.state.storage.get("supportUserModes") ?? {}; return Response.json({ waitingForMessage: Boolean(modes[String(url.searchParams.get("userMode"))]) }); }
+        if (url.searchParams.get("adminReply")) return Response.json({ adminReplyTicketId: await this.state.storage.get("supportAdminReplyTicketId") ?? null });
+        return Response.json({ tickets: Object.values(tickets).sort((a,b)=>a.id-b.id) });
+      }
+      if (request.method === "POST") {
+        const body = await request.json();
+        if (body.action === "setUserMode") { const modes = await this.state.storage.get("supportUserModes") ?? {}; if (body.waiting) modes[String(body.userId)] = true; else delete modes[String(body.userId)]; await this.state.storage.put("supportUserModes", modes); return Response.json({ ok: true }); }
+        if (body.action === "setAdminReply") { await this.state.storage.put("supportAdminReplyTicketId", Number(body.ticketId)); return Response.json({ ok: true }); }
+        if (body.action === "clearAdminReply") { await this.state.storage.delete("supportAdminReplyTicketId"); return Response.json({ ok: true }); }
+        if (body.action === "create") {
+          const userId = String(body.userId ?? ""); if (!userId || !body.text) return Response.json({ error: "Missing user or message" }, { status: 400 });
+          const existing = Object.values(tickets).find(item => item.userId === userId && item.status === "open");
+          if (existing) { existing.messages.push({ from: "user", text: String(body.text).slice(0,3500), at: Date.now() }); existing.updatedAt = Date.now(); tickets[String(existing.id)] = existing; await this.state.storage.put("supportTickets", tickets); return Response.json({ ok: true, ticket: existing, created: false }); }
+          const id = Number(await this.state.storage.get("supportNextTicketId") ?? 1000) + 1; await this.state.storage.put("supportNextTicketId", id);
+          const ticket = { id, userId, chatId: String(body.chatId), username: String(body.username || "Пользователь"), status: "open", createdAt: Date.now(), updatedAt: Date.now(), messages: [{ from: "user", text: String(body.text).slice(0,3500), at: Date.now() }] };
+          tickets[String(id)] = ticket; await this.state.storage.put("supportTickets", tickets); return Response.json({ ok: true, ticket, created: true });
+        }
+        if (body.action === "append") {
+          const ticket = tickets[String(body.ticketId)]; if (!ticket || ticket.status !== "open" || !body.text) return Response.json({ error: "Ticket is closed or missing" }, { status: 404 });
+          ticket.messages.push({ from: body.from === "admin" ? "admin" : "user", text: String(body.text).slice(0,3500), at: Date.now() }); ticket.updatedAt = Date.now(); tickets[String(ticket.id)] = ticket; await this.state.storage.put("supportTickets", tickets); return Response.json({ ok: true, ticket });
+        }
+        if (body.action === "close") {
+          const ticket = tickets[String(body.ticketId)]; if (!ticket) return Response.json({ error: "Ticket not found" }, { status: 404 });
+          ticket.status = "closed"; ticket.closedAt = Date.now(); ticket.updatedAt = Date.now(); tickets[String(ticket.id)] = ticket; await this.state.storage.put("supportTickets", tickets); return Response.json({ ok: true, ticket });
+        }
+      }
+    }
+
     if (path === "/broadcast-pending") {
       if (request.method === "GET") return Response.json({ message: (await this.state.storage.get("pendingBroadcast")) ?? null });
       if (request.method === "POST") {

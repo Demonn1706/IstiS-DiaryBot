@@ -68,3 +68,18 @@ Do not rotate `WEBHOOK_SECRET` without first migrating/re-encrypting stored cred
 ## Security notes
 
 The browser sends credentials to the Worker over HTTPS. The Worker validates the credentials with NetCity, encrypts them before persistence, and does not send them to the administrator. The encryption key is derived from the existing Cloudflare secret `WEBHOOK_SECRET`; access to that secret must remain restricted to the Worker runtime and trusted administrators.
+
+
+## Student features
+- `/settings` — independently enable or disable mark, dot, absence, and upcoming-assignment notifications; configure quiet hours, UTC offset, and subject filters.
+- `/stats` — average grade by subject and overall, attendance markers, timetable lesson count, and upcoming assignments.
+- `/schedule` — timetable for the week, or `/schedule today` / `/schedule tomorrow`.
+- `/homework` — upcoming assignments with descriptions, teacher names, and attachments when NetCity provides them.
+- `/remind DD.MM.YYYY HH:MM text` — personal reminder. Time uses the UTC offset selected in `/settings`.
+- `/reminders` — list and delete personal reminders.
+- `/export` — Excel-compatible UTF-8 CSV export containing marks, attendance, assignments, and timetable.
+- `/admin` — active/paused accounts, new connections, monitoring errors, and per-user pause/resume controls.
+
+Timetable and assignment data are read from NetCity's student diary API and refreshed about once an hour. If the portal does not return those data for an account, the bot reports that rather than inventing lessons. Homework due tomorrow is sent as a reminder once, with the homework reminder toggle available in `/settings`.
+
+User deletion also clears the saved report snapshot, preferences, and personal reminders.

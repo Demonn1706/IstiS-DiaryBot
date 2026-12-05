@@ -751,7 +751,7 @@ async function sendDiaryNotifications(env, chatId, events) {
   const lines = events.map(event => {
     if (event.kind === "mark") return "📝 Новая оценка: " + event.item.mark + " — " + event.item.subject + " (" + formatDate(event.item.date) + ")";
     if (event.kind === "dot") return "• Новая точка: " + event.item.subject + " (" + formatDate(event.item.date) + ")";
-    if (event.kind === "homework") return "📘 Завтра срок задания: " + (event.item.title || "Задание") + " — " + event.item.subject + (event.item.description ? "\\n" + event.item.description.slice(0, 180) : "");
+    if (event.kind === "homework") return "📘 Завтра срок задания: " + (event.item.title || "Задание") + " — " + event.item.subject + (event.item.description ? "\n" + event.item.description.slice(0, 180) : "");
     return "⚠️ Пропуск: " + event.item.type + " — " + event.item.subject + " (" + formatDate(event.item.date) + ")";
   });
 

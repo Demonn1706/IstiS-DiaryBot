@@ -390,7 +390,8 @@ async function requestPortal(session, path, options = {}) {
     method,
     headers,
     body: method === "GET" || method === "HEAD" ? undefined : requestBody,
-    redirect: rawResponse ? "manual" : "follow"
+    // NetCity redirects attachment URLs (HTTP 301); follow them to retrieve the actual file.
+    redirect: "follow"
   });
 
   absorbCookies(session, response.headers);

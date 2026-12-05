@@ -90,6 +90,8 @@ User deletion also clears the saved report snapshot, preferences, and personal r
 - `/mail` opens Inbox, Sent, Drafts, and Deleted folders.
 - Mail list shows subject, sender/recipient, date, and unread indicator when available.
 - Opening a message shows its full text and attachment names.
+- Each attachment has an **Open / Download** button; the bot fetches the original binary from NetCity and sends it to Telegram as an unmodified document, preserving PNG/JPG, PDF, Word, Excel, PowerPoint, archives, and other file formats.
+- Mail attachment downloads are limited to NetCity's documented 8 MB per-file limit; oversized or unavailable files return a clear error.
 - Replies use the recipient and subject supplied by NetCity.
 - New messages let the user choose a recipient group and recipient from the NetCity address book.
 - The bot asks for subject and text, then requires an explicit **Send** confirmation before posting the message.

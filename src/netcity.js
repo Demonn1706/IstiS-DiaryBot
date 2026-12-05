@@ -647,10 +647,31 @@ function portalDateAtOffset(daysFromToday = 0, utcOffset = 5) {
   return date.getUTCFullYear() + "-" + String(date.getUTCMonth() + 1).padStart(2, "0") + "-" + String(date.getUTCDate()).padStart(2, "0");
 }
 
-async function getStudentDiaryData(session, diaryInit, context) {
-  const studentId = diaryInit?.currentStudentId ?? diaryInit?.students?.[0]?.studentId;
+function findDiaryStudentId(diaryInit, reportFilters) {
+  const sources = reportFilters?.filterSources ?? [];
+  const studentSource = sources.find(source => source.filterId === "SID");
+  const reportStudentId = studentSource?.defaultValue ?? studentSource?.items?.[0]?.value;
+  const candidates = [
+    diaryInit?.currentStudentId,
+    diaryInit?.studentId,
+    diaryInit?.student?.studentId,
+    diaryInit?.student?.id,
+    diaryInit?.currentStudent?.studentId,
+    diaryInit?.currentStudent?.id,
+    diaryInit?.students?.[0]?.studentId,
+    diaryInit?.students?.[0]?.id,
+    reportStudentId
+  ];
+  const found = candidates.find(value => value !== undefined && value !== null && String(value).trim() !== "");
+  return found === undefined ? null : String(found);
+}
+
+async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
+  // The diary init endpoint differs between NetCity installations. The SID
+  // report filter is the same student identifier used by the working grades report.
+  const studentId = findDiaryStudentId(diaryInit, reportFilters);
   const yearId = context?.schoolyear?.id;
-  if (!studentId) throw new Error("NetCity не вернул studentId для расписания");
+  if (!studentId) throw new Error("NetCity не вернул идентификатор ученика ни в diary/init, ни в фильтре SID");
   const today = new Date(portalDateAtOffset(0) + "T00:00:00Z");
   const mondayOffset = (today.getUTCDay() + 6) % 7;
   const schedule = [];
@@ -732,7 +753,7 @@ async function fetchCurrentSnapshot(env, credentials, schoolId, includeSchedule 
     const snapshot = parseJournal(report.html, report.start, report.end);
     if (includeSchedule) {
       try {
-        const diaryData = await getStudentDiaryData(session, diaryInit, context);
+        const diaryData = await getStudentDiaryData(session, diaryInit, context, reportFilters);
         snapshot.schedule = diaryData.schedule;
         snapshot.assignments = diaryData.assignments;
         snapshot.scheduleFetchedAt = Date.now();

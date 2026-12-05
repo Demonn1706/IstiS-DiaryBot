@@ -13,6 +13,8 @@ export default {
       return json({ ok: true, service: "IstiS Diary Bot", status: "running", app: APP_URL });
     }
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    if (request.method === "GET" && url.pathname === "/connect") return new Response(CONNECT_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    if (request.method === "POST" && url.pathname === "/api/connect") return connectDiary(request, env);
     if (request.method === "GET" && url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "application/javascript; charset=utf-8", "service-worker-allowed": "/", "cache-control": "no-cache" } });
     if (request.method === "GET" && url.pathname === "/manifest.webmanifest") return new Response(JSON.stringify({ name: "IstiS — дневник", short_name: "IstiS", start_url: "/app", scope: "/", display: "standalone", background_color: "#f5f7fb", theme_color: "#18243a", icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }] }), { headers: { "content-type": "application/manifest+json; charset=utf-8" } });
     if (request.method === "GET" && url.pathname === "/icon.svg") return new Response(APP_ICON, { headers: { "content-type": "image/svg+xml" } });
@@ -102,6 +104,22 @@ self.addEventListener("notificationclick", event => {
 });
 `;
 
+const CONNECT_HTML = `<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#18243a"><title>Подключение дневника — IstiS</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#f5f7fb;color:#18243a;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:20px}.card{width:100%;max-width:440px;background:#fff;border-radius:22px;padding:26px;box-shadow:0 12px 40px #18243a12}h1{font-size:25px;margin:0 0 8px}p{color:#5e687b;line-height:1.5}label{display:block;margin-top:16px;font-weight:600;font-size:14px}input,button{width:100%;font:inherit;border-radius:12px;padding:14px;margin-top:8px}input{border:1px solid #d5dbea}button{border:0;background:#315be8;color:white;font-weight:650;margin-top:20px}button:disabled{opacity:.55}#status{min-height:40px;margin-top:16px;font-size:14px;white-space:pre-line}.note{font-size:13px;background:#f1f4fa;padding:13px;border-radius:12px}
+</style></head><body><main class="card"><h1>Подключение дневника</h1><p>IstiS подключит твой личный аккаунт NetCity и будет сообщать о новых оценках, точках и пропусках.</p><div class="note">Данные отправляются на защищённое HTTPS-соединение. Пароль шифруется перед сохранением и не показывается администратору или другим пользователям. Не вводи данные, если ссылка открыта не на домене istis-diary-monitor.demoonaqw.workers.dev.</div>
+<form id="connect"><label for="login">Логин NetCity</label><input id="login" name="login" autocomplete="username" required maxlength="200"><label for="password">Пароль NetCity</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="300"><input id="code" name="code" type="hidden"><button id="submit" type="submit">Подключить дневник</button></form><div id="status" role="status"></div></main>
+<script>
+const params=new URLSearchParams(location.search),code=params.get("code")||"",form=document.getElementById("connect"),statusEl=document.getElementById("status"),button=document.getElementById("submit");
+document.getElementById("code").value=code;
+if(!code){statusEl.textContent="В ссылке нет кода. Вернись в Telegram и отправь /start." ;button.disabled=true}
+form.addEventListener("submit",async event=>{event.preventDefault();if(!code)return;button.disabled=true;statusEl.textContent="Проверяем подключение…";
+try{const response=await fetch("/api/connect",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,login:document.getElementById("login").value,password:document.getElementById("password").value,schoolId:2})});const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось подключить дневник.");form.reset();statusEl.textContent="Готово! Вернись в Telegram — бот пришлёт подтверждение.";form.hidden=true}
+catch(error){statusEl.textContent=error.message||"Ошибка подключения.";button.disabled=false}
+});
+</script></body></html>`;
+
 const APP_HTML = `<!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#18243a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="IstiS"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.svg"><title>IstiS — дневник</title>
 <style>
@@ -168,7 +186,7 @@ async function setupWebhook(url, env) {
 }
 
 async function handleTelegramUpdate(request, env) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET || !env.TELEGRAM_USER_ID) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET || !env.DIARY_STATE) {
     return new Response("Bot is not configured", { status: 503 });
   }
   if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.WEBHOOK_SECRET) {
@@ -177,71 +195,157 @@ async function handleTelegramUpdate(request, env) {
 
   let update;
   try { update = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
-
   const message = update.message;
-  if (!message?.chat?.id || !message?.text) return new Response("OK");
-  if (String(message.from?.id) !== String(env.TELEGRAM_USER_ID)) {
-    if (message.chat.type === "private") {
-      try {
-        await telegram(env, "sendMessage", {
-          chat_id: message.chat.id,
-          text: "Сообщение дошло до бота, но этот Telegram-аккаунт пока не привязан. Ваш Telegram ID: " + String(message.from?.id ?? "не определён") + ". Пришлите этот номер в чат поддержки, чтобы я настроил доступ."
+  if (!message?.chat?.id || !message?.text || message.chat.type !== "private") return new Response("OK");
+
+  const userId = String(message.from?.id ?? message.chat.id);
+  const chatId = String(message.chat.id);
+  const username = message.from?.username ? "@" + message.from.username : (message.from?.first_name || "Пользователь");
+  const isAdmin = userId === String(env.TELEGRAM_USER_ID);
+  const command = message.text.trim().split(/\\s+/)[0].split("@")[0].toLowerCase();
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  let reply = "";
+
+  try {
+    switch (command) {
+      case "/start": {
+        const code = base64Url(crypto.getRandomValues(new Uint8Array(18)));
+        const saved = await stub.fetch("https://diary-state/connect/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code,
+            user: { userId, chatId, username },
+            expiresAt: Date.now() + 15 * 60 * 1000
+          })
         });
-      } catch {
-        return new Response("Telegram delivery failed", { status: 502 });
-      }
-    }
-    return new Response("OK");
-  }
-
-  const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
-  let reply;
-
-  switch (command) {
-    case "/start":
-      reply = "Привет! Это IstiS Diary Bot.\n\nЯ подготовлен для уведомлений о новых оценках, точках и пропусках. Автоматическая проверка дневника запускается после защищённого подключения данных входа.\n\nКоманды: /status, /push, /help";
-      break;
-    case "/help":
-      reply = "Команды бота:\n/start — запуск\n/status — состояние бота и мониторинга\n/push — подключить push-уведомления на iPhone\n/help — помощь";
-      break;
-    case "/push": {
-      if (!env.DIARY_STATE) {
-        reply = "Хранилище push пока не подключено.";
+        if (!saved.ok) throw new Error("Не удалось создать ссылку подключения");
+        reply = "Добро пожаловать в IstiS!\n\nЧтобы подключить свой дневник, открой защищённую страницу:\n" +
+          "https://istis-diary-monitor.demoonaqw.workers.dev/connect?code=" + code +
+          "\n\nВведи логин и пароль от своего аккаунта NetCity только на этой странице. Код действует 15 минут. Пароль не отправляется в Telegram и не хранится в открытом виде.";
         break;
       }
-      const code = base64Url(crypto.getRandomValues(new Uint8Array(9)));
-      const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
-      const saved = await stub.fetch("https://diary-state/push/pairing", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, expiresAt: Date.now() + 15 * 60 * 1000 })
-      });
-      if (!saved.ok) {
-        reply = "Не удалось создать код привязки. Попробуй ещё раз.";
+      case "/help":
+        reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь";
+        if (isAdmin) reply += "\n/admin — статистика пользователей";
+        break;
+      case "/status": {
+        const response = await stub.fetch("https://diary-state/user?id=" + encodeURIComponent(userId));
+        const data = await response.json();
+        reply = data.user?.active
+          ? "Твой дневник подключён. Мониторинг проверяет оценки, точки и пропуски каждые 10 минут."
+          : "Дневник пока не подключён. Напиши /start и перейди по защищённой ссылке.";
         break;
       }
-      reply = "Подключение push-уведомлений на iPhone\n\n1. Открой ссылку в Safari: " + APP_URL +
-        "\n2. Нажми «Поделиться» → «На экран Домой».\n3. Запусти приложение с нового значка на экране Домой.\n4. Введи одноразовый код: " +
-        code + "\n5. Нажми «Включить push-уведомления» и разреши уведомления.\n\nКод действует 15 минут. Telegram продолжит получать все уведомления.";
-      break;
+      case "/delete": {
+        const response = await stub.fetch("https://diary-state/user?id=" + encodeURIComponent(userId), { method: "DELETE" });
+        const data = await response.json();
+        reply = data.deleted
+          ? "Твой дневник и сохранённые данные удалены. Чтобы подключить снова, напиши /start."
+          : "У тебя пока нет подключённого дневника.";
+        break;
+      }
+      case "/admin": {
+        if (!isAdmin) {
+          reply = "Эта команда доступна только администратору.";
+          break;
+        }
+        const response = await stub.fetch("https://diary-state/users");
+        const data = await response.json();
+        const users = data.users ?? [];
+        reply = "Панель администратора IstiS\n\nВсего подключено: " + users.length +
+          "\nАктивных: " + users.filter(item => item.active).length +
+          "\n\nПоследние подключения:\n" +
+          (users.slice(-10).reverse().map(item => "• " + (item.username || "Пользователь") + " — " + new Date(item.createdAt).toLocaleString("ru-RU")).join("\n") || "Пока нет пользователей.");
+        break;
+      }
+      case "/push": {
+        if (!isAdmin) {
+          reply = "Push-привязка администратора пока доступна только владельцу бота.";
+          break;
+        }
+        const pushCode = base64Url(crypto.getRandomValues(new Uint8Array(9)));
+        const ownerStub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
+        const saved = await ownerStub.fetch("https://diary-state/push/pairing", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: pushCode, expiresAt: Date.now() + 15 * 60 * 1000 })
+        });
+        if (!saved.ok) throw new Error("Не удалось создать код push-привязки");
+        reply = "Подключение push на iPhone\n\n1. Открой " + APP_URL +
+          "\n2. Добавь страницу на экран Домой и запусти с иконки.\n3. Введи код: " + pushCode +
+          "\n4. Разреши уведомления.\n\nКод действует 15 минут.";
+        break;
+      }
+      default:
+        reply = "Неизвестная команда. Напиши /help.";
     }
-    case "/status": {
-      const diaryConfigured = Boolean(env.NETCITY_LOGIN && env.NETCITY_PASSWORD && env.DIARY_STATE);
-      reply = "Связь с Telegram: работает.\nПортал: " +
-        (diaryConfigured ? "настроен, проверка каждые 10 минут." : "ожидает защищённые данные входа.") +
-        "\nХранилище истории: " + (env.DIARY_STATE ? "подключено." : "не подключено.");
-      break;
-    }
-    default:
-      reply = "Неизвестная команда. Напиши /help.";
+  } catch (error) {
+    console.error("Telegram command failed:", error?.message ?? "unknown error");
+    reply = "Не удалось выполнить команду. Попробуй ещё раз позже.";
   }
 
   try {
-    await telegram(env, "sendMessage", { chat_id: message.chat.id, text: reply });
+    await telegram(env, "sendMessage", { chat_id: chatId, text: reply });
   } catch {
     return new Response("Telegram delivery failed", { status: 502 });
   }
   return new Response("OK");
+}
+
+async function connectDiary(request, env) {
+  if (!env.DIARY_STATE || !env.WEBHOOK_SECRET) return json({ ok: false, error: "Сервис подключения временно недоступен." }, 503);
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
+  const code = String(body.code ?? "").trim();
+  const login = String(body.login ?? "").trim();
+  const password = String(body.password ?? "");
+  const schoolId = Number(body.schoolId ?? 2);
+  if (!code || !login || !password || login.length > 200 || password.length > 300 || !Number.isInteger(schoolId)) {
+    return json({ ok: false, error: "Проверь код, логин и пароль." }, 400);
+  }
+
+  try {
+    const encryptedCredentials = await encryptCredentials(env.WEBHOOK_SECRET, { login, password });
+    const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+    const response = await stub.fetch("https://diary-state/connect/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, encryptedCredentials, schoolId })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) {
+      return json({ ok: false, error: result.error || "Код недействителен или истёк. Запусти /start в Telegram ещё раз." }, response.status);
+    }
+
+    const user = result.user;
+    const ownerId = String(env.TELEGRAM_USER_ID ?? "");
+    if (ownerId) {
+      const adminText = "✅ Новое подключение IstiS\n\nПользователь: " + (user.username || "не указан") +
+        "\nTelegram ID: " + user.userId +
+        "\nСтатус: дневник успешно подключён, мониторинг добавлен.";
+      try { await telegram(env, "sendMessage", { chat_id: ownerId, text: adminText }); }
+      catch (error) { console.warn("Admin notification failed:", error?.message ?? "unknown error"); }
+    }
+    try {
+      await telegram(env, "sendMessage", {
+        chat_id: user.chatId,
+        text: "✅ Дневник успешно подключён! Проверка оценок, точек и пропусков будет выполняться каждые 10 минут. Команды: /status, /delete, /help."
+      });
+    } catch (error) { console.warn("User confirmation failed:", error?.message ?? "unknown error"); }
+    return json({ ok: true });
+  } catch (error) {
+    console.error("Diary connection failed:", error?.message ?? "unknown error");
+    return json({ ok: false, error: "Не удалось подключить дневник. Проверь данные и попробуй снова." }, 502);
+  }
+}
+
+async function encryptCredentials(secret, credentials) {
+  const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("IstiS credentials encryption v1:" + secret));
+  const key = await crypto.subtle.importKey("raw", material, "AES-GCM", false, ["encrypt"]);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(credentials)));
+  return { iv: base64Url(iv), data: base64Url(new Uint8Array(encrypted)) };
 }
 
 async function telegram(env, method, payload) {

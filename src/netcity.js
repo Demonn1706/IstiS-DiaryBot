@@ -1232,21 +1232,26 @@ export async function refreshUserSchedule(env, userId) {
   return merged;
 }
 
-export async function runDiaryMonitor(env) {
+export async function runDiaryMonitor(env, scheduledTime = Date.now()) {
   if (!env.DIARY_STATE || !env.WEBHOOK_SECRET) return { skipped: true, reason: "Persistent storage or encryption secret is not configured" };
   const data = await multiStateRequest(env, "/users/monitor", "GET");
   const users = (data.users ?? []).filter(user => user.active);
+  // A single NetCity report may require many SignalR polling requests.
+  // Process only one connected account per Cron invocation to keep each
+  // invocation safely below Cloudflare's subrequest limit.
+  const minuteSlot = Math.floor(Number(scheduledTime || Date.now()) / 60000);
+  const selected = users.length ? users[minuteSlot % users.length] : null;
   const results = [];
-  for (const user of users) {
+  if (selected) {
     try {
-      results.push(await monitorUser(env, user));
+      results.push(await monitorUser(env, selected));
     } catch (error) {
-      console.error("Diary monitor failed for user", user.userId, error?.message ?? "unknown error");
-      const status = await multiStateRequest(env, "/user?id=" + encodeURIComponent(user.userId), "GET").catch(() => ({}));
+      console.error("Diary monitor failed for user", selected.userId, error?.message ?? "unknown error");
+      const status = await multiStateRequest(env, "/user?id=" + encodeURIComponent(selected.userId), "GET").catch(() => ({}));
       if (!status.user?.lastErrorNotified) {
         try {
-          await sendTelegramText(env, user.chatId, "⚠️ Не удалось проверить дневник. Проверь доступ к аккаунту или подключи его заново командой /start.");
-          await updateMonitorStatus(env, user.userId, {
+          await sendTelegramText(env, selected.chatId, "⚠️ Не удалось проверить дневник. Проверь доступ к аккаунту или подключи его заново командой /start.");
+          await updateMonitorStatus(env, selected.userId, {
             lastCheckedAt: Date.now(),
             lastError: error?.message ?? "Ошибка мониторинга",
             lastEventCount: 0,
@@ -1256,7 +1261,7 @@ export async function runDiaryMonitor(env) {
           console.warn("Diary error notification failed:", notifyError?.message ?? "unknown error");
         }
       } else {
-        await updateMonitorStatus(env, user.userId, {
+        await updateMonitorStatus(env, selected.userId, {
           lastCheckedAt: Date.now(),
           lastError: error?.message ?? "Ошибка мониторинга",
           lastEventCount: 0,
@@ -1264,19 +1269,24 @@ export async function runDiaryMonitor(env) {
         }).catch(() => {});
       }
     }
-    try { await deliverDueReminders(env, user); } catch (error) {
-      console.warn("Reminder scan failed for user", user.userId, error?.message ?? "unknown error");
+    try { await deliverDueReminders(env, selected); } catch (error) {
+      console.warn("Reminder scan failed for user", selected.userId, error?.message ?? "unknown error");
     }
   }
-  try { await monitorLegacyOwner(env); }
-  catch (error) { console.error("Legacy diary monitor failed:", error?.message ?? "unknown error"); }
-  const ownerId = String(env.TELEGRAM_USER_ID ?? "");
-  if (ownerId && env.NETCITY_LOGIN && env.NETCITY_PASSWORD && !users.some(user => String(user.userId) === ownerId)) {
-    const ownerRecord = await multiStateRequest(env, "/user?id=" + encodeURIComponent(ownerId), "GET");
-    if (!ownerRecord.user?.encryptedCredentials && !ownerRecord.user?.deletedAt) {
-      try { await deliverDueReminders(env, { userId: ownerId, chatId: ownerId }); }
-      catch (error) { console.warn("Legacy owner reminder scan failed:", error?.message ?? "unknown error"); }
+
+  // Keep the legacy owner account on its own 10-minute slot, separate from
+  // the rotating multi-user queue.
+  if (minuteSlot % 10 === 0) {
+    try { await monitorLegacyOwner(env); }
+    catch (error) { console.error("Legacy diary monitor failed:", error?.message ?? "unknown error"); }
+    const ownerId = String(env.TELEGRAM_USER_ID ?? "");
+    if (ownerId && env.NETCITY_LOGIN && env.NETCITY_PASSWORD && !users.some(user => String(user.userId) === ownerId)) {
+      const ownerRecord = await multiStateRequest(env, "/user?id=" + encodeURIComponent(ownerId), "GET");
+      if (!ownerRecord.user?.encryptedCredentials && !ownerRecord.user?.deletedAt) {
+        try { await deliverDueReminders(env, { userId: ownerId, chatId: ownerId }); }
+        catch (error) { console.warn("Legacy owner reminder scan failed:", error?.message ?? "unknown error"); }
+      }
     }
   }
-  return { monitoredUsers: users.length, results };
+  return { monitoredUsers: users.length, processedUserId: selected?.userId ?? null, results };
 }

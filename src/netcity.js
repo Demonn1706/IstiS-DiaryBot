@@ -803,6 +803,116 @@ async function sendDiaryNotifications(env, chatId, events) {
   }
 }
 
+
+function smartLocalClock(offset) {
+  const local = new Date(Date.now() + offset * 60 * 60 * 1000);
+  const date = local.getUTCFullYear() + "-" + String(local.getUTCMonth()+1).padStart(2,"0") + "-" + String(local.getUTCDate()).padStart(2,"0");
+  return { date, minutes: local.getUTCHours()*60 + local.getUTCMinutes(), local };
+}
+
+function numericAverage(items) {
+  const values = (items ?? []).map(item => Number(item.mark)).filter(Number.isFinite);
+  return values.length ? values.reduce((sum,value)=>sum+value,0)/values.length : null;
+}
+
+async function sendSmartNotifications(env, chatId, current, previous, preferences, events = []) {
+  const extras = { morningSummary: true, eveningSummary: false, nextLesson: true, weakSubjectAlert: true, achievements: true, ...(preferences.extras ?? {}) };
+  const offset = Math.max(-12, Math.min(14, Number(preferences.quietHours?.utcOffset ?? 5)));
+  const clock = smartLocalClock(offset);
+  const date = clock.date;
+  const state = current.smartState ?? previous?.smartState ?? { digestDates: {}, nextLessonKeys: [], achievementKeys: [], weakAlertAt: {} };
+  state.digestDates ??= {};
+  state.nextLessonKeys ??= [];
+  state.achievementKeys ??= [];
+  state.weakAlertAt ??= {};
+  const send = async message => {
+    try { await sendTelegramText(env, chatId, message); return true; }
+    catch (error) { console.warn("Smart notification failed:", error?.message ?? "unknown error"); return false; }
+  };
+  const lessonsToday = (current.schedule ?? []).find(day=>day.date===date)?.lessons ?? [];
+  const tomorrowDate = new Date(clock.local); tomorrowDate.setUTCDate(tomorrowDate.getUTCDate()+1);
+  const tomorrow = tomorrowDate.getUTCFullYear()+"-"+String(tomorrowDate.getUTCMonth()+1).padStart(2,"0")+"-"+String(tomorrowDate.getUTCDate()).padStart(2,"0");
+  const tasks = (current.assignments ?? []).filter(item=>item.dueDate===date || item.dueDate===tomorrow);
+  const dateLabel = value => { const [y,m,d]=value.split("-"); return d+"."+m; };
+
+  if (extras.morningSummary && clock.minutes >= 420 && clock.minutes < 440 && state.digestDates.morning !== date) {
+    const lines = ["☀️ <b>Доброе утро! Твой учебный день</b>",""];
+    if (lessonsToday.length) {
+      lines.push("<b>Сегодня пары:</b>");
+      for (const lesson of lessonsToday) lines.push((lesson.startTime || (lesson.number ? "Пара "+lesson.number : "Время не указано"))+" · "+lesson.subject+(lesson.room ? " · ауд. "+lesson.room : ""));
+    } else lines.push("На сегодня в сохранённом расписании пар нет.");
+    const dueToday = tasks.filter(item=>item.dueDate===date);
+    const dueTomorrow = tasks.filter(item=>item.dueDate===tomorrow);
+    if (dueToday.length) lines.push("","📘 Заданий на сегодня: "+dueToday.length);
+    if (dueTomorrow.length) lines.push("Заданий на завтра: "+dueTomorrow.length);
+    if (!current.schedule?.length && !current.assignments?.length) lines.push("Расписание и задания пока недоступны в NetCity.");
+    if (await send(lines.join("\n"))) state.digestDates.morning = date;
+  }
+
+  if (extras.eveningSummary && clock.minutes >= 1140 && clock.minutes < 1160 && state.digestDates.evening !== date) {
+    const newMarks = events.filter(event=>event.kind==="mark").length;
+    const newDots = events.filter(event=>event.kind==="dot").length;
+    const newAbsences = events.filter(event=>event.kind==="absence").length;
+    const dueTomorrow = tasks.filter(item=>item.dueDate===tomorrow);
+    const lines = ["🌙 <b>Итоги учебного дня</b>","","Новые оценки: "+newMarks,"Новые точки: "+newDots,"Новые отметки посещаемости: "+newAbsences];
+    if (dueTomorrow.length) lines.push("","📘 На завтра заданий: "+dueTomorrow.length);
+    if (await send(lines.join("\n"))) state.digestDates.evening = date;
+  }
+
+  if (extras.nextLesson) {
+    const upcoming = lessonsToday.map(lesson=>{
+      const match=String(lesson.startTime??"").match(/^(\d{1,2}):(\d{2})/);
+      if(!match)return null;
+      const start=Number(match[1])*60+Number(match[2]);
+      return {lesson,start,key:date+"|"+lesson.startTime+"|"+lesson.subject};
+    }).filter(Boolean).filter(item=>item.start-clock.minutes>=0&&item.start-clock.minutes<=15&&!state.nextLessonKeys.includes(item.key)).sort((a,b)=>a.start-b.start)[0];
+    if(upcoming) {
+      const lesson=upcoming.lesson;
+      const msg="🔔 <b>Скоро следующая пара</b>\n\n"+lesson.startTime+" · "+lesson.subject+(lesson.room?" · ауд. "+lesson.room:"")+"\nНачало через "+(upcoming.start-clock.minutes)+" мин.";
+      if(await send(msg)) state.nextLessonKeys=[...state.nextLessonKeys,upcoming.key].slice(-200);
+    }
+  }
+
+  if (extras.weakSubjectAlert) {
+    for (const event of events.filter(item=>item.kind==="mark"&&item.item?.subject)) {
+      const subject=event.item.subject;
+      const recent=(current.marks??[]).filter(item=>item.subject===subject).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+      const average=numericAverage(recent);
+      const last=Number(state.weakAlertAt[subject]??0);
+      if(average!==null&&recent.length>=3&&average<3.5&&Date.now()-last>7*24*60*60*1000) {
+        const msg="📉 <b>Обрати внимание на предмет</b>\n\n"+subject+"\nСредний балл последних "+recent.length+" оценок: "+average.toFixed(2)+". Возможно, стоит уделить предмету больше внимания.";
+        if(await send(msg)) state.weakAlertAt[subject]=Date.now();
+      }
+    }
+  }
+
+  if (extras.achievements) {
+    const average=numericAverage(current.marks);
+    const oldAverage=numericAverage(previous?.marks);
+    for(const threshold of [4,4.5,5]) {
+      const key="average-"+threshold;
+      if(average!==null&&average>=threshold&&(oldAverage===null||oldAverage<threshold)&&!state.achievementKeys.includes(key)) {
+        if(await send("🏆 <b>Новое достижение!</b>\n\nСредний балл достиг "+threshold.toFixed(1)+". Отличная работа!")) state.achievementKeys.push(key);
+      }
+    }
+    const absentDates=new Set((current.absences??[]).map(item=>String(item.date??"").slice(0,10)));
+    const studyDays=(current.schedule??[]).filter(day=>day.date<=date&&(day.lessons??[]).length).map(day=>day.date).sort().reverse();
+    let streak=0;
+    for(const day of studyDays) { if(absentDates.has(day)) break; streak++; }
+    const oldStudyDays=(previous?.schedule??[]).filter(day=>day.date<=date&&(day.lessons??[]).length).map(day=>day.date);
+    const oldAbsent=new Set((previous?.absences??[]).map(item=>String(item.date??"").slice(0,10)));
+    let oldStreak=0; for(const day of [...oldStudyDays].sort().reverse()){if(oldAbsent.has(day))break;oldStreak++;}
+    for(const milestone of [5,10,20]) {
+      const key="attendance-"+milestone;
+      if(streak>=milestone&&oldStreak<milestone&&!state.achievementKeys.includes(key)) {
+        if(await send("🏅 <b>Достижение: "+milestone+" учебных дней без зафиксированных пропусков!</b>\n\nПродолжай в том же духе.")) state.achievementKeys.push(key);
+      }
+    }
+  }
+
+  current.smartState = state;
+}
+
 async function monitorUser(env, user) {
   const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
   const previous = await stateRequest(env, user.userId, "GET");
@@ -850,6 +960,7 @@ async function monitorUser(env, user) {
     current.pendingNotifications = [];
     await sendDiaryNotifications(env, user.chatId, pending);
   }
+  await sendSmartNotifications(env, user.chatId, current, previous, preferences, events);
   await stateRequest(env, user.userId, "PUT", current);
   await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: null, lastEventCount: events.length });
   return { initialized: false, userId: user.userId, newEvents: events.length, queued: isQuietTime(preferences) ? pending.length : 0 };
@@ -953,6 +1064,7 @@ async function monitorLegacyOwner(env) {
     current.pendingNotifications = [];
     await sendDiaryNotifications(env, ownerId, pending);
   }
+  await sendSmartNotifications(env, ownerId, current, previous, preferences, events);
   await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
   return { legacyOwner: true, newEvents: events.length, queued: isQuietTime(preferences) ? pending.length : 0 };
 }

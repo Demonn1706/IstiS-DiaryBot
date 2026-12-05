@@ -354,6 +354,7 @@ async function requestPortal(session, path, options = {}) {
     jsonBody,
     formData,
     body,
+    rawResponse = false,
     headers: extraHeaders = {}
   } = options;
 
@@ -393,6 +394,9 @@ async function requestPortal(session, path, options = {}) {
   });
 
   absorbCookies(session, response.headers);
+  if (rawResponse && response.ok) {
+    return { response, bytes: await response.arrayBuffer(), text: "" };
+  }
   const text = await response.text();
 
   if (!response.ok) {
@@ -540,6 +544,28 @@ export async function fetchMailMessage(env, userId, messageId) {
   return withMailSession(env, userId, async (session, studentId) =>
     portalJson(session, "mail/messages/" + encodeURIComponent(messageId) + "/read", { params: { userId: studentId } })
   );
+}
+
+export async function fetchMailAttachment(env, userId, attachmentId) {
+  const id = String(attachmentId ?? "").trim();
+  if (!/^\\d+$/.test(id)) throw new Error("У вложения некорректный идентификатор.");
+  return withMailSession(env, userId, async session => {
+    const result = await requestPortal(session, "attachments/" + encodeURIComponent(id), { rawResponse: true });
+    const declaredSize = Number(result.response.headers.get("content-length") ?? 0);
+    const maxBytes = 8 * 1024 * 1024;
+    if (declaredSize > maxBytes) throw new Error("Файл превышает лимит Сетевого города — 8 МБ.");
+    if (result.bytes.byteLength > maxBytes) throw new Error("Файл превышает лимит Сетевого города — 8 МБ.");
+    const disposition = result.response.headers.get("content-disposition") ?? "";
+    let filename = "";
+    const encodedName = disposition.match(/filename\\*=UTF-8''([^;]+)/i)?.[1];
+    const plainName = disposition.match(/filename=["']?([^"';]+)["']?/i)?.[1];
+    try { filename = encodedName ? decodeURIComponent(encodedName) : (plainName ?? ""); } catch { filename = plainName ?? ""; }
+    return {
+      bytes: result.bytes,
+      filename,
+      contentType: (result.response.headers.get("content-type") ?? "application/octet-stream").split(";")[0]
+    };
+  });
 }
 
 export async function fetchMailRecipients(env, userId, group = 4) {

@@ -44,7 +44,7 @@ export class DiaryState {
 
     if (path === "/users" && request.method === "GET") {
       const users = await this.state.storage.get("users") ?? {};
-      return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount }) => ({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount })) });
+      return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount, encryptedCredentials }) => ({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount, hasCredentials: Boolean(encryptedCredentials) })) });
     }
 
     if (path === "/user") {

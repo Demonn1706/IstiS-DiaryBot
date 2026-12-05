@@ -469,14 +469,16 @@ async function buildAdminScreen(stub) {
   const response = await stub.fetch("https://diary-state/users");
   const data = await response.json();
   const users = data.users ?? [];
-  const active = users.filter(user=>user.active);
-  const inactive = users.filter(user=>!user.active);
+  const connected = users.filter(user=>user.hasCredentials);
+  const active = connected.filter(user=>user.active);
+  const inactive = connected.filter(user=>!user.active);
+  const deleted = users.length - connected.length;
   const weekAgo = Date.now() - 7*24*60*60*1000;
-  const recent = users.filter(user=>Number(user.createdAt)>=weekAgo).length;
+  const recent = connected.filter(user=>Number(user.createdAt)>=weekAgo).length;
   const errors = active.filter(user=>user.lastError).length;
-  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Всего подключений: <b>"+users.length+"</b>","Активных: <b>"+active.length+"</b>","Приостановлено/отключено: "+inactive.length,"Новых за 7 дней: "+recent,"С ошибками последней проверки: "+errors,"","<b>Пользователи:</b>"];
+  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"С ошибками последней проверки: "+errors,"","<b>Пользователи:</b>"];
   const keyboard = [];
-  for (const user of users.slice(-15).reverse()) {
+  for (const user of connected.slice(-15).reverse()) {
     const status = user.active ? "🟢" : "⏸";
     const detail = user.lastError ? "ошибка" : user.lastCheckedAt ? "проверен" : "ожидает";
     lines.push(status+" "+escapeHtml(user.username || user.userId)+" — "+detail);
@@ -630,13 +632,16 @@ async function handleTelegramUpdate(request, env) {
         const preferencesResult = await stub.fetch("https://diary-state/preferences?id=" + encodeURIComponent(userId));
         const preferencesData = await preferencesResult.json();
         const snapshot = await loadJournalSnapshot(env, userId);
-        reply = buildSettingsScreen(preferencesData.preferences ?? defaultUserPreferences(), snapshot).text;
-        replyMarkup = buildSettingsScreen(preferencesData.preferences ?? defaultUserPreferences(), snapshot).reply_markup;
+        const settingsScreen = buildSettingsScreen(preferencesData.preferences ?? defaultUserPreferences(), snapshot);
+        reply = settingsScreen.text;
+        replyMarkup = settingsScreen.reply_markup;
+        parseMode = "HTML";
         break;
       }
       case "/stats": {
         const snapshot = await loadJournalSnapshot(env, userId);
         reply = snapshot ? buildStatsText(snapshot) : "Сначала подключи дневник командой /start. После первой проверки появится статистика.";
+        parseMode = "HTML";
         break;
       }
       case "/export": {
@@ -713,6 +718,7 @@ async function handleTelegramUpdate(request, env) {
         const screen = await buildAdminScreen(stub);
         reply = screen.text;
         replyMarkup = screen.reply_markup;
+        parseMode = "HTML";
         break;
       }
       case "/push": {

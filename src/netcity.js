@@ -310,9 +310,12 @@ async function requestPortal(session, path, options = {}) {
 
   const headers = new Headers(extraHeaders);
   headers.set("Accept", "application/json, text/plain, */*");
-  headers.set("User-Agent", "IstiS-DiaryBot/1.0");
-  headers.set("Origin", PORTAL);
-  headers.set("Referer", PORTAL + "/");
+  // NetCity's Angular diary endpoint is stricter than the reports API.
+  // Match a normal browser session instead of identifying this request as a bot.
+  headers.set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+  // Browser fetches to this same-origin GET endpoint do not send Origin.
+  if (method !== "GET" && method !== "HEAD") headers.set("Origin", PORTAL);
+  if (!headers.has("Referer")) headers.set("Referer", PORTAL + "/");
   if (session.cookies.size) {
     headers.set("Cookie", [...session.cookies].map(([key, value]) => key + "=" + value).join("; "));
   }
@@ -672,7 +675,8 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
   const studentId = findDiaryStudentId(diaryInit, reportFilters);
   // NetCity context versions expose the selected academic year as `year.id`;
   // some installations use `schoolyear.id` or a flat `yearId`.
-  const yearId = context?.year?.id ?? context?.yearId ?? context?.schoolyear?.id;
+  const yearId = context?.year?.id ?? context?.yearId ?? context?.schoolyear?.id ??
+    context?.currentYear?.id ?? context?.currentYearId ?? diaryInit?.yearId ?? diaryInit?.year?.id;
   if (!studentId) throw new Error("NetCity не вернул идентификатор ученика ни в diary/init, ни в фильтре SID");
   const today = new Date(portalDateAtOffset(0) + "T00:00:00Z");
   const mondayOffset = (today.getUTCDay() + 6) % 7;

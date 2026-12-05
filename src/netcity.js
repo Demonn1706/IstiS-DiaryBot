@@ -4,6 +4,7 @@ import { parse } from "node-html-parser";
 
 const PORTAL = "https://poo.susu.ru";
 const SCHOOL_ID = 2;
+// Admin diagnostics intentionally store only safe error summaries, never diary credentials.
 
 export class DiaryState {
   constructor(state) { this.state = state; }

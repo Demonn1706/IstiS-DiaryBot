@@ -21,6 +21,23 @@ export class DiaryState {
       return Response.json({ ok: true });
     }
 
+    if (path === "/connect/failure" && request.method === "POST") {
+      const { code, reason } = await request.json();
+      const codes = await this.state.storage.get("connectCodes") ?? {};
+      const pairing = codes[String(code ?? "")];
+      if (!pairing || pairing.expiresAt < Date.now()) return Response.json({ ok: false }, { status: 404 });
+      const events = await this.state.storage.get("adminEvents") ?? [];
+      events.push({
+        type: "connect_failed",
+        userId: String(pairing.user.userId),
+        username: pairing.user.username,
+        reason: String(reason ?? "Неизвестная ошибка").slice(0, 240),
+        at: Date.now()
+      });
+      await this.state.storage.put("adminEvents", events.slice(-50));
+      return Response.json({ ok: true });
+    }
+
     if (path === "/connect/complete" && request.method === "POST") {
       const { code, encryptedCredentials, schoolId } = await request.json();
       const codes = await this.state.storage.get("connectCodes") ?? {};
@@ -348,7 +365,12 @@ async function requestPortal(session, path, options = {}) {
   const text = await response.text();
 
   if (!response.ok) {
-    throw new Error("Портал ответил HTTP " + response.status + " на " + path);
+    const contentType = response.headers.get("content-type") ?? "unknown";
+    const diagnostic = response.status === 401 ? "сессия не авторизована" :
+      response.status === 403 ? "портал запретил доступ к этому разделу" :
+      response.status === 404 ? "раздел не найден" :
+      response.status >= 500 ? "ошибка на стороне портала" : "неожиданный ответ портала";
+    throw new Error("NetCity: " + diagnostic + " (HTTP " + response.status + ", " + path + ", " + contentType.split(";")[0] + ")");
   }
 
   return { response, text };
@@ -404,7 +426,10 @@ async function loginPortal(env, credentials, schoolIdOverride) {
     headers: { "Content-Type": "application/x-www-form-urlencoded" }
   });
   if (!loginResult.at) {
-    throw new Error("Не удалось войти в электронный дневник: проверь логин, пароль и доступ");
+    const reason = loginResult.message || loginResult.error || loginResult.errorMessage;
+    throw new Error(reason
+      ? "NetCity не принял авторизацию: " + String(reason).replace(/[<>]/g, "").slice(0, 160)
+      : "NetCity не выдал токен входа. Возможные причины: неверный логин/пароль, ограничение аккаунта или временный сбой портала.");
   }
   session.accessToken = loginResult.at;
 

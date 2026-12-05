@@ -122,7 +122,8 @@ async function loginPortal(env) {
   const authData = await portalJson(session, "auth/getData", { method: "POST" });
   session.version = authData.ver;
   const schools = await portalJson(session, "schools/search");
-  const school = schools.find(item => Number(item.id) === SCHOOL_ID);
+  const schoolId = Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID);
+  const school = schools.find(item => Number(item.id) === schoolId);
   const formDefaults = await portalJson(session, "prepareloginform");
 
   if (!school) throw new Error("Не найдена организация МпК ЮУрГУ в списке портала");
@@ -160,7 +161,7 @@ async function loginPortal(env) {
   const [context, reportFilters, schoolCard] = await Promise.all([
     portalJson(session, "context"),
     portalJson(session, "reports/studentGrades"),
-    portalJson(session, "schools/" + SCHOOL_ID + "/card")
+    portalJson(session, "schools/" + schoolId + "/card")
   ]);
 
   return { session, context, reportFilters, schoolCard };

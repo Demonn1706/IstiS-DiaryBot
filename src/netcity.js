@@ -354,6 +354,7 @@ async function requestPortal(session, path, options = {}) {
     jsonBody,
     formData,
     body,
+    rawResponse = false,
     headers: extraHeaders = {}
   } = options;
 
@@ -389,10 +390,17 @@ async function requestPortal(session, path, options = {}) {
     method,
     headers,
     body: method === "GET" || method === "HEAD" ? undefined : requestBody,
-    redirect: "follow"
+    redirect: rawResponse ? "manual" : "follow"
   });
 
   absorbCookies(session, response.headers);
+  if (rawResponse) {
+    if (!response.ok) {
+      const contentType = response.headers.get("content-type") ?? "unknown";
+      throw new Error("NetCity: не удалось скачать вложение (HTTP " + response.status + ", " + path + ", " + contentType.split(";")[0] + ")");
+    }
+    return { response, bytes: await response.arrayBuffer(), text: "" };
+  }
   const text = await response.text();
 
   if (!response.ok) {
@@ -540,6 +548,29 @@ export async function fetchMailMessage(env, userId, messageId) {
   return withMailSession(env, userId, async (session, studentId) =>
     portalJson(session, "mail/messages/" + encodeURIComponent(messageId) + "/read", { params: { userId: studentId } })
   );
+}
+
+export async function fetchMailAttachment(env, userId, attachmentId) {
+  const id = String(attachmentId ?? "").trim();
+  if (!/^\\d+$/.test(id)) throw new Error("У вложения некорректный идентификатор.");
+  return withMailSession(env, userId, async session => {
+    const result = await requestPortal(session, "attachments/" + encodeURIComponent(id), { rawResponse: true });
+    const maxBytes = 8 * 1024 * 1024;
+    const declaredSize = Number(result.response.headers.get("content-length") ?? 0);
+    if (declaredSize > maxBytes || result.bytes.byteLength > maxBytes) {
+      throw new Error("Файл превышает лимит 8 МБ.");
+    }
+    const disposition = result.response.headers.get("content-disposition") ?? "";
+    const encodedName = disposition.match(/filename\\*=UTF-8''([^;]+)/i)?.[1];
+    const plainName = disposition.match(/filename=["']?([^"';]+)["']?/i)?.[1];
+    let filename = plainName ?? "";
+    try { if (encodedName) filename = decodeURIComponent(encodedName); } catch {}
+    return {
+      bytes: result.bytes,
+      filename,
+      contentType: (result.response.headers.get("content-type") ?? "application/octet-stream").split(";")[0]
+    };
+  });
 }
 
 export async function fetchMailRecipients(env, userId, group = 4) {

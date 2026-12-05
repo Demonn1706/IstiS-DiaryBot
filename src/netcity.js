@@ -523,7 +523,7 @@ export async function fetchMailList(env, userId, folder = "Inbox", page = 1, pag
             { filterId: "MailBox", filterValue: folder, filterText: labels[folder] ?? folder },
             { filterId: "MessageType", filterValue: "All", filterText: "Все" }
           ], params: null },
-          fields: ["author", "subject", "sent", "toNames"],
+          fields: ["id", "author", "subject", "sent", "toNames"],
           page: Math.max(1, Number(page) || 1),
           pageSize: Math.max(1, Math.min(20, Number(pageSize) || 10)),
           search: null,

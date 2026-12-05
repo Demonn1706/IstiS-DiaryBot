@@ -47,8 +47,8 @@ export class DiaryState {
       const users = await this.state.storage.get("users") ?? {};
       if (request.method === "GET") return Response.json({ user: users[userId] ?? null });
       if (request.method === "DELETE") {
-        const existed = Boolean(users[userId]);
-        delete users[userId];
+        const existed = Boolean(users[userId]?.encryptedCredentials);
+        if (existed) users[userId] = { userId, chatId: users[userId].chatId, username: users[userId].username, active: false, deletedAt: Date.now() };
         await this.state.storage.put("users", users);
         const snapshots = await this.state.storage.get("userSnapshots") ?? {};
         delete snapshots[userId];
@@ -635,7 +635,7 @@ async function monitorLegacyOwner(env) {
   if (!env.NETCITY_LOGIN || !env.NETCITY_PASSWORD || !env.TELEGRAM_USER_ID) return null;
   const ownerId = String(env.TELEGRAM_USER_ID);
   const userResponse = await multiStateRequest(env, "/user?id=" + encodeURIComponent(ownerId), "GET");
-  if (userResponse.user?.active) return null;
+  if (userResponse.user?.active || userResponse.user?.deletedAt) return null;
   const current = await fetchCurrentSnapshot(env, { login: env.NETCITY_LOGIN, password: env.NETCITY_PASSWORD }, Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID));
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
   const previousResponse = await stub.fetch("https://diary-state/snapshot");

@@ -117,9 +117,10 @@ async function loginPortal(env) {
   const session = { cookies: new Map(), accessToken: null, version: null };
 
   const loginInfo = await portalJson(session, "logindata");
-  session.version = loginInfo.version;
+  session.serverVersion = loginInfo.version;
 
   const authData = await portalJson(session, "auth/getData", { method: "POST" });
+  session.version = authData.ver;
   const schools = await portalJson(session, "schools/search");
   const school = schools.find(item => Number(item.id) === SCHOOL_ID);
   const formDefaults = await portalJson(session, "prepareloginform");

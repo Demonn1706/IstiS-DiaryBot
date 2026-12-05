@@ -1385,29 +1385,58 @@ export async function runDiaryMonitor(env, scheduledTime = Date.now()) {
   const selected = users.length ? users[minuteSlot % users.length] : null;
   const results = [];
   if (selected) {
+    const statusBefore = await multiStateRequest(env, "/user?id=" + encodeURIComponent(selected.userId), "GET").catch(() => ({}));
+    const wasErrorNotified = Boolean(statusBefore.user?.lastErrorNotified);
     try {
-      results.push(await monitorUser(env, selected));
-    } catch (error) {
-      console.error("Diary monitor failed for user", selected.userId, error?.message ?? "unknown error");
-      const status = await multiStateRequest(env, "/user?id=" + encodeURIComponent(selected.userId), "GET").catch(() => ({}));
-      if (!status.user?.lastErrorNotified) {
+      try {
+        results.push(await monitorUser(env, selected));
+      } catch (firstError) {
+        // Retry once in the same scheduled run: temporary portal/network errors
+        // should not be reported as a persistent account problem.
+        console.warn("Diary monitor first attempt failed; retrying:", firstError?.message ?? "unknown error");
+        results.push(await monitorUser(env, selected));
+      }
+      if (wasErrorNotified) {
         try {
-          await sendTelegramText(env, selected.chatId, "⚠️ Не удалось проверить дневник. Проверь доступ к аккаунту или подключи его заново командой /start.");
+          await sendTelegramText(env, selected.chatId, "🟢 Проверка дневника снова работает. Мониторинг оценок, точек и пропусков восстановлен.");
+        } catch (notifyError) {
+          console.warn("Diary recovery notification failed:", notifyError?.message ?? "unknown error");
+        }
+      }
+    } catch (error) {
+      console.error("Diary monitor failed after retry for user", selected.userId, error?.message ?? "unknown error");
+      const status = await multiStateRequest(env, "/user?id=" + encodeURIComponent(selected.userId), "GET").catch(() => ({}));
+      const consecutiveErrors = Number(status.user?.consecutiveErrors ?? 0) + 1;
+      const shouldNotify = consecutiveErrors >= 3 && !status.user?.lastErrorNotified;
+      const reason = String(error?.message ?? "Ошибка мониторинга").slice(0, 240);
+      if (shouldNotify) {
+        try {
+          await sendTelegramText(
+            env,
+            selected.chatId,
+            "⚠️ Не удаётся проверить дневник уже " + consecutiveErrors + " проверки подряд.\nПричина: " + reason + "\nПроверь доступ к аккаунту или подключи его заново командой /start."
+          );
           await updateMonitorStatus(env, selected.userId, {
             lastCheckedAt: Date.now(),
-            lastError: error?.message ?? "Ошибка мониторинга",
+            lastError: reason,
             lastEventCount: 0,
             lastErrorNotified: true
           });
         } catch (notifyError) {
           console.warn("Diary error notification failed:", notifyError?.message ?? "unknown error");
+          await updateMonitorStatus(env, selected.userId, {
+            lastCheckedAt: Date.now(),
+            lastError: reason,
+            lastEventCount: 0,
+            lastErrorNotified: false
+          }).catch(() => {});
         }
       } else {
         await updateMonitorStatus(env, selected.userId, {
           lastCheckedAt: Date.now(),
-          lastError: error?.message ?? "Ошибка мониторинга",
+          lastError: reason,
           lastEventCount: 0,
-          lastErrorNotified: true
+          lastErrorNotified: false
         }).catch(() => {});
       }
     }

@@ -153,6 +153,9 @@ export class DiaryState {
       if (!users[userId]) return Response.json({ ok: false }, { status: 404 });
       users[userId].lastCheckedAt = Number(body.lastCheckedAt ?? Date.now());
       users[userId].lastError = body.lastError ? String(body.lastError).slice(0, 180) : null;
+      users[userId].lastErrorNotified = body.lastError
+        ? Boolean(body.lastErrorNotified ?? users[userId].lastErrorNotified)
+        : false;
       users[userId].lastEventCount = Number(body.lastEventCount ?? 0);
       await this.state.storage.put("users", users);
       return Response.json({ ok: true });
@@ -964,8 +967,27 @@ export async function runDiaryMonitor(env) {
       results.push(await monitorUser(env, user));
     } catch (error) {
       console.error("Diary monitor failed for user", user.userId, error?.message ?? "unknown error");
-      await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: error?.message ?? "Ошибка мониторинга", lastEventCount: 0 }).catch(() => {});
-      try { await sendTelegramText(env, user.chatId, "⚠️ Не удалось проверить дневник. Проверь доступ к аккаунту или подключи его заново командой /start."); } catch {}
+      const status = await multiStateRequest(env, "/user?id=" + encodeURIComponent(user.userId), "GET").catch(() => ({}));
+      if (!status.user?.lastErrorNotified) {
+        try {
+          await sendTelegramText(env, user.chatId, "⚠️ Не удалось проверить дневник. Проверь доступ к аккаунту или подключи его заново командой /start.");
+          await updateMonitorStatus(env, user.userId, {
+            lastCheckedAt: Date.now(),
+            lastError: error?.message ?? "Ошибка мониторинга",
+            lastEventCount: 0,
+            lastErrorNotified: true
+          });
+        } catch (notifyError) {
+          console.warn("Diary error notification failed:", notifyError?.message ?? "unknown error");
+        }
+      } else {
+        await updateMonitorStatus(env, user.userId, {
+          lastCheckedAt: Date.now(),
+          lastError: error?.message ?? "Ошибка мониторинга",
+          lastEventCount: 0,
+          lastErrorNotified: true
+        }).catch(() => {});
+      }
     }
     try { await deliverDueReminders(env, user); } catch (error) {
       console.warn("Reminder scan failed for user", user.userId, error?.message ?? "unknown error");

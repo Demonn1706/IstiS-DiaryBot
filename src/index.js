@@ -694,8 +694,17 @@ async function handleMailCallback(callback, env) {
     await telegram(env, "editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup });
     await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
   } catch (error) {
-    const messageText = String(error?.message ?? "Не удалось выполнить действие с почтой.").slice(0, 300);
-    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: messageText, show_alert: true }); } catch {}
+    const messageText = String(error?.message ?? "Не удалось выполнить действие с почтой.").slice(0, 700);
+    console.error("Mail navigation failed:", messageText);
+    try {
+      await telegram(env, "sendMessage", {
+        chat_id: message.chat.id,
+        text: "⚠️ Не удалось открыть вложение.\n\nПричина: " + messageText
+      });
+    } catch (notifyError) {
+      console.error("Could not send mail error to user:", notifyError?.message ?? "unknown error");
+    }
+    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id }); } catch {}
   }
 }
 

@@ -176,6 +176,8 @@ async function setupWebhook(url, env) {
         { command: "start", description: "Запустить бота" },
         { command: "status", description: "Статус мониторинга" },
         { command: "journal", description: "История оценок, точек и пропусков" },
+        { command: "delete", description: "Удалить подключённый дневник" },
+        { command: "admin", description: "Панель администратора" },
         { command: "help", description: "Помощь" },
         { command: "push", description: "Подключить push на iPhone" }
       ]
@@ -422,7 +424,9 @@ async function handleTelegramUpdate(request, env) {
             { command: "status", description: "Статус мониторинга" },
             { command: "journal", description: "История оценок, точек и пропусков" },
             { command: "delete", description: "Удалить подключённый дневник" },
-            { command: "help", description: "Помощь" }
+            { command: "admin", description: "Панель администратора" },
+            { command: "help", description: "Помощь" },
+            { command: "push", description: "Подключить push на iPhone" }
           ]
         });
         const snapshot = await loadJournalSnapshot(env, userId);

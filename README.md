@@ -1,58 +1,70 @@
 # IstiS Diary Bot
 
-Telegram bot for personal notifications from the IstiS / SUSU electronic diary.
+Telegram bot for private notifications from the SUSU / NetCity electronic diary.
 
-## Current status
+## Multi-user mode
 
-- Cloudflare Worker with Telegram webhook and owner-only commands.
-- The portal has been identified as NetCity 5.23.69340.77; the MпК ЮУрГУ school entry is ID `2`.
-- NetCity login, report retrieval, and parsing for marks, dot marks, and attendance codes are implemented.
-- A Cloudflare Durable Object stores the previous report snapshot.
-- Scheduled check: every 10 minutes.
-- Activation still requires the student's NetCity login and password to be added as Cloudflare Worker secrets. They must never be committed to GitHub or sent in Telegram.
+- Any Telegram user can start the bot with `/start`.
+- The bot issues a one-time HTTPS link to a private connection form.
+- Users enter their own NetCity credentials on the Worker domain; credentials are never requested in Telegram.
+- The Worker validates the login, encrypts the credentials with AES-GCM using key material derived from the Cloudflare `WEBHOOK_SECRET`, and stores the ciphertext in the SQLite-backed Durable Object.
+- Each Telegram user has an isolated credential record and report snapshot.
+- The scheduled monitor checks each active user's diary every 10 minutes and sends changes only to that user's Telegram chat.
+- The bot owner receives an administrator notification when a diary is connected or deleted.
+- `/admin` shows active connections; `/status` shows the current user's status; `/delete` removes the user's credentials and snapshot.
+- No credentials or student reports are written to GitHub.
 
 ## Cloudflare Worker settings
 
 Worker name: `istis-diary-monitor`
 
-Add these values in **Worker → Settings → Variables and Secrets**:
+Required secrets / variables:
 
 | Name | Type | Purpose |
 | --- | --- | --- |
-| `TELEGRAM_BOT_TOKEN` | Secret | Token from BotFather |
-| `WEBHOOK_SECRET` | Secret | Random string, 1–256 chars, using only A-Z, a-z, 0-9, underscore and hyphen |
-| `SETUP_KEY` | Secret | A separate random setup password |
-| `NETCITY_LOGIN` | Secret | Student login for `poo.susu.ru` |
-| `NETCITY_PASSWORD` | Secret | Student password for `poo.susu.ru` |
-| `TELEGRAM_USER_ID` | Variable | Numeric Telegram user ID of the owner |
+| `TELEGRAM_BOT_TOKEN` | Secret | Telegram bot token |
+| `WEBHOOK_SECRET` | Secret | Telegram webhook secret and root material for credential encryption; keep stable or previously stored credentials cannot be decrypted |
+| `SETUP_KEY` | Secret | Separate setup password for the webhook setup endpoint |
+| `TELEGRAM_USER_ID` | Variable | Numeric Telegram ID of the bot owner / administrator |
 | `NETCITY_SCHOOL_ID` | Variable | `2` for МпК ЮУрГУ |
+| `NETCITY_LOGIN` | Secret, optional legacy | Existing owner-only account; new users do not need this |
+| `NETCITY_PASSWORD` | Secret, optional legacy | Existing owner-only account; new users do not need this |
 
-Never commit tokens, passwords, session cookies, or student reports to this repository.
+Do not rotate `WEBHOOK_SECRET` without first migrating/re-encrypting stored credentials. Never commit tokens, passwords, session cookies, or student reports to this repository.
 
 ## First-time setup
 
 1. Deploy this repository as a Cloudflare Worker.
-2. Add the required secrets above in Worker settings.
-3. Open `https://YOUR-WORKER-DOMAIN/setup?key=YOUR_SETUP_KEY` once in a browser.
-4. Open the Telegram bot and send `/start`, then `/status`.
+2. Add the secrets and variables above in Worker settings.
+3. Open `https://YOUR-WORKER-DOMAIN/setup?key=YOUR_SETUP_KEY` once to configure the Telegram webhook.
+4. Send `/start` to the bot and follow the private HTTPS connection link.
 
-The setup endpoint installs the Telegram webhook and command menu. Keep the setup key private.
+## User commands
+
+- `/start` — create a one-time link to connect a NetCity account.
+- `/status` — check the current user's diary monitoring status.
+- `/delete` — delete the current user's stored credentials and snapshot.
+- `/help` — show commands.
+- `/admin` — owner-only active-user statistics.
 
 ## Monitoring behavior
 
-- The Worker checks the NetCity report every 10 minutes.
-- The first successful check saves a baseline and does not send old grades as new notifications.
-- Later checks notify about newly appearing marks, dot marks, and attendance codes.
-- The previous snapshot is stored in a SQLite-backed Durable Object; no KV namespace is needed.
-- If the NetCity credentials are missing or invalid, the monitor does not send fabricated notifications.
+- Each active account is checked every 10 minutes.
+- The first successful report saves a baseline; old marks are not sent as new notifications.
+- Later checks notify about new marks, dot marks, and attendance codes.
+- Invalid credentials or portal errors are reported only to the affected user.
+- User records and snapshots are separated by Telegram user ID in the Durable Object.
+- The legacy owner account configured through `NETCITY_LOGIN` and `NETCITY_PASSWORD` remains supported until the owner connects through `/start`.
 
 ## Endpoints
 
 - `GET /` — service status.
 - `GET /health` — Telegram and configuration health check.
 - `GET /setup?key=...` — configure Telegram webhook.
+- `GET /connect?code=...` — private one-time credential form.
+- `POST /api/connect` — validate and save an encrypted user connection.
 - `POST /telegram` — Telegram webhook; requires Telegram's secret header.
 
-## Compatibility notes
+## Security notes
 
-The public portal endpoints were checked from the GitHub Actions runner. The portal reports version `5.23.69340.77`; the MпК ЮУрГУ entry is selected by school ID `2`. The report polling code uses the portal's legacy SignalR long-polling flow for this server version.
+The browser sends credentials to the Worker over HTTPS. The Worker validates the credentials with NetCity, encrypts them before persistence, and does not send them to the administrator. The encryption key is derived from the existing Cloudflare secret `WEBHOOK_SECRET`; access to that secret must remain restricted to the Worker runtime and trusted administrators.

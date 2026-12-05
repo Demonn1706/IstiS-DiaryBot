@@ -651,17 +651,19 @@ function portalDateAtOffset(daysFromToday = 0, utcOffset = 5) {
 }
 
 function findDiaryStudentId(diaryInit, reportFilters) {
+  // The documented NetCity browser flow uses students[0].studentId from
+  // /student/diary/init. Keep report SID only as a fallback.
   const sources = reportFilters?.filterSources ?? [];
   const studentSource = sources.find(source => source.filterId === "SID");
   const reportStudentId = studentSource?.defaultValue ?? studentSource?.items?.[0]?.value;
   const candidates = [
+    diaryInit?.students?.[0]?.studentId,
+    diaryInit?.currentStudent?.studentId,
+    diaryInit?.currentStudent?.id,
     diaryInit?.currentStudentId,
     diaryInit?.studentId,
     diaryInit?.student?.studentId,
     diaryInit?.student?.id,
-    diaryInit?.currentStudent?.studentId,
-    diaryInit?.currentStudent?.id,
-    diaryInit?.students?.[0]?.studentId,
     diaryInit?.students?.[0]?.id,
     reportStudentId
   ];
@@ -675,8 +677,9 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
   const studentId = findDiaryStudentId(diaryInit, reportFilters);
   // NetCity context versions expose the selected academic year as `year.id`;
   // some installations use `schoolyear.id` or a flat `yearId`.
-  const yearId = context?.year?.id ?? context?.yearId ?? context?.schoolyear?.id ??
-    context?.currentYear?.id ?? context?.currentYearId ?? diaryInit?.yearId ?? diaryInit?.year?.id;
+  // The portal's Angular app exposes this exact value as appContext.yearId.
+  const yearId = context?.yearId ?? context?.year?.id ?? context?.schoolyear?.id ??
+    context?.currentYearId ?? context?.currentYear?.id ?? diaryInit?.yearId ?? diaryInit?.year?.id;
   if (!studentId) throw new Error("NetCity не вернул идентификатор ученика ни в diary/init, ни в фильтре SID");
   const today = new Date(portalDateAtOffset(0) + "T00:00:00Z");
   const mondayOffset = (today.getUTCDay() + 6) % 7;

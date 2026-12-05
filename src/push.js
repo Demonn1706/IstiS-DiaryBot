@@ -43,7 +43,7 @@ async function makeVapidToken(endpoint, vapid) {
   const payload = jsonPart({
     aud: audience,
     exp: Math.floor(Date.now() / 1000) + 12 * 60 * 60,
-    sub: "mailto:notifications@example.com"
+    sub: "https://github.com/Demonn1706/IstiS-DiaryBot"
   });
   const unsigned = header + "." + payload;
   const privateKey = await crypto.subtle.importKey(
@@ -90,8 +90,8 @@ async function encryptPayload(subscription, vapid, payload) {
   );
   const inputKey = await hkdf(sharedSecret, authSecret, keyInfo, 32);
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const cek = await hkdf(inputKey, salt, "Content-Encoding: aes128gcm\0", 16);
-  const nonce = await hkdf(inputKey, salt, "Content-Encoding: nonce\0", 12);
+  const cek = await hkdf(inputKey, salt, "Content-Encoding: aes128gcm", 16);
+  const nonce = await hkdf(inputKey, salt, "Content-Encoding: nonce", 12);
   const aesKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
   const plaintext = concat(encoder.encode(JSON.stringify(payload)), new Uint8Array([2]));
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(

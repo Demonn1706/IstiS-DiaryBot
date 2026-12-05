@@ -176,9 +176,15 @@ async function setupWebhook(url, env) {
             { command: "start", description: "Подключить свой дневник" },
             { command: "status", description: "Статус своего мониторинга" },
             { command: "journal", description: "История дневника" },
+            { command: "settings", description: "Настройки уведомлений" },
+            { command: "stats", description: "Успеваемость и посещаемость" },
+            { command: "export", description: "Экспорт дневника в CSV" },
+            { command: "remind", description: "Создать напоминание" },
+            { command: "reminders", description: "Мои напоминания" },
+            { command: "schedule", description: "Расписание занятий" },
             { command: "delete", description: "Удалить дневник и данные" },
             { command: "help", description: "Список команд и помощь" },
-            { command: "admin", description: "Статистика пользователей" }
+            { command: "admin", description: "Панель администратора" }
           ]
     });
     return json({ ok: true, webhook: webhook.description || "Webhook configured" });
@@ -360,6 +366,163 @@ async function handleJournalCallback(callback, env) {
   }
 }
 
+
+function defaultUserPreferences() {
+  return { notifications: { mark: true, dot: true, absence: true }, quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 }, subjects: [] };
+}
+
+function uniqueSubjects(snapshot) {
+  return [...new Set([...(snapshot?.marks ?? []), ...(snapshot?.dots ?? []), ...(snapshot?.absences ?? [])].map(item => item.subject).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"ru"));
+}
+
+function buildSettingsScreen(preferences, snapshot) {
+  const prefs = { ...defaultUserPreferences(), ...(preferences ?? {}) };
+  prefs.notifications = { ...defaultUserPreferences().notifications, ...(preferences?.notifications ?? {}) };
+  prefs.quietHours = { ...defaultUserPreferences().quietHours, ...(preferences?.quietHours ?? {}) };
+  const labels = [["mark","📝 Оценки"],["dot","• Точки"],["absence","⚠️ Пропуски"]];
+  const keyboard = labels.map(([key,label]) => [{ text: (prefs.notifications[key] ? "✅ " : "❌ ") + label, callback_data: "s|toggle|" + key }]);
+  keyboard.push([{ text: (prefs.quietHours.enabled ? "🌙 Тихий режим: ВКЛ" : "🌙 Тихий режим: ВЫКЛ"), callback_data: "s|quiet" }]);
+  keyboard.push([{ text: "Часовой пояс: UTC" + (prefs.quietHours.utcOffset >= 0 ? "+" : "") + prefs.quietHours.utcOffset, callback_data: "s|timezone" }]);
+  const subjects = uniqueSubjects(snapshot);
+  if (subjects.length) {
+    keyboard.push([{ text: "📚 Фильтр по предметам (пусто = все)", callback_data: "s|noop" }]);
+    subjects.slice(0, 20).forEach((subject,index) => {
+      const selected = prefs.subjects?.includes(subject);
+      keyboard.push([{ text: (selected ? "✅ " : "▫️ ") + subject.slice(0, 48), callback_data: "s|subject|" + index }]);
+    });
+    keyboard.push([{ text: "Сбросить фильтр предметов", callback_data: "s|subjects-clear" }]);
+  }
+  return { text: "⚙️ <b>Настройки уведомлений IstiS</b>\n\nВыбери, о каких событиях получать сообщения. Тихий режим переносит уведомления до утра. Фильтр предметов действует только на уведомления, история сохраняется полностью.", reply_markup: { inline_keyboard: keyboard } };
+}
+
+async function loadPreferences(stub, userId) {
+  const response = await stub.fetch("https://diary-state/preferences?id=" + encodeURIComponent(userId));
+  const data = await response.json();
+  return data.preferences ?? defaultUserPreferences();
+}
+
+async function savePreferences(stub, userId, preferences) {
+  await stub.fetch("https://diary-state/preferences?id=" + encodeURIComponent(userId), {
+    method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(preferences)
+  });
+}
+
+async function handleSettingsCallback(callback, env) {
+  const userId = String(callback.from?.id ?? "");
+  const message = callback.message;
+  if (!message?.chat?.id || String(message.chat.id) !== userId || message.chat.type !== "private") return;
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const prefs = await loadPreferences(stub, userId);
+  const parts = String(callback.data ?? "").split("|");
+  const snapshot = await loadJournalSnapshot(env, userId);
+  if (parts[1] === "toggle" && ["mark","dot","absence"].includes(parts[2])) prefs.notifications[parts[2]] = !prefs.notifications[parts[2]];
+  else if (parts[1] === "quiet") prefs.quietHours.enabled = !prefs.quietHours.enabled;
+  else if (parts[1] === "timezone") prefs.quietHours.utcOffset = prefs.quietHours.utcOffset >= 14 ? -12 : prefs.quietHours.utcOffset + 1;
+  else if (parts[1] === "subject") {
+    const subject = uniqueSubjects(snapshot)[Number(parts[2])];
+    if (subject) prefs.subjects = prefs.subjects.includes(subject) ? prefs.subjects.filter(item => item !== subject) : [...prefs.subjects, subject];
+  } else if (parts[1] === "subjects-clear") prefs.subjects = [];
+  await savePreferences(stub, userId, prefs);
+  const screen = buildSettingsScreen(prefs, snapshot);
+  await telegram(env, "editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup });
+  await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+}
+
+function buildStatsText(snapshot) {
+  const marks = snapshot.marks ?? [], absences = snapshot.absences ?? [], dots = snapshot.dots ?? [];
+  const values = marks.map(item => Number(item.mark)).filter(Number.isFinite);
+  const average = values.length ? (values.reduce((sum,value)=>sum+value,0)/values.length).toFixed(2) : "нет данных";
+  const subjects = [...new Set(marks.map(item=>item.subject))].filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru"));
+  const rows = subjects.map(subject => {
+    const nums = marks.filter(item=>item.subject===subject).map(item=>Number(item.mark)).filter(Number.isFinite);
+    return { subject, average: nums.length ? nums.reduce((a,b)=>a+b,0)/nums.length : null, count: nums.length };
+  }).sort((a,b)=>(b.average??-1)-(a.average??-1));
+  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Средний балл: <b>" + average + "</b>","Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"","<b>По предметам:</b>"];
+  for (const row of rows.slice(0,25)) lines.push("• " + escapeHtml(row.subject) + ": " + (row.average === null ? "нет оценок" : row.average.toFixed(2)) + " (" + row.count + ")");
+  if (!rows.length) lines.push("Пока нет оценок для расчёта.");
+  lines.push("","<i>Расчёт сделан по оценкам, которые присутствуют в сохранённом отчёте NetCity.</i>");
+  return lines.join("\n");
+}
+
+function csvCell(value) {
+  const text = String(value ?? "");
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+async function sendDiaryExport(env, chatId, snapshot) {
+  const rows = [["Дата","Тип","Предмет","Значение"]];
+  for (const item of snapshot.marks ?? []) rows.push([item.date,"Оценка",item.subject,item.mark]);
+  for (const item of snapshot.dots ?? []) rows.push([item.date,"Точка",item.subject,"."]);
+  for (const item of snapshot.absences ?? []) rows.push([item.date,"Посещаемость",item.subject,item.type]);
+  rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  const csv = "\uFEFF" + rows.map(row=>row.map(csvCell).join(";")).join("\r\n");
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set("caption", "Экспорт дневника IstiS — CSV для Excel");
+  form.set("document", new File([csv], "istis-diary.csv", { type: "text/csv;charset=utf-8" }));
+  const response = await fetch(TELEGRAM_API + "/bot" + env.TELEGRAM_BOT_TOKEN + "/sendDocument", { method: "POST", body: form });
+  const result = await response.json();
+  if (!response.ok || !result.ok) throw new Error("Не удалось отправить экспорт");
+}
+
+async function buildAdminScreen(stub) {
+  const response = await stub.fetch("https://diary-state/users");
+  const data = await response.json();
+  const users = data.users ?? [];
+  const active = users.filter(user=>user.active);
+  const inactive = users.filter(user=>!user.active);
+  const weekAgo = Date.now() - 7*24*60*60*1000;
+  const recent = users.filter(user=>Number(user.createdAt)>=weekAgo).length;
+  const errors = active.filter(user=>user.lastError).length;
+  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Всего подключений: <b>"+users.length+"</b>","Активных: <b>"+active.length+"</b>","Приостановлено/отключено: "+inactive.length,"Новых за 7 дней: "+recent,"С ошибками последней проверки: "+errors,"","<b>Пользователи:</b>"];
+  const keyboard = [];
+  for (const user of users.slice(-15).reverse()) {
+    const status = user.active ? "🟢" : "⏸";
+    const detail = user.lastError ? "ошибка" : user.lastCheckedAt ? "проверен" : "ожидает";
+    lines.push(status+" "+escapeHtml(user.username || user.userId)+" — "+detail);
+    if (user.encryptedCredentials !== undefined) {} 
+    keyboard.push([{ text: (user.active ? "⏸ Пауза " : "▶️ Включить ") + String(user.username || user.userId).slice(0,24), callback_data: "a|toggle|" + user.userId }]);
+  }
+  keyboard.push([{ text: "🔄 Обновить статистику", callback_data: "a|refresh" }]);
+  return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
+}
+
+async function handleAdminCallback(callback, env) {
+  const userId = String(callback.from?.id ?? "");
+  if (userId !== String(env.TELEGRAM_USER_ID)) {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." });
+    return;
+  }
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const parts = String(callback.data ?? "").split("|");
+  if (parts[1] === "toggle" && parts[2]) {
+    const usersResponse = await stub.fetch("https://diary-state/users");
+    const users = (await usersResponse.json()).users ?? [];
+    const target = users.find(user=>String(user.userId)===String(parts[2]));
+    if (target) await stub.fetch("https://diary-state/user-monitoring", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({userId:target.userId,active:!target.active}) });
+  }
+  const screen = await buildAdminScreen(stub);
+  await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: screen.text, parse_mode:"HTML", reply_markup:screen.reply_markup });
+  await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+}
+
+async function handleReminderCallback(callback, env) {
+  const userId = String(callback.from?.id ?? "");
+  if (!callback.message?.chat?.id || String(callback.message.chat.id) !== userId || callback.message.chat.type !== "private") return;
+  const parts = String(callback.data ?? "").split("|");
+  if (parts[1] === "delete" && parts[2]) {
+    const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+    await stub.fetch("https://diary-state/reminders?userId=" + encodeURIComponent(userId) + "&reminderId=" + encodeURIComponent(parts[2]), { method:"DELETE" });
+  }
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const response = await stub.fetch("https://diary-state/reminders?userId=" + encodeURIComponent(userId));
+  const reminders = (await response.json()).reminders ?? [];
+  const text = reminders.length ? "⏰ <b>Твои напоминания</b>\n\n" + reminders.map(item=>new Date(item.dueAt).toLocaleString("ru-RU",{timeZone:"Asia/Yekaterinburg"})+" — "+escapeHtml(item.text)).join("\n") : "Активных напоминаний нет.";
+  const keyboard = reminders.map(item=>[{text:"Удалить: "+item.text.slice(0,28),callback_data:"r|delete|"+item.id}]);
+  await telegram(env,"editMessageText",{chat_id:callback.message.chat.id,message_id:callback.message.message_id,text,parse_mode:"HTML",reply_markup:{inline_keyboard:keyboard}});
+  await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
+}
+
 async function handleTelegramUpdate(request, env) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET || !env.DIARY_STATE) {
     return new Response("Bot is not configured", { status: 503 });
@@ -371,7 +534,11 @@ async function handleTelegramUpdate(request, env) {
   let update;
   try { update = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
   if (update.callback_query) {
-    await handleJournalCallback(update.callback_query, env);
+    const callbackData = String(update.callback_query.data ?? "");
+    if (callbackData.startsWith("s|")) await handleSettingsCallback(update.callback_query, env);
+    else if (callbackData.startsWith("a|")) await handleAdminCallback(update.callback_query, env);
+    else if (callbackData.startsWith("r|")) await handleReminderCallback(update.callback_query, env);
+    else await handleJournalCallback(update.callback_query, env);
     return new Response("OK");
   }
   const message = update.message;
@@ -394,9 +561,15 @@ async function handleTelegramUpdate(request, env) {
             { command: "start", description: "Подключить свой дневник" },
             { command: "status", description: "Статус своего мониторинга" },
             { command: "journal", description: "История дневника" },
+            { command: "settings", description: "Настройки уведомлений" },
+            { command: "stats", description: "Успеваемость и посещаемость" },
+            { command: "export", description: "Экспорт дневника в CSV" },
+            { command: "remind", description: "Создать напоминание" },
+            { command: "reminders", description: "Мои напоминания" },
+            { command: "schedule", description: "Расписание занятий" },
             { command: "delete", description: "Удалить дневник и данные" },
             { command: "help", description: "Список команд и помощь" },
-            { command: "admin", description: "Статистика пользователей" }
+            { command: "admin", description: "Панель администратора" }
           ] });
         const code = base64Url(crypto.getRandomValues(new Uint8Array(18)));
         const saved = await stub.fetch("https://diary-state/connect/token", {
@@ -412,12 +585,12 @@ async function handleTelegramUpdate(request, env) {
         reply = "Добро пожаловать в IstiS!\n\nЧтобы подключить свой дневник, открой защищённую страницу:\n" +
           "https://istis-diary-monitor.demoonaqw.workers.dev/connect?code=" + code +
           "\n\nВведи логин и пароль от своего аккаунта NetCity только на этой странице. Код действует 15 минут. Пароль не отправляется в Telegram и не хранится в открытом виде." +
-          "\n\nКоманды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь\n/admin — статистика пользователей";
+          "\n\nКоманды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/settings — настройки уведомлений\n/stats — успеваемость и посещаемость\n/export — экспорт в CSV для Excel\n/remind — создать напоминание\n/reminders — мои напоминания\n/schedule — расписание занятий\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь\n/admin — панель администратора";
         break;
       }
       case "/help":
-        reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь";
-        if (isAdmin) reply += "\n/admin — статистика пользователей";
+        reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/settings — настройки уведомлений\n/stats — средний балл и посещаемость\n/export — выгрузить дневник в CSV для Excel\n/remind — создать напоминание\n/reminders — список напоминаний\n/schedule — расписание (если доступно в NetCity)\n/delete — удалить дневник и сохранённые данные\n/help — помощь";
+        if (isAdmin) reply += "\n/admin — панель администратора";
         break;
       case "/journal": {
         // Refresh Telegram's allowed update types so inline-button callbacks reach this Worker.
@@ -431,9 +604,15 @@ async function handleTelegramUpdate(request, env) {
             { command: "start", description: "Подключить свой дневник" },
             { command: "status", description: "Статус своего мониторинга" },
             { command: "journal", description: "История дневника" },
+            { command: "settings", description: "Настройки уведомлений" },
+            { command: "stats", description: "Успеваемость и посещаемость" },
+            { command: "export", description: "Экспорт дневника в CSV" },
+            { command: "remind", description: "Создать напоминание" },
+            { command: "reminders", description: "Мои напоминания" },
+            { command: "schedule", description: "Расписание занятий" },
             { command: "delete", description: "Удалить дневник и данные" },
             { command: "help", description: "Список команд и помощь" },
-            { command: "admin", description: "Статистика пользователей" }
+            { command: "admin", description: "Панель администратора" }
           ]
         });
         const snapshot = await loadJournalSnapshot(env, userId);
@@ -445,6 +624,66 @@ async function handleTelegramUpdate(request, env) {
           replyMarkup = screen.reply_markup;
           parseMode = "HTML";
         }
+        break;
+      }
+      case "/settings": {
+        const preferencesResult = await stub.fetch("https://diary-state/preferences?id=" + encodeURIComponent(userId));
+        const preferencesData = await preferencesResult.json();
+        const snapshot = await loadJournalSnapshot(env, userId);
+        reply = buildSettingsScreen(preferencesData.preferences ?? defaultUserPreferences(), snapshot).text;
+        replyMarkup = buildSettingsScreen(preferencesData.preferences ?? defaultUserPreferences(), snapshot).reply_markup;
+        break;
+      }
+      case "/stats": {
+        const snapshot = await loadJournalSnapshot(env, userId);
+        reply = snapshot ? buildStatsText(snapshot) : "Сначала подключи дневник командой /start. После первой проверки появится статистика.";
+        break;
+      }
+      case "/export": {
+        const snapshot = await loadJournalSnapshot(env, userId);
+        if (!snapshot) reply = "Сначала подключи дневник командой /start.";
+        else {
+          await sendDiaryExport(env, chatId, snapshot);
+          reply = "📄 Отправил файл CSV. Его можно открыть в Excel или Numbers.";
+        }
+        break;
+      }
+      case "/remind": {
+        const match = message.text.trim().match(/^\/remind(?:@\w+)?\s+(\d{2}\.\d{2}\.\d{4})\s+(\d{2}:\d{2})\s+(.+)$/i);
+        if (!match) {
+          reply = "Формат: /remind ДД.ММ.ГГГГ ЧЧ:ММ текст\nПример: /remind 10.12.2026 09:00 Контрольная по истории\nВремя задаётся по Челябинску (UTC+5).";
+          break;
+        }
+        const [, dateText, timeText, reminderText] = match;
+        const [day, month, year] = dateText.split(".").map(Number);
+        const [hour, minute] = timeText.split(":").map(Number);
+        const dueAt = Date.UTC(year, month - 1, day, hour - 5, minute);
+        if (day < 1 || day > 31 || month < 1 || month > 12 || hour > 23 || minute > 59 || !Number.isFinite(dueAt) || dueAt <= Date.now()) {
+          reply = "Проверь дату и время. Напоминание должно быть в будущем.";
+          break;
+        }
+        const id = base64Url(crypto.getRandomValues(new Uint8Array(6)));
+        const response = await stub.fetch("https://diary-state/reminders?userId=" + encodeURIComponent(userId), {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reminder: { id, dueAt, text: reminderText.slice(0, 500), createdAt: Date.now() } })
+        });
+        if (!response.ok) throw new Error("Не удалось сохранить напоминание");
+        reply = "✅ Напоминание сохранено на " + dateText + " в " + timeText + " (UTC+5).";
+        break;
+      }
+      case "/reminders": {
+        const response = await stub.fetch("https://diary-state/reminders?userId=" + encodeURIComponent(userId));
+        const data = await response.json();
+        const reminders = data.reminders ?? [];
+        if (!reminders.length) reply = "У тебя пока нет активных напоминаний.";
+        else {
+          reply = "⏰ Твои напоминания:\n\n" + reminders.map((item, index) => (index + 1) + ". " + new Date(item.dueAt).toLocaleString("ru-RU", { timeZone: "Asia/Yekaterinburg" }) + " — " + item.text).join("\n");
+          replyMarkup = { inline_keyboard: reminders.map(item => [{ text: "Удалить: " + item.text.slice(0, 28), callback_data: "r|delete|" + item.id }]) };
+        }
+        break;
+      }
+      case "/schedule": {
+        reply = "📅 Расписание пока не подключено: текущий интеграционный отчёт NetCity содержит оценки и посещаемость, но не расписание. Я не буду показывать выдуманные пары. Следующий этап — подключить подтверждённый API расписания.";
         break;
       }
       case "/status": {
@@ -471,13 +710,9 @@ async function handleTelegramUpdate(request, env) {
           reply = "Эта команда доступна только администратору.";
           break;
         }
-        const response = await stub.fetch("https://diary-state/users");
-        const data = await response.json();
-        const users = data.users ?? [];
-        const activeUsers = users.filter(item => item.active);
-        reply = "Панель администратора IstiS\n\nАктивных подключений: " + activeUsers.length +
-          "\n\nПоследние подключения:\n" +
-          (activeUsers.slice(-10).reverse().map(item => "• " + (item.username || "Пользователь") + " — " + new Date(item.createdAt).toLocaleString("ru-RU")).join("\n") || "Пока нет пользователей.");
+        const screen = await buildAdminScreen(stub);
+        reply = screen.text;
+        replyMarkup = screen.reply_markup;
         break;
       }
       case "/push": {

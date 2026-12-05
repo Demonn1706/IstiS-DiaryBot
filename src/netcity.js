@@ -44,7 +44,7 @@ export class DiaryState {
 
     if (path === "/users" && request.method === "GET") {
       const users = await this.state.storage.get("users") ?? {};
-      return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt }) => ({ userId, chatId, username, active, createdAt, updatedAt })) });
+      return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount }) => ({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount })) });
     }
 
     if (path === "/user") {
@@ -72,6 +72,69 @@ export class DiaryState {
         await this.state.storage.put("userSnapshots", snapshots);
         return Response.json({ ok: true });
       }
+    }
+
+    if (path === "/preferences") {
+      const userId = String(url.searchParams.get("id") ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const preferences = await this.state.storage.get("userPreferences") ?? {};
+      if (request.method === "GET") return Response.json({ preferences: preferences[userId] ?? null });
+      if (request.method === "PUT") {
+        const value = await request.json();
+        const current = preferences[userId] ?? {};
+        preferences[userId] = {
+          notifications: { mark: true, dot: true, absence: true, ...(current.notifications ?? {}), ...(value.notifications ?? {}) },
+          quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5, ...(current.quietHours ?? {}), ...(value.quietHours ?? {}) },
+          subjects: Array.isArray(value.subjects) ? value.subjects.slice(0, 100) : (current.subjects ?? [])
+        };
+        await this.state.storage.put("userPreferences", preferences);
+        return Response.json({ ok: true, preferences: preferences[userId] });
+      }
+    }
+
+    if (path === "/reminders") {
+      const userId = String(url.searchParams.get("userId") ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const reminders = await this.state.storage.get("userReminders") ?? {};
+      if (request.method === "GET") return Response.json({ reminders: reminders[userId] ?? [] });
+      if (request.method === "POST") {
+        const body = await request.json();
+        if (!body.reminder?.id || !Number.isFinite(body.reminder?.dueAt) || !body.reminder?.text) return Response.json({ error: "Invalid reminder" }, { status: 400 });
+        const list = reminders[userId] ?? [];
+        reminders[userId] = [...list, body.reminder].slice(-50);
+        await this.state.storage.put("userReminders", reminders);
+        return Response.json({ ok: true });
+      }
+      if (request.method === "DELETE") {
+        const reminderId = String(url.searchParams.get("reminderId") ?? "");
+        const before = reminders[userId] ?? [];
+        reminders[userId] = before.filter(item => item.id !== reminderId);
+        await this.state.storage.put("userReminders", reminders);
+        return Response.json({ deleted: before.length !== reminders[userId].length });
+      }
+    }
+
+    if (path === "/user-monitoring" && request.method === "POST") {
+      const body = await request.json();
+      const userId = String(body.userId ?? "");
+      const users = await this.state.storage.get("users") ?? {};
+      if (!users[userId]?.encryptedCredentials) return Response.json({ error: "User not found" }, { status: 404 });
+      users[userId].active = Boolean(body.active);
+      users[userId].updatedAt = Date.now();
+      await this.state.storage.put("users", users);
+      return Response.json({ ok: true, active: users[userId].active });
+    }
+
+    if (path === "/user-monitor-status" && request.method === "POST") {
+      const body = await request.json();
+      const userId = String(body.userId ?? "");
+      const users = await this.state.storage.get("users") ?? {};
+      if (!users[userId]) return Response.json({ ok: false }, { status: 404 });
+      users[userId].lastCheckedAt = Number(body.lastCheckedAt ?? Date.now());
+      users[userId].lastError = body.lastError ? String(body.lastError).slice(0, 180) : null;
+      users[userId].lastEventCount = Number(body.lastEventCount ?? 0);
+      await this.state.storage.put("users", users);
+      return Response.json({ ok: true });
     }
 
     if (path === "/snapshot") {
@@ -616,7 +679,10 @@ async function monitorUser(env, user) {
   const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
   const current = await fetchCurrentSnapshot(env, credentials, user.schoolId);
   const previous = await stateRequest(env, user.userId, "GET");
+  const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(user.userId), "GET");
+  const preferences = preferencesResult.preferences ?? defaultUserPreferences();
   if (!previous) {
+    current.pendingNotifications = [];
     await stateRequest(env, user.userId, "PUT", current);
     await sendTelegramText(env, user.chatId,
       "Мониторинг дневника подключён. Сохранено начальное состояние: " +
@@ -624,6 +690,7 @@ async function monitorUser(env, user) {
       " точек и " + current.absences.length +
       " отметок посещаемости. Новые события буду отправлять автоматически."
     );
+    await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: null, lastEventCount: 0 });
     return { initialized: true, userId: user.userId };
   }
   const events = [
@@ -631,9 +698,69 @@ async function monitorUser(env, user) {
     ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
     ...diffItems(previous.absences, current.absences).map(item => ({ kind: "absence", item }))
   ];
+  const eligible = filterEventsByPreferences(events, preferences);
+  const pending = [...(previous.pendingNotifications ?? []), ...eligible].slice(-100);
+  if (isQuietTime(preferences)) {
+    current.pendingNotifications = pending;
+  } else {
+    current.pendingNotifications = [];
+    await sendDiaryNotifications(env, user.chatId, pending);
+  }
   await stateRequest(env, user.userId, "PUT", current);
-  await sendDiaryNotifications(env, user.chatId, events);
-  return { initialized: false, userId: user.userId, newEvents: events.length };
+  await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: null, lastEventCount: events.length });
+  return { initialized: false, userId: user.userId, newEvents: events.length, queued: isQuietTime(preferences) ? pending.length : 0 };
+}
+
+function defaultUserPreferences() {
+  return {
+    notifications: { mark: true, dot: true, absence: true },
+    quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 },
+    subjects: []
+  };
+}
+
+function filterEventsByPreferences(events, preferences) {
+  const notifications = preferences.notifications ?? {};
+  const subjects = Array.isArray(preferences.subjects) ? preferences.subjects : [];
+  return events.filter(event => {
+    if (notifications[event.kind] === false) return false;
+    if (subjects.length && !subjects.includes(event.item.subject)) return false;
+    return true;
+  });
+}
+
+function isQuietTime(preferences) {
+  const quiet = preferences.quietHours ?? {};
+  if (!quiet.enabled) return false;
+  const offset = Math.max(-12, Math.min(14, Number(quiet.utcOffset ?? 5)));
+  const now = new Date(Date.now() + offset * 60 * 60 * 1000);
+  const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const start = 22 * 60;
+  const end = 7 * 60;
+  return minutes >= start || minutes < end;
+}
+
+async function updateMonitorStatus(env, userId, status) {
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  await stub.fetch("https://diary-state/user-monitor-status", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId, ...status })
+  });
+}
+
+async function deliverDueReminders(env, user) {
+  const path = "/reminders?userId=" + encodeURIComponent(user.userId);
+  const data = await multiStateRequest(env, path, "GET");
+  const due = (data.reminders ?? []).filter(item => Number(item.dueAt) <= Date.now());
+  for (const reminder of due) {
+    try {
+      await sendTelegramText(env, user.chatId, "⏰ Напоминание IstiS\n\n" + reminder.text);
+      await multiStateRequest(env, path + "&reminderId=" + encodeURIComponent(reminder.id), "DELETE");
+    } catch (error) {
+      console.warn("Reminder delivery failed:", error?.message ?? "unknown error");
+    }
+  }
 }
 
 async function monitorLegacyOwner(env) {
@@ -670,7 +797,11 @@ export async function runDiaryMonitor(env) {
       results.push(await monitorUser(env, user));
     } catch (error) {
       console.error("Diary monitor failed for user", user.userId, error?.message ?? "unknown error");
+      await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: error?.message ?? "Ошибка мониторинга", lastEventCount: 0 }).catch(() => {});
       try { await sendTelegramText(env, user.chatId, "⚠️ Не удалось проверить дневник. Проверь доступ к аккаунту или подключи его заново командой /start."); } catch {}
+    }
+    try { await deliverDueReminders(env, user); } catch (error) {
+      console.warn("Reminder scan failed for user", user.userId, error?.message ?? "unknown error");
     }
   }
   try { await monitorLegacyOwner(env); }

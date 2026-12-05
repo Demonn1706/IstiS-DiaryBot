@@ -1,5 +1,7 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials } from "./netcity.js";
 
+// Support tickets are stored separately from diary credentials and snapshots.
+
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 
 const TELEGRAM_API = "https://api.telegram.org";

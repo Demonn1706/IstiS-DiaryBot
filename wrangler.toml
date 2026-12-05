@@ -11,7 +11,7 @@ NETCITY_SCHOOL_ID = "2"
 enabled = true
 
 [triggers]
-crons = ["*/10 * * * *"]
+crons = ["* * * * *"]
 
 [[durable_objects.bindings]]
 name = "DIARY_STATE"

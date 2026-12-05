@@ -1,4 +1,4 @@
-import { runDiaryMonitor, DiaryState, validateDiaryCredentials } from "./netcity.js";
+import { runDiaryMonitor, refreshUserSchedule, DiaryState, validateDiaryCredentials } from "./netcity.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 
@@ -1172,14 +1172,22 @@ async function handleTelegramUpdate(request, env) {
         break;
       }
       case "/today": {
-        const snapshot = await loadJournalSnapshot(env, userId);
+        let snapshot = await loadJournalSnapshot(env, userId);
+        if (snapshot && (snapshot.scheduleError || !snapshot.scheduleFetchedAt)) {
+          try { snapshot = await refreshUserSchedule(env, userId); }
+          catch (error) { console.warn("On-demand timetable refresh failed:", error?.message ?? "unknown error"); }
+        }
         reply = snapshot ? buildTodayText(snapshot) : "Сначала подключи дневник командой /start.";
         parseMode = "HTML";
         break;
       }
       case "/schedule": {
-        const snapshot = await loadJournalSnapshot(env, userId);
-        const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
+        let snapshot = await loadJournalSnapshot(env, userId);
+        if (snapshot && (snapshot.scheduleError || !snapshot.scheduleFetchedAt)) {
+          try { snapshot = await refreshUserSchedule(env, userId); }
+          catch (error) { console.warn("On-demand timetable refresh failed:", error?.message ?? "unknown error"); }
+        }
+        const mode = message.text.trim().split(/\\s+/)[1]?.toLowerCase() ?? "week";
         reply = snapshot ? buildScheduleText(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : "Сначала подключи дневник командой /start.";
         parseMode = "HTML";
         break;

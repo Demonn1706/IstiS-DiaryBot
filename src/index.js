@@ -256,10 +256,10 @@ async function handleTelegramUpdate(request, env) {
         const response = await stub.fetch("https://diary-state/users");
         const data = await response.json();
         const users = data.users ?? [];
-        reply = "Панель администратора IstiS\n\nВсего подключено: " + users.length +
-          "\nАктивных: " + users.filter(item => item.active).length +
+        const activeUsers = users.filter(item => item.active);
+        reply = "Панель администратора IstiS\n\nАктивных подключений: " + activeUsers.length +
           "\n\nПоследние подключения:\n" +
-          (users.slice(-10).reverse().map(item => "• " + (item.username || "Пользователь") + " — " + new Date(item.createdAt).toLocaleString("ru-RU")).join("\n") || "Пока нет пользователей.");
+          (activeUsers.slice(-10).reverse().map(item => "• " + (item.username || "Пользователь") + " — " + new Date(item.createdAt).toLocaleString("ru-RU")).join("\n") || "Пока нет пользователей.");
         break;
       }
       case "/push": {

@@ -64,7 +64,19 @@ async function handleTelegramUpdate(request, env) {
 
   const message = update.message;
   if (!message?.chat?.id || !message?.text) return new Response("OK");
-  if (String(message.from?.id) !== String(env.TELEGRAM_USER_ID)) return new Response("OK");
+  if (String(message.from?.id) !== String(env.TELEGRAM_USER_ID)) {
+    if (message.chat.type === "private") {
+      try {
+        await telegram(env, "sendMessage", {
+          chat_id: message.chat.id,
+          text: "Сообщение дошло до бота, но этот Telegram-аккаунт пока не привязан. Ваш Telegram ID: " + String(message.from?.id ?? "не определён") + ". Пришлите этот номер в чат поддержки, чтобы я настроил доступ."
+        });
+      } catch {
+        return new Response("Telegram delivery failed", { status: 502 });
+      }
+    }
+    return new Response("OK");
+  }
 
   const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
   let reply;

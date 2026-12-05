@@ -594,7 +594,7 @@ function buildMailMessageScreen(message, folder, page) {
       const name = item.name || item.fileName || item.originalFileName || "Файл";
       const size = Number(item.size ?? item.fileSize ?? 0);
       lines.push("📎 " + escapeHtml(name) + (size > 0 ? " · " + (size / 1024).toFixed(0) + " КБ" : ""));
-      keyboard.push([{ text: "⬇️ Открыть: " + String(name).slice(0, 38), callback_data: "e|attachment|" + message.id + "|" + index }]);
+      keyboard.push([{ text: "⬇️ Открыть: " + String(name).slice(0, 38), callback_data: "e|attachment|" + message.id + "|" + index + "|" + folder + "|" + page }]);
     });
     if (attachments.length > 20) lines.push("Показаны первые 20 вложений.");
   }

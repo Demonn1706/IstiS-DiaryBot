@@ -43,7 +43,7 @@ function absorbCookies(session, headers) {
   const combined = headers.get("set-cookie");
   const values = typeof headers.getSetCookie === "function"
     ? headers.getSetCookie()
-    : (combined ? combined.split(/,(?=\\s*[^;,]+=)/) : []);
+    : (combined ? combined.split(/,(?=\s*[^;,]+=)/) : []);
 
   for (const header of values) {
     const pair = header.split(";")[0];

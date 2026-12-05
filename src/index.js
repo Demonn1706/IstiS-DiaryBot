@@ -417,8 +417,12 @@ function buildHomeworkText(snapshot) {
   return lines.join("\n").slice(0,3900);
 }
 
+function formatAtOffset(timestamp, offset) {
+  return new Date(Number(timestamp) + Number(offset) * 60 * 60 * 1000).toISOString().slice(0, 16).replace("T", " ");
+}
+
 function defaultUserPreferences() {
-  return { notifications: { mark: true, dot: true, absence: true }, quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 }, subjects: [] };
+  return { notifications: { mark: true, dot: true, absence: true, homework: true }, quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 }, subjects: [] };
 }
 
 function uniqueSubjects(snapshot) {
@@ -429,7 +433,7 @@ function buildSettingsScreen(preferences, snapshot) {
   const prefs = { ...defaultUserPreferences(), ...(preferences ?? {}) };
   prefs.notifications = { ...defaultUserPreferences().notifications, ...(preferences?.notifications ?? {}) };
   prefs.quietHours = { ...defaultUserPreferences().quietHours, ...(preferences?.quietHours ?? {}) };
-  const labels = [["mark","📝 Оценки"],["dot","• Точки"],["absence","⚠️ Пропуски"]];
+  const labels = [["mark","📝 Оценки"],["dot","• Точки"],["absence","⚠️ Пропуски"],["homework","📘 Напоминания о заданиях"]];
   const keyboard = labels.map(([key,label]) => [{ text: (prefs.notifications[key] ? "✅ " : "❌ ") + label, callback_data: "s|toggle|" + key }]);
   keyboard.push([{ text: (prefs.quietHours.enabled ? "🌙 Тихий режим: ВКЛ" : "🌙 Тихий режим: ВЫКЛ"), callback_data: "s|quiet" }]);
   keyboard.push([{ text: "Часовой пояс: UTC" + (prefs.quietHours.utcOffset >= 0 ? "+" : "") + prefs.quietHours.utcOffset, callback_data: "s|timezone" }]);
@@ -465,7 +469,7 @@ async function handleSettingsCallback(callback, env) {
   const prefs = await loadPreferences(stub, userId);
   const parts = String(callback.data ?? "").split("|");
   const snapshot = await loadJournalSnapshot(env, userId);
-  if (parts[1] === "toggle" && ["mark","dot","absence"].includes(parts[2])) prefs.notifications[parts[2]] = !prefs.notifications[parts[2]];
+  if (parts[1] === "toggle" && ["mark","dot","absence","homework"].includes(parts[2])) prefs.notifications[parts[2]] = !prefs.notifications[parts[2]];
   else if (parts[1] === "quiet") prefs.quietHours.enabled = !prefs.quietHours.enabled;
   else if (parts[1] === "timezone") prefs.quietHours.utcOffset = prefs.quietHours.utcOffset >= 14 ? -12 : prefs.quietHours.utcOffset + 1;
   else if (parts[1] === "subject") {
@@ -504,6 +508,8 @@ async function sendDiaryExport(env, chatId, snapshot) {
   for (const item of snapshot.marks ?? []) rows.push([item.date,"Оценка",item.subject,item.mark]);
   for (const item of snapshot.dots ?? []) rows.push([item.date,"Точка",item.subject,"."]);
   for (const item of snapshot.absences ?? []) rows.push([item.date,"Посещаемость",item.subject,item.type]);
+  for (const item of snapshot.assignments ?? []) rows.push([item.dueDate,"Задание",item.subject,item.title + (item.description ? " — " + item.description : "")]);
+  for (const day of snapshot.schedule ?? []) for (const lesson of day.lessons ?? []) rows.push([day.date,"Расписание",lesson.subject,(lesson.startTime || "") + " " + (lesson.room || "")]);
   rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
   const csv = "\uFEFF" + rows.map(row=>row.map(csvCell).join(";")).join("\r\n");
   const form = new FormData();
@@ -569,7 +575,9 @@ async function handleReminderCallback(callback, env) {
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   const response = await stub.fetch("https://diary-state/reminders?userId=" + encodeURIComponent(userId));
   const reminders = (await response.json()).reminders ?? [];
-  const text = reminders.length ? "⏰ <b>Твои напоминания</b>\n\n" + reminders.map(item=>new Date(item.dueAt).toLocaleString("ru-RU",{timeZone:"Asia/Yekaterinburg"})+" — "+escapeHtml(item.text)).join("\n") : "Активных напоминаний нет.";
+  const prefs = await loadPreferences(stub, userId);
+  const offset = Math.max(-12, Math.min(14, Number(prefs.quietHours?.utcOffset ?? 5)));
+  const text = reminders.length ? "⏰ <b>Твои напоминания</b>\n\n" + reminders.map(item=>formatAtOffset(item.dueAt,offset)+" — "+escapeHtml(item.text)).join("\n") : "Активных напоминаний нет.";
   const keyboard = reminders.map(item=>[{text:"Удалить: "+item.text.slice(0,28),callback_data:"r|delete|"+item.id}]);
   await telegram(env,"editMessageText",{chat_id:callback.message.chat.id,message_id:callback.message.message_id,text,parse_mode:"HTML",reply_markup:{inline_keyboard:keyboard}});
   await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
@@ -600,7 +608,7 @@ async function handleTelegramUpdate(request, env) {
   const chatId = String(message.chat.id);
   const username = message.from?.username ? "@" + message.from.username : (message.from?.first_name || "Пользователь");
   const isAdmin = userId === String(env.TELEGRAM_USER_ID);
-  const command = message.text.trim().split(/\\s+/)[0].split("@")[0].toLowerCase();
+  const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   let reply = "";
   let replyMarkup = null;
@@ -642,7 +650,7 @@ async function handleTelegramUpdate(request, env) {
         break;
       }
       case "/help":
-        reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/settings — настройки уведомлений\n/stats — средний балл и посещаемость\n/export — выгрузить дневник в CSV для Excel\n/remind — создать напоминание\n/reminders — список напоминаний\n/schedule — расписание (если доступно в NetCity)\n/delete — удалить дневник и сохранённые данные\n/help — помощь";
+        reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/settings — настройки уведомлений\n/stats — средний балл и посещаемость\n/export — выгрузить дневник в CSV для Excel\n/remind — создать напоминание\n/reminders — список напоминаний\n/schedule — расписание на сегодня, завтра или неделю\n/homework — предстоящие задания\n/delete — удалить дневник и сохранённые данные\n/help — помощь";
         if (isAdmin) reply += "\n/admin — панель администратора";
         break;
       case "/journal": {
@@ -714,8 +722,12 @@ async function handleTelegramUpdate(request, env) {
         const [, dateText, timeText, reminderText] = match;
         const [day, month, year] = dateText.split(".").map(Number);
         const [hour, minute] = timeText.split(":").map(Number);
-        const dueAt = Date.UTC(year, month - 1, day, hour - 5, minute);
-        if (day < 1 || day > 31 || month < 1 || month > 12 || hour > 23 || minute > 59 || !Number.isFinite(dueAt) || dueAt <= Date.now()) {
+        const prefs = await loadPreferences(stub, userId);
+        const offset = Math.max(-12, Math.min(14, Number(prefs.quietHours?.utcOffset ?? 5)));
+        const checkDate = new Date(Date.UTC(year, month - 1, day));
+        const validDate = checkDate.getUTCFullYear() === year && checkDate.getUTCMonth() === month - 1 && checkDate.getUTCDate() === day;
+        const dueAt = Date.UTC(year, month - 1, day, hour - offset, minute);
+        if (!validDate || hour < 0 || hour > 23 || minute < 0 || minute > 59 || !Number.isFinite(dueAt) || dueAt <= Date.now()) {
           reply = "Проверь дату и время. Напоминание должно быть в будущем.";
           break;
         }
@@ -725,7 +737,7 @@ async function handleTelegramUpdate(request, env) {
           body: JSON.stringify({ reminder: { id, dueAt, text: reminderText.slice(0, 500), createdAt: Date.now() } })
         });
         if (!response.ok) throw new Error("Не удалось сохранить напоминание");
-        reply = "✅ Напоминание сохранено на " + dateText + " в " + timeText + " (UTC+5).";
+        reply = "✅ Напоминание сохранено на " + dateText + " в " + timeText + " (UTC" + (offset >= 0 ? "+" : "") + offset + ").";
         break;
       }
       case "/reminders": {
@@ -734,7 +746,9 @@ async function handleTelegramUpdate(request, env) {
         const reminders = data.reminders ?? [];
         if (!reminders.length) reply = "У тебя пока нет активных напоминаний.";
         else {
-          reply = "⏰ Твои напоминания:\n\n" + reminders.map((item, index) => (index + 1) + ". " + new Date(item.dueAt).toLocaleString("ru-RU", { timeZone: "Asia/Yekaterinburg" }) + " — " + item.text).join("\n");
+          const prefs = await loadPreferences(stub, userId);
+          const offset = Math.max(-12, Math.min(14, Number(prefs.quietHours?.utcOffset ?? 5)));
+          reply = "⏰ Твои напоминания:\n\n" + reminders.map((item, index) => (index + 1) + ". " + formatAtOffset(item.dueAt, offset) + " — " + item.text).join("\n");
           replyMarkup = { inline_keyboard: reminders.map(item => [{ text: "Удалить: " + item.text.slice(0, 28), callback_data: "r|delete|" + item.id }]) };
         }
         break;

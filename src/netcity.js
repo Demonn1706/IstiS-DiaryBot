@@ -324,12 +324,14 @@ async function loginPortal(env, credentials, schoolIdOverride) {
   }
   session.accessToken = loginResult.at;
 
-  const [context, reportFilters, schoolCard, diaryInit] = await Promise.all([
+  const [context, reportFilters, schoolCard] = await Promise.all([
     portalJson(session, "context"),
     portalJson(session, "reports/studentGrades"),
-    portalJson(session, "schools/" + schoolId + "/card"),
-    portalJson(session, "student/diary/init")
+    portalJson(session, "schools/" + schoolId + "/card")
   ]);
+  let diaryInit = null;
+  try { diaryInit = await portalJson(session, "student/diary/init"); }
+  catch (error) { console.warn("NetCity diary initialization unavailable:", error?.message ?? "unknown error"); }
 
   return { session, context, reportFilters, schoolCard, diaryInit };
 }
@@ -743,6 +745,7 @@ async function sendDiaryNotifications(env, chatId, events) {
   const lines = events.map(event => {
     if (event.kind === "mark") return "📝 Новая оценка: " + event.item.mark + " — " + event.item.subject + " (" + formatDate(event.item.date) + ")";
     if (event.kind === "dot") return "• Новая точка: " + event.item.subject + " (" + formatDate(event.item.date) + ")";
+    if (event.kind === "homework") return "📘 Завтра срок задания: " + (event.item.title || "Задание") + " — " + event.item.subject + (event.item.description ? "\\n" + event.item.description.slice(0, 180) : "");
     return "⚠️ Пропуск: " + event.item.type + " — " + event.item.subject + " (" + formatDate(event.item.date) + ")";
   });
 
@@ -806,7 +809,16 @@ async function monitorUser(env, user) {
     ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
     ...diffItems(previous.absences, current.absences).map(item => ({ kind: "absence", item }))
   ];
-  const eligible = filterEventsByPreferences(events, preferences);
+  const offset = Math.max(-12, Math.min(14, Number(preferences.quietHours?.utcOffset ?? 5)));
+  const shifted = new Date(Date.now() + offset * 60 * 60 * 1000);
+  const tomorrow = new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1));
+  const tomorrowKey = tomorrow.getUTCFullYear() + "-" + String(tomorrow.getUTCMonth() + 1).padStart(2, "0") + "-" + String(tomorrow.getUTCDate()).padStart(2, "0");
+  const alreadyReminded = new Set(previous.remindedAssignmentIds ?? []);
+  const homeworkReminders = (current.assignments ?? [])
+    .filter(item => item.id !== null && item.dueDate === tomorrowKey && item.mark === null && !alreadyReminded.has(String(item.id)))
+    .map(item => ({ kind: "homework", item }));
+  current.remindedAssignmentIds = [...alreadyReminded, ...homeworkReminders.map(event => String(event.item.id))].slice(-1000);
+  const eligible = filterEventsByPreferences([...events, ...homeworkReminders], preferences);
   const pending = [...(previous.pendingNotifications ?? []), ...eligible].slice(-100);
   if (isQuietTime(preferences)) {
     current.pendingNotifications = pending;

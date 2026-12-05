@@ -70,7 +70,7 @@ async function pushUnsubscribe(request, env) {
 function base64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
 const APP_ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#18243a"/><path d="M32 28h48l16 16v56H32z" fill="#fff"/><path d="M80 28v18h16" fill="none" stroke="#18243a" stroke-width="5"/><path d="M45 62h38M45 76h38M45 90h25" stroke="#4263eb" stroke-width="7" stroke-linecap="round"/></svg>`;

@@ -1600,8 +1600,8 @@ async function telegramDocument(env, chatId, bytes, filename, contentType, capti
 }
 
 function safeAttachmentFilename(value) {
-  const name = String(value || "attachment.bin").split(/[\\\\/]/).pop()
-    .replace(/[\\\\:*?"<>|\\u0000-\\u001F]/g, "_").trim().slice(0, 120);
+  const name = String(value || "attachment.bin").split(/[\\/]/).pop()
+    .replace(/[\x00-\x1f:*?"<>|]/g, "_").trim().slice(0, 120);
   return name || "attachment.bin";
 }
 

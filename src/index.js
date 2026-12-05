@@ -494,7 +494,24 @@ function buildStatsText(snapshot) {
     const nums = marks.filter(item=>item.subject===subject).map(item=>Number(item.mark)).filter(Number.isFinite);
     return { subject, average: nums.length ? nums.reduce((a,b)=>a+b,0)/nums.length : null, count: nums.length };
   }).sort((a,b)=>(b.average??-1)-(a.average??-1));
-  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Средний балл: <b>" + average + "</b>","Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"Занятий в расписании (2 недели): " + lessonsCount,"Предстоящих заданий без оценки: " + upcomingTasks,"","<b>По предметам:</b>"];
+  const monthly = new Map();
+  for (const item of marks) {
+    const key = String(item.date ?? "").slice(0,7);
+    const value = Number(item.mark);
+    if (!/^\\d{4}-\\d{2}$/.test(key) || !Number.isFinite(value)) continue;
+    const valuesForMonth = monthly.get(key) ?? [];
+    valuesForMonth.push(value);
+    monthly.set(key, valuesForMonth);
+  }
+  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Средний балл: <b>" + average + "</b>","Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"Занятий в расписании (2 недели): " + lessonsCount,"Предстоящих заданий без оценки: " + upcomingTasks,""];
+  if (monthly.size) {
+    lines.push("<b>Динамика среднего балла:</b>");
+    for (const [month, monthValues] of [...monthly.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-6)) {
+      const monthAverage = monthValues.reduce((sum,value)=>sum+value,0)/monthValues.length;
+      lines.push(month.slice(5) + "  " + "▰".repeat(Math.max(1,Math.round(monthAverage*2))) + " " + monthAverage.toFixed(2));
+    }
+  }
+  lines.push("", "<b>По предметам:</b>");
   for (const row of rows.slice(0,25)) lines.push("• " + escapeHtml(row.subject) + ": " + (row.average === null ? "нет оценок" : row.average.toFixed(2)) + " (" + row.count + ")");
   if (!rows.length) lines.push("Пока нет оценок для расчёта.");
   lines.push("","<i>Расчёт сделан по оценкам, которые присутствуют в сохранённом отчёте NetCity.</i>");
@@ -535,7 +552,13 @@ async function buildAdminScreen(stub) {
   const weekAgo = Date.now() - 7*24*60*60*1000;
   const recent = connected.filter(user=>Number(user.createdAt)>=weekAgo).length;
   const errors = active.filter(user=>user.lastError).length;
-  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"С ошибками последней проверки: "+errors,"","<b>Пользователи:</b>"];
+  const eventsResponse = await stub.fetch("https://diary-state/admin-events");
+  const events = (await eventsResponse.json()).events ?? [];
+  const eventLabels = { connected: "подключил дневник", deleted: "удалил дневник", paused: "мониторинг на паузе", resumed: "мониторинг возобновлён" };
+  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"С ошибками последней проверки: "+errors,"","<b>Последние события:</b>"];
+  for (const event of events.slice(-8).reverse()) lines.push("• "+escapeHtml(event.username || event.userId)+" — "+(eventLabels[event.type] || event.type)+" ("+new Date(event.at).toLocaleString("ru-RU")+")");
+  if (!events.length) lines.push("Пока событий нет.");
+  lines.push("", "<b>Пользователи:</b>");
   const keyboard = [];
   for (const user of connected.slice(-15).reverse()) {
     const status = user.active ? "🟢" : "⏸";

@@ -34,6 +34,9 @@ export class DiaryState {
       delete codes[code];
       await this.state.storage.put("users", users);
       await this.state.storage.put("connectCodes", codes);
+      const events = await this.state.storage.get("adminEvents") ?? [];
+      events.push({ type: "connected", userId, username: user.username, at: Date.now() });
+      await this.state.storage.put("adminEvents", events.slice(-50));
       return Response.json({ ok: true, user: { userId, chatId: user.chatId, username: user.username, createdAt: user.createdAt } });
     }
 
@@ -45,6 +48,10 @@ export class DiaryState {
     if (path === "/users" && request.method === "GET") {
       const users = await this.state.storage.get("users") ?? {};
       return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount, encryptedCredentials }) => ({ userId, chatId, username, active, createdAt, updatedAt, lastCheckedAt, lastError, lastEventCount, hasCredentials: Boolean(encryptedCredentials) })) });
+    }
+
+    if (path === "/admin-events" && request.method === "GET") {
+      return Response.json({ events: (await this.state.storage.get("adminEvents")) ?? [] });
     }
 
     if (path === "/user") {
@@ -64,6 +71,11 @@ export class DiaryState {
         const reminders = await this.state.storage.get("userReminders") ?? {};
         delete reminders[userId];
         await this.state.storage.put("userReminders", reminders);
+        if (existed) {
+          const events = await this.state.storage.get("adminEvents") ?? [];
+          events.push({ type: "deleted", userId, username: users[userId]?.username, at: Date.now() });
+          await this.state.storage.put("adminEvents", events.slice(-50));
+        }
         return Response.json({ deleted: existed });
       }
     }
@@ -128,6 +140,9 @@ export class DiaryState {
       users[userId].active = Boolean(body.active);
       users[userId].updatedAt = Date.now();
       await this.state.storage.put("users", users);
+      const events = await this.state.storage.get("adminEvents") ?? [];
+      events.push({ type: users[userId].active ? "resumed" : "paused", userId, username: users[userId].username, at: Date.now() });
+      await this.state.storage.put("adminEvents", events.slice(-50));
       return Response.json({ ok: true, active: users[userId].active });
     }
 

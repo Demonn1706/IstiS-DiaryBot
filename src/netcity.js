@@ -758,6 +758,19 @@ async function stateRequest(env, userId, method, snapshot) {
   return multiStateRequest(env, path, "PUT", snapshot);
 }
 
+function scheduleSignature(schedule = []) {
+  return JSON.stringify((schedule ?? []).map(day=>({
+    date: day.date,
+    lessons: (day.lessons ?? []).map(lesson=>({
+      number: lesson.number ?? null,
+      startTime: lesson.startTime ?? "",
+      endTime: lesson.endTime ?? "",
+      subject: lesson.subject ?? "",
+      room: lesson.room ?? ""
+    }))
+  })));
+}
+
 function diffItems(previous = [], current = []) {
   const seen = new Set(previous.map(item => item.key));
   return current.filter(item => !seen.has(item.key));
@@ -939,6 +952,9 @@ async function monitorUser(env, user) {
     current.scheduleFetchedAt = previous.scheduleFetchedAt;
     current.scheduleError = previous.scheduleError ?? null;
   }
+  current.scheduleChangePending = Boolean(previous?.scheduleChangePending) ||
+    Boolean(includeSchedule && previous?.schedule?.length && current.schedule?.length &&
+      scheduleSignature(previous.schedule) !== scheduleSignature(current.schedule));
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(user.userId), "GET");
   const preferences = preferencesResult.preferences ?? defaultUserPreferences();
   if (!previous) {
@@ -975,7 +991,15 @@ async function monitorUser(env, user) {
     current.pendingNotifications = [];
     await sendDiaryNotifications(env, user.chatId, pending);
   }
-  if (!isQuietTime(preferences)) await sendSmartNotifications(env, user.chatId, current, previous, preferences, events);
+  if (!isQuietTime(preferences)) {
+    if (current.scheduleChangePending) {
+      try {
+        await sendTelegramText(env, user.chatId, "📅 Расписание изменилось. Проверь актуальные пары командой /schedule или открой /today.");
+        current.scheduleChangePending = false;
+      } catch (error) { console.warn("Schedule change alert failed:", error?.message ?? "unknown error"); }
+    }
+    await sendSmartNotifications(env, user.chatId, current, previous, preferences, events);
+  }
   await stateRequest(env, user.userId, "PUT", current);
   await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: null, lastEventCount: events.length });
   return { initialized: false, userId: user.userId, newEvents: events.length, queued: isQuietTime(preferences) ? pending.length : 0 };
@@ -1049,6 +1073,9 @@ async function monitorLegacyOwner(env) {
     current.scheduleFetchedAt = previous.scheduleFetchedAt;
     current.scheduleError = previous.scheduleError ?? null;
   }
+  current.scheduleChangePending = Boolean(previous?.scheduleChangePending) ||
+    Boolean(includeSchedule && previous?.schedule?.length && current.schedule?.length &&
+      scheduleSignature(previous.schedule) !== scheduleSignature(current.schedule));
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(ownerId), "GET");
   const preferences = preferencesResult.preferences ?? defaultUserPreferences();
   if (!previous) {
@@ -1078,6 +1105,12 @@ async function monitorLegacyOwner(env) {
   else {
     current.pendingNotifications = [];
     await sendDiaryNotifications(env, ownerId, pending);
+    if (current.scheduleChangePending) {
+      try {
+        await sendTelegramText(env, ownerId, "📅 Расписание изменилось. Проверь актуальные пары командой /schedule или открой /today.");
+        current.scheduleChangePending = false;
+      } catch (error) { console.warn("Legacy schedule change alert failed:", error?.message ?? "unknown error"); }
+    }
   }
   if (!isQuietTime(preferences)) await sendSmartNotifications(env, ownerId, current, previous, preferences, events);
   await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });

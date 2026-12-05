@@ -6,83 +6,115 @@ const PORTAL = "https://poo.susu.ru";
 const SCHOOL_ID = 2;
 
 export class DiaryState {
-  constructor(state) {
-    this.state = state;
-  }
+  constructor(state) { this.state = state; }
 
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname === "/snapshot") {
-      if (request.method === "GET") {
-        const snapshot = await this.state.storage.get("snapshot");
-        return Response.json(snapshot ?? null);
-      }
-      if (request.method === "PUT") {
-        const snapshot = await request.json();
-        await this.state.storage.put("snapshot", snapshot);
-        return Response.json({ ok: true });
-      }
-      return new Response("Method not allowed", { status: 405 });
+    const path = url.pathname;
+
+    if (path === "/connect/token" && request.method === "POST") {
+      const { code, user, expiresAt } = await request.json();
+      if (!code || !user?.userId || !user?.chatId || !expiresAt) return Response.json({ ok: false }, { status: 400 });
+      const codes = await this.state.storage.get("connectCodes") ?? {};
+      codes[code] = { user, expiresAt };
+      await this.state.storage.put("connectCodes", codes);
+      return Response.json({ ok: true });
     }
 
-    if (url.pathname === "/push/public-key" && request.method === "GET") {
+    if (path === "/connect/complete" && request.method === "POST") {
+      const { code, encryptedCredentials, schoolId } = await request.json();
+      const codes = await this.state.storage.get("connectCodes") ?? {};
+      const pairing = codes[code];
+      if (!pairing || pairing.expiresAt < Date.now()) return Response.json({ ok: false, error: "Ссылка недействительна или истекла. Запусти /start в Telegram ещё раз." }, { status: 401 });
+      if (!encryptedCredentials?.iv || !encryptedCredentials?.data || !Number.isInteger(Number(schoolId))) return Response.json({ ok: false, error: "Некорректные данные подключения." }, { status: 400 });
+      const users = await this.state.storage.get("users") ?? {};
+      const userId = String(pairing.user.userId);
+      const user = { ...pairing.user, encryptedCredentials, schoolId: Number(schoolId), active: true, createdAt: users[userId]?.createdAt ?? Date.now(), updatedAt: Date.now() };
+      users[userId] = user;
+      delete codes[code];
+      await this.state.storage.put("users", users);
+      await this.state.storage.put("connectCodes", codes);
+      return Response.json({ ok: true, user: { userId, chatId: user.chatId, username: user.username, createdAt: user.createdAt } });
+    }
+
+    if (path === "/users" && request.method === "GET") {
+      const users = await this.state.storage.get("users") ?? {};
+      return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt }) => ({ userId, chatId, username, active, createdAt, updatedAt })) });
+    }
+
+    if (path === "/user") {
+      const userId = String(url.searchParams.get("id") ?? "");
+      const users = await this.state.storage.get("users") ?? {};
+      if (request.method === "GET") return Response.json({ user: users[userId] ?? null });
+      if (request.method === "DELETE") {
+        const existed = Boolean(users[userId]);
+        delete users[userId];
+        await this.state.storage.put("users", users);
+        const snapshots = await this.state.storage.get("userSnapshots") ?? {};
+        delete snapshots[userId];
+        await this.state.storage.put("userSnapshots", snapshots);
+        return Response.json({ deleted: existed });
+      }
+    }
+
+    if (path === "/user-snapshot") {
+      const userId = String(url.searchParams.get("id") ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const snapshots = await this.state.storage.get("userSnapshots") ?? {};
+      if (request.method === "GET") return Response.json(snapshots[userId] ?? null);
+      if (request.method === "PUT") {
+        snapshots[userId] = await request.json();
+        await this.state.storage.put("userSnapshots", snapshots);
+        return Response.json({ ok: true });
+      }
+    }
+
+    if (path === "/snapshot") {
+      if (request.method === "GET") return Response.json((await this.state.storage.get("snapshot")) ?? null);
+      if (request.method === "PUT") {
+        await this.state.storage.put("snapshot", await request.json());
+        return Response.json({ ok: true });
+      }
+    }
+
+    if (path === "/push/public-key" && request.method === "GET") {
       const vapid = await this.ensureVapidKeys();
       return Response.json({ publicKey: vapid.publicKey });
     }
-
-    if (url.pathname === "/push/pairing" && request.method === "POST") {
+    if (path === "/push/pairing" && request.method === "POST") {
       const { code, expiresAt } = await request.json();
       await this.state.storage.put("pushPairing", { code, expiresAt });
       return Response.json({ ok: true });
     }
-
-    if (url.pathname === "/push/subscribe" && request.method === "POST") {
+    if (path === "/push/subscribe" && request.method === "POST") {
       const { code, subscription } = await request.json();
       const pairing = await this.state.storage.get("pushPairing");
-      if (!pairing || pairing.code !== code || pairing.expiresAt < Date.now()) {
-        return Response.json({ ok: false, error: "Код привязки недействителен или истёк" }, { status: 401 });
-      }
-      if (!subscription?.endpoint?.startsWith("https://") || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
-        return Response.json({ ok: false, error: "Некорректная push-подписка" }, { status: 400 });
-      }
+      if (!pairing || pairing.code !== code || pairing.expiresAt < Date.now()) return Response.json({ ok: false, error: "Код привязки недействителен или истёк" }, { status: 401 });
+      if (!subscription?.endpoint?.startsWith("https://") || !subscription?.keys?.p256dh || !subscription?.keys?.auth) return Response.json({ ok: false, error: "Некорректная push-подписка" }, { status: 400 });
       const subscriptions = await this.state.storage.get("pushSubscriptions") ?? [];
-      const next = subscriptions.filter(item => item.endpoint !== subscription.endpoint);
-      next.push(subscription);
-      await this.state.storage.put("pushSubscriptions", next);
+      await this.state.storage.put("pushSubscriptions", [...subscriptions.filter(item => item.endpoint !== subscription.endpoint), subscription]);
       await this.state.storage.delete("pushPairing");
       return Response.json({ ok: true });
     }
-
-    if (url.pathname === "/push/unsubscribe" && request.method === "POST") {
+    if (path === "/push/unsubscribe" && request.method === "POST") {
       const { endpoint } = await request.json();
       const subscriptions = await this.state.storage.get("pushSubscriptions") ?? [];
       await this.state.storage.put("pushSubscriptions", subscriptions.filter(item => item.endpoint !== endpoint));
       return Response.json({ ok: true });
     }
-
-    if (url.pathname === "/push/data" && request.method === "GET") {
-      const vapid = await this.state.storage.get("vapidKeys");
-      const subscriptions = await this.state.storage.get("pushSubscriptions") ?? [];
-      return Response.json({ vapid, subscriptions });
+    if (path === "/push/data" && request.method === "GET") {
+      return Response.json({ vapid: await this.state.storage.get("vapidKeys"), subscriptions: (await this.state.storage.get("pushSubscriptions")) ?? [] });
     }
-
     return new Response("Not found", { status: 404 });
   }
 
   async ensureVapidKeys() {
     let vapid = await this.state.storage.get("vapidKeys");
     if (vapid) return vapid;
-    const pair = await crypto.subtle.generateKey(
-      { name: "ECDSA", namedCurve: "P-256" },
-      true,
-      ["sign", "verify"]
-    );
+    const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
     const publicRaw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
     const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
-    vapid = {
-      publicKey: b64urlEncode(publicRaw),
-      privateJwk
-    };
+    vapid = { publicKey: b64urlEncode(publicRaw), privateJwk };
     await this.state.storage.put("vapidKeys", vapid);
     return vapid;
   }
@@ -179,7 +211,7 @@ async function portalJson(session, path, options) {
   }
 }
 
-async function loginPortal(env) {
+async function loginPortal(env, credentials, schoolIdOverride) {
   const session = { cookies: new Map(), accessToken: null, version: null };
 
   const loginInfo = await portalJson(session, "logindata");
@@ -188,7 +220,7 @@ async function loginPortal(env) {
   const authData = await portalJson(session, "auth/getData", { method: "POST" });
   session.version = authData.ver;
   const schools = await portalJson(session, "schools/search");
-  const schoolId = Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID);
+  const schoolId = Number(schoolIdOverride || env.NETCITY_SCHOOL_ID || SCHOOL_ID);
   const school = schools.find(item => Number(item.id) === schoolId);
   const formDefaults = await portalJson(session, "prepareloginform");
 
@@ -198,7 +230,7 @@ async function loginPortal(env) {
   }
 
   const values = {
-    un: env.NETCITY_LOGIN,
+    un: credentials.login,
     lt: authData.lt,
     ver: authData.ver,
     loginType: "1",
@@ -208,7 +240,7 @@ async function loginPortal(env) {
     cn: school.cityId,
     sft: "2",
     scid: school.id,
-    ...passwordFields(authData.salt, env.NETCITY_PASSWORD)
+    ...passwordFields(authData.salt, credentials.password)
   };
   const loginBody = new URLSearchParams(
     Object.entries(values).map(([key, value]) => [key, String(value)])
@@ -447,8 +479,8 @@ function parseJournal(html, start, end) {
   return { marks, dots, absences, range: { start: dateToPortal(start), end: dateToPortal(end) } };
 }
 
-async function fetchCurrentSnapshot(env) {
-  const { session, context, reportFilters, schoolCard } = await loginPortal(env);
+async function fetchCurrentSnapshot(env, credentials, schoolId) {
+  const { session, context, reportFilters, schoolCard } = await loginPortal(env, credentials, schoolId);
   try {
     const report = await getJournalHtml(session, context, reportFilters, schoolCard);
     return parseJournal(report.html, report.start, report.end);
@@ -469,16 +501,33 @@ async function fetchCurrentSnapshot(env) {
   }
 }
 
-async function stateRequest(env, method, snapshot) {
-  const id = env.DIARY_STATE.idFromName("owner-diary");
-  const stub = env.DIARY_STATE.get(id);
-  const response = await stub.fetch("https://diary-state/snapshot", {
+async function multiStateRequest(env, path, method = "GET", body) {
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const response = await stub.fetch("https://diary-state" + path, {
     method,
-    headers: method === "PUT" ? { "Content-Type": "application/json" } : undefined,
-    body: method === "PUT" ? JSON.stringify(snapshot) : undefined
+    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
   });
-  if (!response.ok) throw new Error("Не удалось сохранить состояние мониторинга");
+  if (!response.ok) throw new Error("Не удалось получить состояние мониторинга");
   return method === "GET" ? response.json() : null;
+}
+
+async function decryptCredentials(secret, encrypted) {
+  const material = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("IstiS credentials encryption v1:" + secret));
+  const key = await crypto.subtle.importKey("raw", material, "AES-GCM", false, ["decrypt"]);
+  const decode = value => {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+    return Uint8Array.from(binary, char => char.charCodeAt(0));
+  };
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: decode(encrypted.iv) }, key, decode(encrypted.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+async function stateRequest(env, userId, method, snapshot) {
+  const path = "/user-snapshot?id=" + encodeURIComponent(userId);
+  if (method === "GET") return multiStateRequest(env, path, "GET");
+  return multiStateRequest(env, path, "PUT", snapshot);
 }
 
 function diffItems(previous = [], current = []) {
@@ -491,17 +540,17 @@ function formatDate(value) {
   return day + "." + month + "." + year;
 }
 
-async function sendTelegramText(env, text) {
+async function sendTelegramText(env, chatId, text) {
   const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: env.TELEGRAM_USER_ID, text })
+    body: JSON.stringify({ chat_id: chatId, text })
   });
   const result = await response.json();
   if (!response.ok || !result.ok) throw new Error("Не удалось отправить уведомление в Telegram");
 }
 
-async function sendDiaryNotifications(env, events) {
+async function sendDiaryNotifications(env, chatId, events) {
   if (!events.length) return;
 
   const lines = events.map(event => {
@@ -524,7 +573,7 @@ async function sendDiaryNotifications(env, events) {
 
   try {
     for (const text of chunks) {
-      await sendTelegramText(env, text);
+      await sendTelegramText(env, chatId, text);
     }
   } catch (error) {
     console.error("Telegram notification error:", error?.message ?? "unknown error");
@@ -538,33 +587,70 @@ async function sendDiaryNotifications(env, events) {
   }
 }
 
-export async function runDiaryMonitor(env) {
-  if (!env.NETCITY_LOGIN || !env.NETCITY_PASSWORD || !env.DIARY_STATE) {
-    return { skipped: true, reason: "Diary credentials or persistent storage are not configured" };
-  }
-
-  const current = await fetchCurrentSnapshot(env);
-  const previous = await stateRequest(env, "GET");
-
+async function monitorUser(env, user) {
+  const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
+  const current = await fetchCurrentSnapshot(env, credentials, user.schoolId);
+  const previous = await stateRequest(env, user.userId, "GET");
   if (!previous) {
-    await stateRequest(env, "PUT", current);
-    await sendTelegramText(
-      env,
+    await stateRequest(env, user.userId, "PUT", current);
+    await sendTelegramText(env, user.chatId,
       "Мониторинг дневника подключён. Сохранено начальное состояние: " +
       current.marks.length + " оценок, " + current.dots.length +
       " точек и " + current.absences.length +
       " отметок посещаемости. Новые события буду отправлять автоматически."
     );
-    return { initialized: true, marks: current.marks.length, dots: current.dots.length, absences: current.absences.length };
+    return { initialized: true, userId: user.userId };
   }
-
   const events = [
     ...diffItems(previous.marks, current.marks).map(item => ({ kind: "mark", item })),
     ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
     ...diffItems(previous.absences, current.absences).map(item => ({ kind: "absence", item }))
   ];
+  await stateRequest(env, user.userId, "PUT", current);
+  await sendDiaryNotifications(env, user.chatId, events);
+  return { initialized: false, userId: user.userId, newEvents: events.length };
+}
 
-  await stateRequest(env, "PUT", current);
-  await sendDiaryNotifications(env, events);
-  return { initialized: false, newEvents: events.length };
+async function monitorLegacyOwner(env) {
+  if (!env.NETCITY_LOGIN || !env.NETCITY_PASSWORD || !env.TELEGRAM_USER_ID) return null;
+  const ownerId = String(env.TELEGRAM_USER_ID);
+  const userResponse = await multiStateRequest(env, "/user?id=" + encodeURIComponent(ownerId), "GET");
+  if (userResponse.user?.active) return null;
+  const current = await fetchCurrentSnapshot(env, { login: env.NETCITY_LOGIN, password: env.NETCITY_PASSWORD }, Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID));
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
+  const previousResponse = await stub.fetch("https://diary-state/snapshot");
+  const previous = previousResponse.ok ? await previousResponse.json() : null;
+  if (!previous) {
+    await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
+    await sendTelegramText(env, ownerId, "Мониторинг твоего дневника продолжает работать. Начальное состояние сохранено.");
+    return { initialized: true, legacyOwner: true };
+  }
+  const events = [
+    ...diffItems(previous.marks, current.marks).map(item => ({ kind: "mark", item })),
+    ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
+    ...diffItems(previous.absences, current.absences).map(item => ({ kind: "absence", item }))
+  ];
+  await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
+  await sendDiaryNotifications(env, ownerId, events);
+  return { legacyOwner: true, newEvents: events.length };
+}
+
+export async function runDiaryMonitor(env) {
+  if (!env.DIARY_STATE || !env.WEBHOOK_SECRET) return { skipped: true, reason: "Persistent storage or encryption secret is not configured" };
+  const data = await multiStateRequest(env, "/users", "GET");
+  const users = (data.users ?? []).filter(user => user.active);
+  const results = [];
+  for (const user of users) {
+    try {
+      results.push(await monitorUser(env, user));
+    } catch (error) {
+      console.error("Diary monitor failed for user", user.userId, error?.message ?? "unknown error");
+      try { await sendTelegramText(env, user.chatId, "⚠️ Не удалось проверить дневник. Проверь доступ к аккаунту или подключи его заново командой /start."); } catch {}
+    }
+  }
+  if (!users.length) {
+    try { await monitorLegacyOwner(env); }
+    catch (error) { console.error("Legacy diary monitor failed:", error?.message ?? "unknown error"); }
+  }
+  return { monitoredUsers: users.length, results };
 }

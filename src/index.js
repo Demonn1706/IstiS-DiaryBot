@@ -406,10 +406,25 @@ async function handleTelegramUpdate(request, env) {
         break;
       }
       case "/help":
-        reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь";
+        reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь";
         if (isAdmin) reply += "\n/admin — статистика пользователей";
         break;
       case "/journal": {
+        // Refresh Telegram's allowed update types so inline-button callbacks reach this Worker.
+        await telegram(env, "setWebhook", {
+          url: "https://istis-diary-monitor.demoonaqw.workers.dev/telegram",
+          secret_token: env.WEBHOOK_SECRET,
+          allowed_updates: ["message", "callback_query"]
+        });
+        await telegram(env, "setMyCommands", {
+          commands: [
+            { command: "start", description: "Подключить дневник" },
+            { command: "status", description: "Статус мониторинга" },
+            { command: "journal", description: "История оценок, точек и пропусков" },
+            { command: "delete", description: "Удалить подключённый дневник" },
+            { command: "help", description: "Помощь" }
+          ]
+        });
         const snapshot = await loadJournalSnapshot(env, userId);
         if (!snapshot) {
           reply = "📚 История дневника пока недоступна. Сначала подключи дневник командой /start. После первой проверки появятся доступные даты.";

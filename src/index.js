@@ -173,14 +173,13 @@ async function setupWebhook(url, env) {
     });
     await telegram(env, "setMyCommands", {
       commands: [
-        { command: "start", description: "Запустить бота" },
-        { command: "status", description: "Статус мониторинга" },
-        { command: "journal", description: "История оценок, точек и пропусков" },
-        { command: "delete", description: "Удалить подключённый дневник" },
-        { command: "admin", description: "Панель администратора" },
-        { command: "help", description: "Помощь" },
-        { command: "push", description: "Подключить push на iPhone" }
-      ]
+            { command: "start", description: "Подключить свой дневник" },
+            { command: "status", description: "Статус своего мониторинга" },
+            { command: "journal", description: "История дневника" },
+            { command: "delete", description: "Удалить дневник и данные" },
+            { command: "help", description: "Список команд и помощь" },
+            { command: "admin", description: "Статистика пользователей" }
+          ]
     });
     return json({ ok: true, webhook: webhook.description || "Webhook configured" });
   } catch {
@@ -391,6 +390,14 @@ async function handleTelegramUpdate(request, env) {
   try {
     switch (command) {
       case "/start": {
+        await telegram(env, "setMyCommands", { commands: [
+            { command: "start", description: "Подключить свой дневник" },
+            { command: "status", description: "Статус своего мониторинга" },
+            { command: "journal", description: "История дневника" },
+            { command: "delete", description: "Удалить дневник и данные" },
+            { command: "help", description: "Список команд и помощь" },
+            { command: "admin", description: "Статистика пользователей" }
+          ] });
         const code = base64Url(crypto.getRandomValues(new Uint8Array(18)));
         const saved = await stub.fetch("https://diary-state/connect/token", {
           method: "POST",
@@ -404,7 +411,8 @@ async function handleTelegramUpdate(request, env) {
         if (!saved.ok) throw new Error("Не удалось создать ссылку подключения");
         reply = "Добро пожаловать в IstiS!\n\nЧтобы подключить свой дневник, открой защищённую страницу:\n" +
           "https://istis-diary-monitor.demoonaqw.workers.dev/connect?code=" + code +
-          "\n\nВведи логин и пароль от своего аккаунта NetCity только на этой странице. Код действует 15 минут. Пароль не отправляется в Telegram и не хранится в открытом виде.";
+          "\n\nВведи логин и пароль от своего аккаунта NetCity только на этой странице. Код действует 15 минут. Пароль не отправляется в Telegram и не хранится в открытом виде." +
+          "\n\nКоманды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь\n/admin — статистика пользователей";
         break;
       }
       case "/help":
@@ -420,13 +428,12 @@ async function handleTelegramUpdate(request, env) {
         });
         await telegram(env, "setMyCommands", {
           commands: [
-            { command: "start", description: "Подключить дневник" },
-            { command: "status", description: "Статус мониторинга" },
-            { command: "journal", description: "История оценок, точек и пропусков" },
-            { command: "delete", description: "Удалить подключённый дневник" },
-            { command: "admin", description: "Панель администратора" },
-            { command: "help", description: "Помощь" },
-            { command: "push", description: "Подключить push на iPhone" }
+            { command: "start", description: "Подключить свой дневник" },
+            { command: "status", description: "Статус своего мониторинга" },
+            { command: "journal", description: "История дневника" },
+            { command: "delete", description: "Удалить дневник и данные" },
+            { command: "help", description: "Список команд и помощь" },
+            { command: "admin", description: "Статистика пользователей" }
           ]
         });
         const snapshot = await loadJournalSnapshot(env, userId);

@@ -432,10 +432,12 @@ async function loginPortal(env, credentials, schoolIdOverride) {
 
   const authData = await portalJson(session, "auth/getData", { method: "POST" });
   session.version = authData.ver;
-  const schools = await portalJson(session, "schools/search");
+  const [schools, formDefaults] = await Promise.all([
+    portalJson(session, "schools/search"),
+    portalJson(session, "prepareloginform")
+  ]);
   const schoolId = Number(schoolIdOverride || env.NETCITY_SCHOOL_ID || SCHOOL_ID);
   const school = schools.find(item => Number(item.id) === schoolId);
-  const formDefaults = await portalJson(session, "prepareloginform");
 
   if (!school) throw new Error("Не найдена организация МпК ЮУрГУ в списке портала");
   if (!authData.lt || !authData.salt || !authData.ver) {

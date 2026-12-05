@@ -3,7 +3,7 @@ const encoder = new TextEncoder();
 function b64url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
 function fromB64url(value) {
@@ -29,7 +29,7 @@ async function hkdf(input, salt, info, length) {
     name: "HKDF",
     hash: "SHA-256",
     salt,
-    info: encoder.encode(info)
+    info: typeof info === "string" ? encoder.encode(info) : info
   }, key, length * 8));
 }
 
@@ -84,14 +84,14 @@ async function encryptPayload(subscription, vapid, payload) {
   ));
   const serverPublic = new Uint8Array(await crypto.subtle.exportKey("raw", ephemeral.publicKey));
   const keyInfo = concat(
-    encoder.encode("WebPush: info\\0"),
+    encoder.encode("WebPush: info\0"),
     clientPublic,
     serverPublic
   );
-  const inputKey = await hkdf(sharedSecret, authSecret, new TextDecoder().decode(keyInfo), 32);
+  const inputKey = await hkdf(sharedSecret, authSecret, keyInfo, 32);
   const salt = crypto.getRandomValues(new Uint8Array(16));
-  const cek = await hkdf(inputKey, salt, "Content-Encoding: aes128gcm\\0", 16);
-  const nonce = await hkdf(inputKey, salt, "Content-Encoding: nonce\\0", 12);
+  const cek = await hkdf(inputKey, salt, "Content-Encoding: aes128gcm\0", 16);
+  const nonce = await hkdf(inputKey, salt, "Content-Encoding: nonce\0", 12);
   const aesKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
   const plaintext = concat(encoder.encode(JSON.stringify(payload)), new Uint8Array([2]));
   const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
@@ -119,7 +119,7 @@ export async function sendWebPushNotifications(env, events) {
   });
   const payload = {
     title: "IstiS — дневник",
-    body: lines.slice(0, 5).join("\\n") + (lines.length > 5 ? "\\nИ ещё событий: " + (lines.length - 5) : ""),
+    body: lines.slice(0, 5).join("\n") + (lines.length > 5 ? "\nИ ещё событий: " + (lines.length - 5) : ""),
     url: "/app"
   };
 

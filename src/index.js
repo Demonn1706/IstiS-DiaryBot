@@ -202,7 +202,7 @@ async function handleTelegramUpdate(request, env) {
       reply = "Привет! Это IstiS Diary Bot.\n\nЯ подготовлен для уведомлений о новых оценках, точках и пропусках. Автоматическая проверка дневника запускается после защищённого подключения данных входа.\n\nКоманды: /status, /push, /help";
       break;
     case "/help":
-      reply = "Команды бота:\n/start — запуск\n/status — состояние бота и мониторинга\n/help — помощь";
+      reply = "Команды бота:\n/start — запуск\n/status — состояние бота и мониторинга\n/push — подключить push-уведомления на iPhone\n/help — помощь";
       break;
     case "/push": {
       if (!env.DIARY_STATE) {

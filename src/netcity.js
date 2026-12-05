@@ -72,6 +72,8 @@ async function requestPortal(session, path, options = {}) {
   const headers = new Headers(extraHeaders);
   headers.set("Accept", "application/json, text/plain, */*");
   headers.set("User-Agent", "IstiS-DiaryBot/1.0");
+  headers.set("Origin", PORTAL);
+  headers.set("Referer", PORTAL + "/");
   if (session.cookies.size) {
     headers.set("Cookie", [...session.cookies].map(([key, value]) => key + "=" + value).join("; "));
   }
@@ -127,7 +129,6 @@ async function loginPortal(env) {
     throw new Error("Портал не выдал параметры авторизации");
   }
 
-  const form = new FormData();
   const values = {
     un: env.NETCITY_LOGIN,
     lt: authData.lt,
@@ -141,12 +142,15 @@ async function loginPortal(env) {
     scid: school.id,
     ...passwordFields(authData.salt, env.NETCITY_PASSWORD)
   };
+  const loginBody = new URLSearchParams(
+    Object.entries(values).map(([key, value]) => [key, String(value)])
+  ).toString();
 
-  for (const [key, value] of Object.entries(values)) {
-    form.set(key, String(value));
-  }
-
-  const loginResult = await portalJson(session, "login", { method: "POST", formData: form });
+  const loginResult = await portalJson(session, "login", {
+    method: "POST",
+    body: loginBody,
+    headers: { "Content-Type": "application/x-www-form-urlencoded" }
+  });
   if (!loginResult.at) {
     throw new Error("Не удалось войти в электронный дневник: проверь логин, пароль и доступ");
   }
@@ -275,13 +279,12 @@ async function getJournalHtml(session, context, reportFilters, schoolCard) {
   const deadline = Date.now() + 120000;
 
   while (!fileCode && Date.now() < deadline) {
-    const pollForm = new FormData();
-    pollForm.set("messageId", String(messageId ?? ""));
-
+    const pollBody = new URLSearchParams({ messageId: String(messageId ?? "") }).toString();
     const polled = await portalJson(session, "signalr/poll", {
       method: "POST",
       params: query,
-      formData: pollForm
+      body: pollBody,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" }
     });
 
     messageId = polled.C ?? messageId;

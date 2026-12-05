@@ -390,7 +390,8 @@ async function requestPortal(session, path, options = {}) {
     method,
     headers,
     body: method === "GET" || method === "HEAD" ? undefined : requestBody,
-    redirect: "follow"
+    // Never forward the authenticated NetCity session through an attachment redirect.
+    redirect: rawResponse ? "manual" : "follow"
   });
 
   absorbCookies(session, response.headers);

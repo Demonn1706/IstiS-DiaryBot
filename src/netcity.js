@@ -552,7 +552,7 @@ export async function fetchMailMessage(env, userId, messageId) {
 
 export async function fetchMailAttachment(env, userId, attachmentId) {
   const id = String(attachmentId ?? "").trim();
-  if (!/^\\d+$/.test(id)) throw new Error("У вложения некорректный идентификатор.");
+  if (!/^\d+$/.test(id)) throw new Error("У вложения некорректный идентификатор.");
   return withMailSession(env, userId, async session => {
     const result = await requestPortal(session, "attachments/" + encodeURIComponent(id), { rawResponse: true });
     const maxBytes = 8 * 1024 * 1024;
@@ -561,7 +561,7 @@ export async function fetchMailAttachment(env, userId, attachmentId) {
       throw new Error("Файл превышает лимит 8 МБ.");
     }
     const disposition = result.response.headers.get("content-disposition") ?? "";
-    const encodedName = disposition.match(/filename\\*=UTF-8''([^;]+)/i)?.[1];
+    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
     const plainName = disposition.match(/filename=["']?([^"';]+)["']?/i)?.[1];
     let filename = plainName ?? "";
     try { if (encodedName) filename = decodeURIComponent(encodedName); } catch {}

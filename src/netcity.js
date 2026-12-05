@@ -264,6 +264,24 @@ async function loginPortal(env, credentials, schoolIdOverride) {
 
   return { session, context, reportFilters, schoolCard };
 }
+ 
+export async function validateDiaryCredentials(env, credentials, schoolId) {
+  const { session } = await loginPortal(env, credentials, schoolId);
+  try {
+    return { ok: true };
+  } finally {
+    const logoutBody = new URLSearchParams({ at: session.accessToken, ver: session.version }).toString();
+    try {
+      await requestPortal(session, "../asp/logout.asp", {
+        method: "POST",
+        body: logoutBody,
+        headers: { "Content-Type": "application/x-www-form-urlencoded" }
+      });
+    } catch (error) {
+      console.warn("NetCity validation logout warning:", error?.message ?? "unknown error");
+    }
+  }
+}
 
 function dateToPortal(value) {
   const date = new Date(value);

@@ -107,6 +107,16 @@ export class DiaryState {
     }
 
 
+
+    if (path === "/mail-smoke-status") {
+      if (request.method === "GET") return Response.json({ status: await this.state.storage.get("mailSmokeStatus") ?? null });
+      if (request.method === "PUT") {
+        const status = await request.json();
+        await this.state.storage.put("mailSmokeStatus", status);
+        return Response.json({ ok: true });
+      }
+    }
+
     if (path === "/mail-draft") {
       const userId = String(url.searchParams.get("userId") ?? "");
       if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });

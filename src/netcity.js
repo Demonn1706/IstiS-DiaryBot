@@ -106,6 +106,26 @@ export class DiaryState {
       }
     }
 
+
+    if (path === "/mail-draft") {
+      const userId = String(url.searchParams.get("userId") ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const drafts = await this.state.storage.get("mailDrafts") ?? {};
+      if (request.method === "GET") return Response.json({ draft: drafts[userId] ?? null });
+      if (request.method === "PUT") {
+        const draft = await request.json();
+        if (!draft || !["subject", "body", "confirm"].includes(draft.step)) return Response.json({ error: "Invalid mail draft" }, { status: 400 });
+        drafts[userId] = { ...draft, updatedAt: Date.now() };
+        await this.state.storage.put("mailDrafts", drafts);
+        return Response.json({ ok: true });
+      }
+      if (request.method === "DELETE") {
+        delete drafts[userId];
+        await this.state.storage.put("mailDrafts", drafts);
+        return Response.json({ ok: true });
+      }
+    }
+
     if (path === "/broadcast-pending") {
       if (request.method === "GET") return Response.json({ message: (await this.state.storage.get("pendingBroadcast")) ?? null });
       if (request.method === "POST") {
@@ -462,6 +482,84 @@ export async function validateDiaryCredentials(env, credentials, schoolId) {
       console.warn("NetCity validation logout warning:", error?.message ?? "unknown error");
     }
   }
+}
+
+
+async function withMailSession(env, userId, operation) {
+  const record = await multiStateRequest(env, "/user?id=" + encodeURIComponent(userId), "GET");
+  const user = record?.user;
+  if (!user?.active || !user?.encryptedCredentials) throw new Error("Сначала подключи активный дневник командой /start.");
+  const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
+  const { session, reportFilters, diaryInit } = await loginPortal(env, credentials, user.schoolId);
+  try {
+    const studentId = findDiaryStudentId(diaryInit, reportFilters);
+    if (!studentId) throw new Error("NetCity не вернул ID ученика для внутренней почты.");
+    return await operation(session, studentId, Number(user.schoolId));
+  } finally {
+    const logoutBody = new URLSearchParams({ at: session.accessToken, ver: session.version }).toString();
+    try { await requestPortal(session, "../asp/logout.asp", { method: "POST", body: logoutBody, headers: { "Content-Type": "application/x-www-form-urlencoded" } }); }
+    catch (error) { console.warn("NetCity mail logout warning:", error?.message ?? "unknown error"); }
+  }
+}
+
+export async function fetchMailList(env, userId, folder = "Inbox", page = 1, pageSize = 10) {
+  const labels = { Inbox: "Входящие", Sent: "Отправленные", Draft: "Черновики", Deleted: "Удалённые" };
+  return withMailSession(env, userId, async (session, studentId) => {
+    const [result, unread] = await Promise.all([
+      portalJson(session, "mail/registry", {
+        method: "POST",
+        jsonBody: {
+          filterContext: { selectedData: [
+            { filterId: "MailBox", filterValue: folder, filterText: labels[folder] ?? folder },
+            { filterId: "MessageType", filterValue: "All", filterText: "Все" }
+          ], params: null },
+          fields: ["author", "subject", "sent"],
+          page: Math.max(1, Number(page) || 1),
+          pageSize: Math.max(1, Math.min(20, Number(pageSize) || 10)),
+          search: null,
+          order: { fieldId: "sent", ascending: false }
+        }
+      }),
+      portalJson(session, "mail/messages/unread", { params: { userId: studentId } }).catch(() => [])
+    ]);
+    return { rows: Array.isArray(result?.rows) ? result.rows : [], page: Number(result?.page ?? page), totalItems: Number(result?.totalItems ?? 0), unreadIds: Array.isArray(unread) ? unread.map(String) : [] };
+  });
+}
+
+export async function fetchMailMessage(env, userId, messageId) {
+  return withMailSession(env, userId, async (session, studentId) =>
+    portalJson(session, "mail/messages/" + encodeURIComponent(messageId) + "/read", { params: { userId: studentId } })
+  );
+}
+
+export async function fetchMailRecipients(env, userId, group = 4) {
+  return withMailSession(env, userId, async (session, studentId, schoolId) =>
+    portalJson(session, "mail/recipients", { params: { userId: studentId, organizationId: schoolId, funcType: 2, orgType: 1, group: Number(group) } })
+  );
+}
+
+export async function fetchMailReplyDraft(env, userId, messageId) {
+  return withMailSession(env, userId, async session =>
+    portalJson(session, "mail/messages/" + encodeURIComponent(messageId) + "/edit", { params: { action: "reply" } })
+  );
+}
+
+export async function sendMailMessage(env, userId, draft) {
+  if (!Array.isArray(draft?.to) || !draft.to.length) throw new Error("Не выбран получатель письма.");
+  if (!String(draft.subject ?? "").trim()) throw new Error("Укажи тему письма.");
+  if (!String(draft.text ?? "").trim()) throw new Error("Напиши текст письма.");
+  return withMailSession(env, userId, async session => {
+    const result = await portalJson(session, "mail/messages", {
+      method: "POST",
+      jsonBody: {
+        subject: String(draft.subject).slice(0, 200),
+        text: String(draft.text).slice(0, 12000),
+        to: draft.to, cc: [], bcc: [], notify: false, draft: false, fileAttachmentGuids: []
+      }
+    });
+    if (!result?.messageId) throw new Error("NetCity не подтвердил отправку письма.");
+    return { messageId: result.messageId };
+  });
 }
 
 function dateToPortal(value) {

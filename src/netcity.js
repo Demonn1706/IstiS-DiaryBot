@@ -1002,6 +1002,7 @@ async function monitorUser(env, user) {
   const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
   const previous = await stateRequest(env, user.userId, "GET");
   // Keep the 10-minute grades/attendance poll independent from the timetable API.
+  // Timetable requests are isolated from time-critical Telegram notifications.
   // NetCity currently returns HTTP 403 for student/diary; do not let that slow notifications.
   const current = await fetchCurrentSnapshot(env, credentials, user.schoolId, false);
   current.schedule = previous?.schedule ?? [];

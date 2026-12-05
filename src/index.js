@@ -181,7 +181,8 @@ async function setupWebhook(url, env) {
             { command: "export", description: "Экспорт дневника в CSV" },
             { command: "remind", description: "Создать напоминание" },
             { command: "reminders", description: "Мои напоминания" },
-            { command: "schedule", description: "Расписание занятий" },
+            { command: "schedule", description: "Расписание на неделю/сегодня/завтра" },
+            { command: "homework", description: "Предстоящие задания" },
             { command: "delete", description: "Удалить дневник и данные" },
             { command: "help", description: "Список команд и помощь" },
             { command: "admin", description: "Панель администратора" }
@@ -366,6 +367,55 @@ async function handleJournalCallback(callback, env) {
   }
 }
 
+
+
+function buildScheduleText(snapshot, mode = "week") {
+  const schedule = snapshot?.schedule ?? [];
+  if (!schedule.length) {
+    return snapshot?.scheduleError
+      ? "Не удалось получить расписание из NetCity: " + escapeHtml(snapshot.scheduleError)
+      : "Расписание пока не сохранено. Оно обновляется автоматически примерно раз в час после подключения дневника.";
+  }
+  const today = new Date(Date.now() + 5 * 60 * 60 * 1000);
+  const todayKey = today.getUTCFullYear() + "-" + String(today.getUTCMonth()+1).padStart(2,"0") + "-" + String(today.getUTCDate()).padStart(2,"0");
+  const tomorrowDate = new Date(today); tomorrowDate.setUTCDate(tomorrowDate.getUTCDate()+1);
+  const tomorrowKey = tomorrowDate.getUTCFullYear() + "-" + String(tomorrowDate.getUTCMonth()+1).padStart(2,"0") + "-" + String(tomorrowDate.getUTCDate()).padStart(2,"0");
+  const filtered = schedule.filter(day => mode === "today" ? day.date === todayKey : mode === "tomorrow" ? day.date === tomorrowKey : day.date >= todayKey);
+  const lines = ["📅 <b>Расписание IstiS</b>",""];
+  if (!filtered.length) return "На выбранный период занятий в сохранённом расписании нет.";
+  for (const day of filtered) {
+    const [year,month,date] = day.date.split("-");
+    lines.push("<b>" + date + "." + month + "." + year + "</b>");
+    if (!day.lessons?.length) lines.push("— занятий нет");
+    for (const lesson of day.lessons ?? []) {
+      const time = lesson.startTime ? lesson.startTime + (lesson.endTime ? "–" + lesson.endTime : "") : (lesson.number ? "Пара " + lesson.number : "Время не указано");
+      lines.push(time + " · " + escapeHtml(lesson.subject) + (lesson.room ? " · ауд. " + escapeHtml(lesson.room) : ""));
+      for (const task of lesson.assignments ?? []) {
+        lines.push("   ↳ " + escapeHtml(task.title));
+      }
+    }
+    lines.push("");
+  }
+  return lines.join("\n").slice(0, 3900);
+}
+
+function buildHomeworkText(snapshot) {
+  const today = new Date(Date.now() + 5 * 60 * 60 * 1000);
+  const todayKey = today.getUTCFullYear() + "-" + String(today.getUTCMonth()+1).padStart(2,"0") + "-" + String(today.getUTCDate()).padStart(2,"0");
+  const tasks = (snapshot?.assignments ?? []).filter(item => item.dueDate && item.dueDate >= todayKey && item.mark === null).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
+  if (!tasks.length) return "📘 В сохранённом расписании нет предстоящих заданий без оценки.";
+  const lines = ["📘 <b>Предстоящие задания</b>",""];
+  for (const item of tasks.slice(0,35)) {
+    const [y,m,d] = item.dueDate.split("-");
+    lines.push("<b>"+d+"."+m+"."+y+"</b> · "+escapeHtml(item.subject));
+    lines.push(escapeHtml(item.title));
+    if (item.description) lines.push(escapeHtml(item.description.slice(0,250)));
+    if (item.teacher) lines.push("Преподаватель: "+escapeHtml(item.teacher));
+    if (item.attachments?.length) lines.push("Файлы: "+escapeHtml(item.attachments.join(", ")));
+    lines.push("");
+  }
+  return lines.join("\n").slice(0,3900);
+}
 
 function defaultUserPreferences() {
   return { notifications: { mark: true, dot: true, absence: true }, quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 }, subjects: [] };
@@ -568,7 +618,8 @@ async function handleTelegramUpdate(request, env) {
             { command: "export", description: "Экспорт дневника в CSV" },
             { command: "remind", description: "Создать напоминание" },
             { command: "reminders", description: "Мои напоминания" },
-            { command: "schedule", description: "Расписание занятий" },
+            { command: "schedule", description: "Расписание на неделю/сегодня/завтра" },
+            { command: "homework", description: "Предстоящие задания" },
             { command: "delete", description: "Удалить дневник и данные" },
             { command: "help", description: "Список команд и помощь" },
             { command: "admin", description: "Панель администратора" }
@@ -587,7 +638,7 @@ async function handleTelegramUpdate(request, env) {
         reply = "Добро пожаловать в IstiS!\n\nЧтобы подключить свой дневник, открой защищённую страницу:\n" +
           "https://istis-diary-monitor.demoonaqw.workers.dev/connect?code=" + code +
           "\n\nВведи логин и пароль от своего аккаунта NetCity только на этой странице. Код действует 15 минут. Пароль не отправляется в Telegram и не хранится в открытом виде." +
-          "\n\nКоманды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/settings — настройки уведомлений\n/stats — успеваемость и посещаемость\n/export — экспорт в CSV для Excel\n/remind — создать напоминание\n/reminders — мои напоминания\n/schedule — расписание занятий\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь\n/admin — панель администратора";
+          "\n\nКоманды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/settings — настройки уведомлений\n/stats — успеваемость и посещаемость\n/export — экспорт в CSV для Excel\n/remind — создать напоминание\n/reminders — мои напоминания\n/schedule — расписание занятий\n/homework — предстоящие задания\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь\n/admin — панель администратора";
         break;
       }
       case "/help":
@@ -611,7 +662,8 @@ async function handleTelegramUpdate(request, env) {
             { command: "export", description: "Экспорт дневника в CSV" },
             { command: "remind", description: "Создать напоминание" },
             { command: "reminders", description: "Мои напоминания" },
-            { command: "schedule", description: "Расписание занятий" },
+            { command: "schedule", description: "Расписание на неделю/сегодня/завтра" },
+            { command: "homework", description: "Предстоящие задания" },
             { command: "delete", description: "Удалить дневник и данные" },
             { command: "help", description: "Список команд и помощь" },
             { command: "admin", description: "Панель администратора" }
@@ -688,7 +740,16 @@ async function handleTelegramUpdate(request, env) {
         break;
       }
       case "/schedule": {
-        reply = "📅 Расписание пока не подключено: текущий интеграционный отчёт NetCity содержит оценки и посещаемость, но не расписание. Я не буду показывать выдуманные пары. Следующий этап — подключить подтверждённый API расписания.";
+        const snapshot = await loadJournalSnapshot(env, userId);
+        const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
+        reply = snapshot ? buildScheduleText(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : "Сначала подключи дневник командой /start.";
+        parseMode = "HTML";
+        break;
+      }
+      case "/homework": {
+        const snapshot = await loadJournalSnapshot(env, userId);
+        reply = snapshot ? buildHomeworkText(snapshot) : "Сначала подключи дневник командой /start.";
+        parseMode = "HTML";
         break;
       }
       case "/status": {

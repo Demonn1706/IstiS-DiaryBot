@@ -324,13 +324,14 @@ async function loginPortal(env, credentials, schoolIdOverride) {
   }
   session.accessToken = loginResult.at;
 
-  const [context, reportFilters, schoolCard] = await Promise.all([
+  const [context, reportFilters, schoolCard, diaryInit] = await Promise.all([
     portalJson(session, "context"),
     portalJson(session, "reports/studentGrades"),
-    portalJson(session, "schools/" + schoolId + "/card")
+    portalJson(session, "schools/" + schoolId + "/card"),
+    portalJson(session, "student/diary/init")
   ]);
 
-  return { session, context, reportFilters, schoolCard };
+  return { session, context, reportFilters, schoolCard, diaryInit };
 }
  
 export async function validateDiaryCredentials(env, credentials, schoolId) {
@@ -565,11 +566,111 @@ function parseJournal(html, start, end) {
   return { marks, dots, absences, range: { start: dateToPortal(start), end: dateToPortal(end) } };
 }
 
-async function fetchCurrentSnapshot(env, credentials, schoolId) {
-  const { session, context, reportFilters, schoolCard } = await loginPortal(env, credentials, schoolId);
+function portalDateAtOffset(daysFromToday = 0, utcOffset = 5) {
+  const shifted = new Date(Date.now() + utcOffset * 60 * 60 * 1000);
+  const date = new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + daysFromToday));
+  return date.getUTCFullYear() + "-" + String(date.getUTCMonth() + 1).padStart(2, "0") + "-" + String(date.getUTCDate()).padStart(2, "0");
+}
+
+async function getStudentDiaryData(session, diaryInit, context) {
+  const studentId = diaryInit?.currentStudentId ?? diaryInit?.students?.[0]?.studentId;
+  const yearId = context?.schoolyear?.id;
+  if (!studentId) throw new Error("NetCity не вернул studentId для расписания");
+  const today = new Date(portalDateAtOffset(0) + "T00:00:00Z");
+  const mondayOffset = (today.getUTCDay() + 6) % 7;
+  const schedule = [];
+  const assignmentMap = new Map();
+
+  for (let week = 0; week < 2; week++) {
+    const start = new Date(today);
+    start.setUTCDate(today.getUTCDate() - mondayOffset + week * 7);
+    const end = new Date(start);
+    end.setUTCDate(start.getUTCDate() + 6);
+    const dateText = value => value.getUTCFullYear() + "-" + String(value.getUTCMonth() + 1).padStart(2, "0") + "-" + String(value.getUTCDate()).padStart(2, "0");
+    const diary = await portalJson(session, "student/diary", {
+      params: {
+        studentId,
+        weekStart: dateText(start),
+        weekEnd: dateText(end),
+        withLaAssigns: true,
+        withPastMandatory: true,
+        yearId
+      }
+    });
+    for (const day of diary.weekDays ?? []) {
+      const lessons = [];
+      for (const lesson of day.lessons ?? []) {
+        const subject = lesson.subjectName ?? "Предмет не указан";
+        const lessonDate = String(day.date ?? lesson.day ?? "").slice(0, 10);
+        const assignments = [];
+        for (const assignment of lesson.assignments ?? []) {
+          const item = {
+            id: assignment.id ?? assignment.assignmentId ?? null,
+            subject,
+            date: lessonDate,
+            dueDate: String(assignment.dueDate ?? "").slice(0, 10),
+            title: assignment.assignmentName ?? "Задание",
+            typeId: assignment.typeId ?? null,
+            mark: assignment.mark?.mark ?? assignment.mark?.value ?? null,
+            description: "",
+            teacher: "",
+            attachments: []
+          };
+          if (item.id !== null) assignmentMap.set(String(item.id), item);
+          assignments.push(item);
+        }
+        lessons.push({
+          date: lessonDate,
+          number: lesson.number ?? null,
+          startTime: lesson.startTime ?? "",
+          endTime: lesson.endTime ?? "",
+          subject,
+          room: lesson.room ?? "",
+          assignments
+        });
+      }
+      schedule.push({ date: String(day.date ?? "").slice(0, 10), lessons });
+    }
+  }
+
+  const upcoming = [...assignmentMap.values()]
+    .filter(item => item.id !== null && item.dueDate && item.dueDate >= portalDateAtOffset(0) && item.dueDate <= portalDateAtOffset(14) && item.mark === null)
+    .slice(0, 20);
+  for (const assignment of upcoming) {
+    try {
+      const detail = await portalJson(session, "student/diary/assigns/" + encodeURIComponent(assignment.id), { params: { studentId } });
+      assignment.title = detail.assignmentName || assignment.title;
+      assignment.description = detail.description || "";
+      assignment.teacher = (detail.teachers ?? []).map(item => item.name).filter(Boolean).join(", ") || detail.teacher?.name || "";
+      assignment.attachments = (detail.attachments ?? []).map(item => item.originalFileName || item.name).filter(Boolean);
+    } catch (error) {
+      console.warn("Assignment details unavailable:", assignment.id, error?.message ?? "unknown error");
+    }
+  }
+  return { schedule, assignments: [...assignmentMap.values()] };
+}
+
+async function fetchCurrentSnapshot(env, credentials, schoolId, includeSchedule = false) {
+  const { session, context, reportFilters, schoolCard, diaryInit } = await loginPortal(env, credentials, schoolId);
   try {
     const report = await getJournalHtml(session, context, reportFilters, schoolCard);
-    return parseJournal(report.html, report.start, report.end);
+    const snapshot = parseJournal(report.html, report.start, report.end);
+    if (includeSchedule) {
+      try {
+        const diaryData = await getStudentDiaryData(session, diaryInit, context);
+        snapshot.schedule = diaryData.schedule;
+        snapshot.assignments = diaryData.assignments;
+        snapshot.scheduleFetchedAt = Date.now();
+        snapshot.scheduleError = null;
+      } catch (error) {
+        snapshot.schedule = [];
+        snapshot.assignments = [];
+        snapshot.scheduleFetchedAt = Date.now();
+        snapshot.scheduleError = error?.message ?? "Не удалось получить расписание";
+        console.warn("NetCity schedule fetch failed:", snapshot.scheduleError);
+      }
+    }
+    return snapshot;
   } finally {
     const logoutBody = new URLSearchParams({
       at: session.accessToken,
@@ -677,8 +778,15 @@ async function sendDiaryNotifications(env, chatId, events) {
 
 async function monitorUser(env, user) {
   const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
-  const current = await fetchCurrentSnapshot(env, credentials, user.schoolId);
   const previous = await stateRequest(env, user.userId, "GET");
+  const includeSchedule = !previous?.scheduleFetchedAt || Date.now() - Number(previous.scheduleFetchedAt) > 60 * 60 * 1000;
+  const current = await fetchCurrentSnapshot(env, credentials, user.schoolId, includeSchedule);
+  if (!includeSchedule && previous) {
+    current.schedule = previous.schedule ?? [];
+    current.assignments = previous.assignments ?? [];
+    current.scheduleFetchedAt = previous.scheduleFetchedAt;
+    current.scheduleError = previous.scheduleError ?? null;
+  }
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(user.userId), "GET");
   const preferences = preferencesResult.preferences ?? defaultUserPreferences();
   if (!previous) {

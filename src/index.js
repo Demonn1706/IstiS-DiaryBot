@@ -1,4 +1,4 @@
-import { runDiaryMonitor, DiaryState } from "./netcity.js";
+import { runDiaryMonitor, DiaryState, validateDiaryCredentials } from "./netcity.js";
 
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 
@@ -243,6 +243,9 @@ async function handleTelegramUpdate(request, env) {
         reply = data.deleted
           ? "Твой дневник и сохранённые данные удалены. Чтобы подключить снова, напиши /start."
           : "У тебя пока нет подключённого дневника.";
+        if (data.deleted && env.TELEGRAM_USER_ID) {
+          try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "ℹ️ Пользователь отключил дневник IstiS.\\nПользователь: " + username + "\\nTelegram ID: " + userId }); } catch {}
+        }
         break;
       }
       case "/admin": {
@@ -306,6 +309,7 @@ async function connectDiary(request, env) {
   }
 
   try {
+    await validateDiaryCredentials(env, { login, password }, schoolId);
     const encryptedCredentials = await encryptCredentials(env.WEBHOOK_SECRET, { login, password });
     const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
     const response = await stub.fetch("https://diary-state/connect/complete", {

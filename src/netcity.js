@@ -58,6 +58,12 @@ export class DiaryState {
         const snapshots = await this.state.storage.get("userSnapshots") ?? {};
         delete snapshots[userId];
         await this.state.storage.put("userSnapshots", snapshots);
+        const preferences = await this.state.storage.get("userPreferences") ?? {};
+        delete preferences[userId];
+        await this.state.storage.put("userPreferences", preferences);
+        const reminders = await this.state.storage.get("userReminders") ?? {};
+        delete reminders[userId];
+        await this.state.storage.put("userReminders", reminders);
         return Response.json({ deleted: existed });
       }
     }

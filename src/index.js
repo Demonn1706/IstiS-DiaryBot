@@ -484,6 +484,9 @@ async function handleSettingsCallback(callback, env) {
 
 function buildStatsText(snapshot) {
   const marks = snapshot.marks ?? [], absences = snapshot.absences ?? [], dots = snapshot.dots ?? [];
+  const lessonsCount = (snapshot.schedule ?? []).reduce((sum, day) => sum + (day.lessons?.length ?? 0), 0);
+  const todayKey = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0,10);
+  const upcomingTasks = (snapshot.assignments ?? []).filter(item => item.dueDate && item.dueDate >= todayKey && item.mark === null).length;
   const values = marks.map(item => Number(item.mark)).filter(Number.isFinite);
   const average = values.length ? (values.reduce((sum,value)=>sum+value,0)/values.length).toFixed(2) : "нет данных";
   const subjects = [...new Set(marks.map(item=>item.subject))].filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru"));
@@ -491,7 +494,7 @@ function buildStatsText(snapshot) {
     const nums = marks.filter(item=>item.subject===subject).map(item=>Number(item.mark)).filter(Number.isFinite);
     return { subject, average: nums.length ? nums.reduce((a,b)=>a+b,0)/nums.length : null, count: nums.length };
   }).sort((a,b)=>(b.average??-1)-(a.average??-1));
-  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Средний балл: <b>" + average + "</b>","Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"","<b>По предметам:</b>"];
+  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Средний балл: <b>" + average + "</b>","Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"Занятий в расписании (2 недели): " + lessonsCount,"Предстоящих заданий без оценки: " + upcomingTasks,"","<b>По предметам:</b>"];
   for (const row of rows.slice(0,25)) lines.push("• " + escapeHtml(row.subject) + ": " + (row.average === null ? "нет оценок" : row.average.toFixed(2)) + " (" + row.count + ")");
   if (!rows.length) lines.push("Пока нет оценок для расчёта.");
   lines.push("","<i>Расчёт сделан по оценкам, которые присутствуют в сохранённом отчёте NetCity.</i>");
@@ -769,9 +772,17 @@ async function handleTelegramUpdate(request, env) {
       case "/status": {
         const response = await stub.fetch("https://diary-state/user?id=" + encodeURIComponent(userId));
         const data = await response.json();
-        reply = data.user?.active
-          ? "Твой дневник подключён. Мониторинг проверяет оценки, точки и пропуски каждые 10 минут."
-          : "Дневник пока не подключён. Напиши /start и перейди по защищённой ссылке.";
+        if (data.user?.active) {
+          const checked = data.user.lastCheckedAt ? "\\nПоследняя проверка: " + new Date(data.user.lastCheckedAt).toLocaleString("ru-RU") : "";
+          const error = data.user.lastError ? "\\nПоследняя ошибка: " + data.user.lastError : "";
+          reply = "Твой дневник подключён. Мониторинг проверяет оценки, точки и пропуски каждые 10 минут." + checked + error;
+        } else if (data.user?.hasCredentials === false && data.user?.deletedAt) {
+          reply = "Мониторинг отключён, сохранённые данные удалены. Чтобы подключить снова, напиши /start.";
+        } else if (data.user && data.user.active === false && data.user.encryptedCredentials) {
+          reply = "Мониторинг временно приостановлен. Обратись к администратору.";
+        } else {
+          reply = "Дневник пока не подключён. Напиши /start и перейди по защищённой ссылке.";
+        }
         break;
       }
       case "/delete": {

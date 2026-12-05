@@ -522,8 +522,12 @@ async function sendDiaryNotifications(env, events) {
   }
   if (chunk) chunks.push(chunk);
 
-  for (const text of chunks) {
-    await sendTelegramText(env, text);
+  try {
+    for (const text of chunks) {
+      await sendTelegramText(env, text);
+    }
+  } catch (error) {
+    console.error("Telegram notification error:", error?.message ?? "unknown error");
   }
 
   try {

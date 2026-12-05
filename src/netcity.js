@@ -691,7 +691,6 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
         weekStart: dateText(start),
         weekEnd: dateText(end),
         withLaAssigns: true,
-        withPastMandatory: true,
         yearId
       }
     });

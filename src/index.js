@@ -169,12 +169,13 @@ async function setupWebhook(url, env) {
     const webhook = await telegram(env, "setWebhook", {
       url: webhookUrl,
       secret_token: env.WEBHOOK_SECRET,
-      allowed_updates: ["message"]
+      allowed_updates: ["message", "callback_query"]
     });
     await telegram(env, "setMyCommands", {
       commands: [
         { command: "start", description: "Запустить бота" },
         { command: "status", description: "Статус мониторинга" },
+        { command: "journal", description: "История оценок, точек и пропусков" },
         { command: "help", description: "Помощь" },
         { command: "push", description: "Подключить push на iPhone" }
       ]
@@ -182,6 +183,179 @@ async function setupWebhook(url, env) {
     return json({ ok: true, webhook: webhook.description || "Webhook configured" });
   } catch {
     return json({ ok: false, error: "Telegram не принял настройку webhook. Проверь секреты и URL Worker." }, 502);
+  }
+}
+
+
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function journalDateLabel(value) {
+  const [year, month, day] = String(value).split("-");
+  return day + "." + month + "." + year;
+}
+
+function getJournalEvents(snapshot, filter = "all", date = null) {
+  const kinds = filter === "all" ? ["mark", "dot", "absence"] :
+    filter === "mark" ? ["mark"] : filter === "dot" ? ["dot"] : ["absence"];
+  const events = [];
+  for (const kind of kinds) {
+    const source = kind === "mark" ? snapshot?.marks : kind === "dot" ? snapshot?.dots : snapshot?.absences;
+    for (const item of source ?? []) {
+      if (!date || item.date === date) events.push({ kind, item });
+    }
+  }
+  const order = { mark: 0, dot: 1, absence: 2 };
+  return events.sort((a, b) => String(b.item.date).localeCompare(String(a.item.date)) ||
+    order[a.kind] - order[b.kind] || String(a.item.subject).localeCompare(String(b.item.subject)));
+}
+
+function journalFilterButtons(view, date, filter) {
+  const choices = [
+    ["all", "Все"], ["dot", "Точки"], ["absence", "Пропуски"], ["mark", "Оценки"]
+  ];
+  return [choices.map(([value, label]) => ({
+    text: (filter === value ? "✓ " : "") + label,
+    callback_data: view === "day"
+      ? "j|day|" + date + "|" + value
+      : "j|dates|0|" + value
+  }))];
+}
+
+function buildJournalScreen(snapshot, view = "dates", page = 0, filter = "all", date = null, itemKind = null, itemIndex = 0) {
+  const events = getJournalEvents(snapshot, filter);
+  const dates = [...new Set(events.map(event => event.item.date))].sort((a, b) => b.localeCompare(a));
+  const keyboard = [];
+
+  if (view === "dates") {
+    const pageSize = 8;
+    const pageCount = Math.max(1, Math.ceil(dates.length / pageSize));
+    page = Math.max(0, Math.min(Number(page) || 0, pageCount - 1));
+    const visibleDates = dates.slice(page * pageSize, (page + 1) * pageSize);
+    const lines = ["📚 <b>История дневника</b>", "Выбери дату, чтобы посмотреть записи."];
+    keyboard.push(...journalFilterButtons("dates", null, filter));
+    for (let i = 0; i < visibleDates.length; i += 2) {
+      const row = visibleDates.slice(i, i + 2).map(day => {
+        const count = getJournalEvents(snapshot, filter, day).length;
+        return { text: journalDateLabel(day) + " · " + count, callback_data: "j|day|" + day + "|" + filter };
+      });
+      keyboard.push(row);
+    }
+    if (dates.length) {
+      const nav = [];
+      if (page > 0) nav.push({ text: "← Новее", callback_data: "j|dates|" + (page - 1) + "|" + filter });
+      nav.push({ text: (page + 1) + "/" + pageCount, callback_data: "j|dates|" + page + "|" + filter });
+      if (page < pageCount - 1) nav.push({ text: "Старее →", callback_data: "j|dates|" + (page + 1) + "|" + filter });
+      if (nav.length) keyboard.push(nav);
+      lines.push("", "Найдено дней: <b>" + dates.length + "</b>");
+    } else {
+      lines.push("", "Записей с таким фильтром пока нет.");
+    }
+    return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
+  }
+
+  if (view === "day") {
+    const dayEvents = getJournalEvents(snapshot, filter, date);
+    const lines = ["📅 <b>" + journalDateLabel(date) + "</b>", "Записи за выбранный день:"];
+    keyboard.push(...journalFilterButtons("day", date, filter));
+    dayEvents.slice(0, 20).forEach((event, index) => {
+      const icon = event.kind === "mark" ? "📝" : event.kind === "dot" ? "•" : "⚠️";
+      const label = event.kind === "mark" ? "Оценка " + (event.item.mark ?? "") :
+        event.kind === "dot" ? "Точка" : "Пропуск " + (event.item.type ?? "");
+      keyboard.push([{ text: icon + " " + label + " — " + String(event.item.subject ?? "Предмет").slice(0, 35),
+        callback_data: "j|item|" + date + "|" + filter + "|" + event.kind + "|" + index }]);
+    });
+    if (dayEvents.length > 20) lines.push("", "Показаны первые 20 записей.");
+    if (!dayEvents.length) lines.push("", "За этот день записей с таким фильтром нет.");
+    keyboard.push([{ text: "← К списку дат", callback_data: "j|dates|0|" + filter }]);
+    return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
+  }
+
+  if (view === "item") {
+    const dayEvents = getJournalEvents(snapshot, filter, date);
+    const event = dayEvents[Number(itemIndex)];
+    const lines = ["🔎 <b>Подробности записи</b>"];
+    if (!event || event.kind !== itemKind) {
+      lines.push("", "Эта запись больше не найдена в сохранённом дневнике.");
+    } else {
+      const item = event.item;
+      const typeLabel = event.kind === "mark" ? "Оценка" : event.kind === "dot" ? "Точка" : "Пропуск";
+      lines.push("", "<b>Тип:</b> " + typeLabel);
+      lines.push("<b>Предмет:</b> " + escapeHtml(item.subject || "Не указан"));
+      lines.push("<b>Дата:</b> " + journalDateLabel(item.date));
+      if (event.kind === "mark") lines.push("<b>Оценка:</b> " + escapeHtml(item.mark ?? "—"));
+      if (event.kind === "absence") lines.push("<b>Обозначение:</b> " + escapeHtml(item.type ?? "—"));
+      const details = [
+        ["Урок", item.lesson], ["Тема урока", item.topic], ["Тип работы", item.workType],
+        ["Описание", item.description], ["Комментарий преподавателя", item.comment],
+        ["Преподаватель", item.teacher]
+      ];
+      for (const [label, value] of details) {
+        if (value !== undefined && value !== null && String(value).trim()) {
+          lines.push("<b>" + label + ":</b> " + escapeHtml(value));
+        }
+      }
+      if (details.every(([, value]) => value === undefined || value === null || !String(value).trim())) {
+        lines.push("", "<i>Дополнительные сведения пока не передаются текущим отчётом NetCity.</i>");
+      }
+    }
+    keyboard.push([{ text: "← К записям за " + journalDateLabel(date), callback_data: "j|day|" + date + "|" + filter }]);
+    keyboard.push([{ text: "📅 К списку дат", callback_data: "j|dates|0|" + filter }]);
+    return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
+  }
+
+  return buildJournalScreen(snapshot, "dates", 0, "all");
+}
+
+async function loadJournalSnapshot(env, userId) {
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const response = await stub.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(userId));
+  if (response.ok) {
+    const snapshot = await response.json();
+    if (snapshot) return snapshot;
+  }
+  if (String(userId) === String(env.TELEGRAM_USER_ID)) {
+    const ownerStub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
+    const legacy = await ownerStub.fetch("https://diary-state/snapshot");
+    if (legacy.ok) return await legacy.json();
+  }
+  return null;
+}
+
+async function handleJournalCallback(callback, env) {
+  const callbackId = callback.id;
+  const userId = String(callback.from?.id ?? "");
+  const message = callback.message;
+  if (!message?.chat?.id || String(message.chat.id) !== userId || message.chat.type !== "private") {
+    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callbackId, text: "Открой дневник в личном чате с ботом." }); } catch {}
+    return;
+  }
+  try {
+    const parts = String(callback.data ?? "").split("|");
+    if (parts[0] !== "j") return;
+    const snapshot = await loadJournalSnapshot(env, userId);
+    if (!snapshot) {
+      await telegram(env, "answerCallbackQuery", { callback_query_id: callbackId, text: "Данные дневника не найдены." });
+      return;
+    }
+    let screen;
+    if (parts[1] === "dates") screen = buildJournalScreen(snapshot, "dates", Number(parts[2] || 0), parts[3] || "all");
+    else if (parts[1] === "day") screen = buildJournalScreen(snapshot, "day", 0, parts[3] || "all", parts[2]);
+    else if (parts[1] === "item") screen = buildJournalScreen(snapshot, "item", 0, parts[3] || "all", parts[2], parts[4], Number(parts[5] || 0));
+    else return;
+    await telegram(env, "editMessageText", {
+      chat_id: message.chat.id,
+      message_id: message.message_id,
+      text: screen.text,
+      parse_mode: "HTML",
+      reply_markup: screen.reply_markup
+    });
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callbackId });
+  } catch (error) {
+    console.error("Journal navigation failed:", error?.message ?? "unknown error");
+    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callbackId, text: "Не удалось открыть раздел. Попробуй ещё раз." }); } catch {}
   }
 }
 
@@ -195,6 +369,10 @@ async function handleTelegramUpdate(request, env) {
 
   let update;
   try { update = await request.json(); } catch { return new Response("Bad request", { status: 400 }); }
+  if (update.callback_query) {
+    await handleJournalCallback(update.callback_query, env);
+    return new Response("OK");
+  }
   const message = update.message;
   if (!message?.chat?.id || !message?.text || message.chat.type !== "private") return new Response("OK");
 
@@ -205,6 +383,8 @@ async function handleTelegramUpdate(request, env) {
   const command = message.text.trim().split(/\\s+/)[0].split("@")[0].toLowerCase();
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   let reply = "";
+  let replyMarkup = null;
+  let parseMode = null;
 
   try {
     switch (command) {
@@ -229,6 +409,18 @@ async function handleTelegramUpdate(request, env) {
         reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь";
         if (isAdmin) reply += "\n/admin — статистика пользователей";
         break;
+      case "/journal": {
+        const snapshot = await loadJournalSnapshot(env, userId);
+        if (!snapshot) {
+          reply = "📚 История дневника пока недоступна. Сначала подключи дневник командой /start. После первой проверки появятся доступные даты.";
+        } else {
+          const screen = buildJournalScreen(snapshot, "dates", 0, "all");
+          reply = screen.text;
+          replyMarkup = screen.reply_markup;
+          parseMode = "HTML";
+        }
+        break;
+      }
       case "/status": {
         const response = await stub.fetch("https://diary-state/user?id=" + encodeURIComponent(userId));
         const data = await response.json();
@@ -289,7 +481,12 @@ async function handleTelegramUpdate(request, env) {
   }
 
   try {
-    await telegram(env, "sendMessage", { chat_id: chatId, text: reply });
+    await telegram(env, "sendMessage", {
+      chat_id: chatId,
+      text: reply,
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+      ...(parseMode ? { parse_mode: parseMode } : {})
+    });
   } catch {
     return new Response("Telegram delivery failed", { status: 502 });
   }

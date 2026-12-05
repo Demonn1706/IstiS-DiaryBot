@@ -594,6 +594,76 @@ function buildMailMessageScreen(message, folder, page) {
   return { text: lines.join("\n").slice(0, 3900), reply_markup: { inline_keyboard: keyboard } };
 }
 
+
+async function handleMailCallback(callback, env) {
+  const userId = String(callback.from?.id ?? "");
+  const message = callback.message;
+  if (!message?.chat?.id || String(message.chat.id) !== userId || message.chat.type !== "private") {
+    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Открой почту в личном чате с ботом." }); } catch {}
+    return;
+  }
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const parts = String(callback.data ?? "").split("|");
+  const action = parts[1];
+  try {
+    let screen;
+    if (action === "folder") {
+      screen = await buildMailFolderScreen(env, userId, parts[2] || "Inbox", Number(parts[3] || 1));
+    } else if (action === "open") {
+      const folder = parts[3] || "Inbox", page = Number(parts[4] || 1);
+      const item = await fetchMailMessage(env, userId, parts[2]);
+      screen = buildMailMessageScreen(item, folder, page);
+    } else if (action === "new") {
+      screen = {
+        text: "◆ <b>ISTIS</b>  <i>· НОВОЕ ПИСЬМО</i>\n━━━━━━━━━━━━━━━━━━\n\nВыбери группу получателей:",
+        reply_markup: { inline_keyboard: [
+          [{ text: "Администрация", callback_data: "e|group|1" }, { text: "Завучи", callback_data: "e|group|2" }],
+          [{ text: "Классные руководители", callback_data: "e|group|3" }],
+          [{ text: "Преподаватели", callback_data: "e|group|4" }, { text: "Одногруппники", callback_data: "e|group|7" }],
+          [{ text: "← К входящим", callback_data: "e|folder|Inbox|1" }]
+        ]}
+      };
+    } else if (action === "group") {
+      const group = Number(parts[2]);
+      const recipients = await fetchMailRecipients(env, userId, group);
+      if (!Array.isArray(recipients) || !recipients.length) throw new Error("В этой группе адресатов нет.");
+      screen = {
+        text: "◆ <b>ISTIS</b>  <i>· ВЫБОР ПОЛУЧАТЕЛЯ</i>\n━━━━━━━━━━━━━━━━━━\n\nВыбери адресата:",
+        reply_markup: { inline_keyboard: recipients.slice(0, 20).map((person, index) => [{ text: String(person.name || "Без имени").slice(0, 55), callback_data: "e|choose|" + group + "|" + index }]).concat([[{ text: "← Назад", callback_data: "e|new" }]]) }
+      };
+    } else if (action === "choose") {
+      const group = Number(parts[2]), index = Number(parts[3]);
+      const recipients = await fetchMailRecipients(env, userId, group);
+      const person = recipients[index];
+      if (!person?.id) throw new Error("Адресат больше недоступен. Выбери его заново.");
+      await getMailDraftState(stub, userId, "PUT", { step: "subject", to: [person.id], recipientName: person.name || "Получатель", subject: "", text: "" });
+      screen = { text: "◆ <b>ISTIS</b>  <i>· СОЗДАНИЕ ПИСЬМА</i>\n━━━━━━━━━━━━━━━━━━\n\nПолучатель: <b>" + escapeHtml(person.name || "Получатель") + "</b>\n\nОтправь следующим сообщением <b>тему</b> письма.\nДля отмены: /cancel", reply_markup: { inline_keyboard: [[{ text: "Отмена", callback_data: "e|cancel" }]] } };
+    } else if (action === "reply") {
+      const draft = await fetchMailReplyDraft(env, userId, parts[2]);
+      if (!Array.isArray(draft?.to) || !draft.to.length) throw new Error("NetCity не предоставил адресата для ответа.");
+      await getMailDraftState(stub, userId, "PUT", { step: "body", to: draft.to.map(person => person.id), recipientName: draft.to.map(person => person.name).join(", "), subject: draft.subject || "Re:", text: draft.text || "" });
+      screen = { text: "◆ <b>ISTIS</b>  <i>· ОТВЕТ НА ПИСЬМО</i>\n━━━━━━━━━━━━━━━━━━\n\nКому: <b>" + escapeHtml(draft.to.map(person => person.name).join(", ")) + "</b>\nТема: <b>" + escapeHtml(draft.subject || "Re:") + "</b>\n\nОтправь текст ответа следующим сообщением.\nДля отмены: /cancel", reply_markup: { inline_keyboard: [[{ text: "Отмена", callback_data: "e|cancel" }]] } };
+    } else if (action === "confirm") {
+      const saved = await getMailDraftState(stub, userId);
+      const draft = saved.draft;
+      if (!draft || draft.step !== "confirm") throw new Error("Черновик письма не найден.");
+      const sent = await sendMailMessage(env, userId, draft);
+      await getMailDraftState(stub, userId, "DELETE");
+      screen = { text: "◆ <b>ISTIS</b>  <i>· ПИСЬМО ОТПРАВЛЕНО</i>\n━━━━━━━━━━━━━━━━━━\n\n✅ Сообщение отправлено.\nПолучатель: <b>" + escapeHtml(draft.recipientName) + "</b>\nТема: <b>" + escapeHtml(draft.subject) + "</b>\nID письма: <code>" + escapeHtml(sent.messageId) + "</code>", reply_markup: { inline_keyboard: [[{ text: "✉️ Открыть отправленные", callback_data: "e|folder|Sent|1" }],[{ text: "⌂ Главный экран", callback_data: "m|home" }]] } };
+    } else if (action === "cancel") {
+      await getMailDraftState(stub, userId, "DELETE");
+      screen = { text: "Создание письма отменено.", reply_markup: { inline_keyboard: [[{ text: "✉️ К почте", callback_data: "e|folder|Inbox|1" }]] } };
+    } else {
+      screen = await buildMailFolderScreen(env, userId, "Inbox", 1);
+    }
+    await telegram(env, "editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup });
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+  } catch (error) {
+    const messageText = String(error?.message ?? "Не удалось выполнить действие с почтой.").slice(0, 300);
+    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: messageText, show_alert: true }); } catch {}
+  }
+}
+
 async function handleMenuCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
   const message = callback.message;
@@ -1046,6 +1116,36 @@ async function handleTelegramUpdate(request, env) {
   const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   const plainText = !message.text.trim().startsWith("/");
+
+  if (plainText) {
+    const pendingMailResponse = await stub.fetch("https://diary-state/mail-draft?userId=" + encodeURIComponent(userId));
+    const pendingMail = (await pendingMailResponse.json()).draft;
+    if (pendingMail) {
+      if (pendingMail.step === "subject") {
+        pendingMail.subject = message.text.trim().slice(0, 200);
+        pendingMail.step = "body";
+        await getMailDraftState(stub, userId, "PUT", pendingMail);
+        await telegram(env, "sendMessage", { chat_id: chatId, text: "Тема сохранена: " + pendingMail.subject + "\n\nТеперь отправь текст письма." });
+        return new Response("OK");
+      }
+      if (pendingMail.step === "body") {
+        pendingMail.text = message.text.trim().slice(0, 12000);
+        pendingMail.step = "confirm";
+        await getMailDraftState(stub, userId, "PUT", pendingMail);
+        await telegram(env, "sendMessage", {
+          chat_id: chatId,
+          text: "ПРОВЕРЬ ПИСЬМО ПЕРЕД ОТПРАВКОЙ\n\nКому: " + pendingMail.recipientName + "\nТема: " + pendingMail.subject + "\n\n" + pendingMail.text.slice(0, 2800) + "\n\nОтправить сообщение в Сетевой город?",
+          reply_markup: { inline_keyboard: [[{ text: "✓ Отправить", callback_data: "e|confirm" }, { text: "Отмена", callback_data: "e|cancel" }]] }
+        });
+        return new Response("OK");
+      }
+      if (pendingMail.step === "confirm") {
+        await telegram(env, "sendMessage", { chat_id: chatId, text: "Письмо уже ожидает подтверждения. Нажми кнопку «Отправить» или «Отмена»." });
+        return new Response("OK");
+      }
+    }
+  }
+
   if (isAdmin && plainText) {
     const pending = await supportRequest(stub, "GET", {}, "?adminReply=1");
     const ticketId = (await pending.json()).adminReplyTicketId;

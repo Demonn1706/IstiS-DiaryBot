@@ -31,9 +31,14 @@ export default {
   },
 
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runDiaryMonitor(env, controller.scheduledTime).catch(error => {
-      console.error("Diary monitor failed:", error?.message ?? "unknown error");
-    }));
+    ctx.waitUntil((async () => {
+      const mailboxProbeRan = await runMailSmokeTest(env);
+      if (!mailboxProbeRan) {
+        await runDiaryMonitor(env, controller.scheduledTime).catch(error => {
+          console.error("Diary monitor failed:", error?.message ?? "unknown error");
+        });
+      }
+    })());
   }
 };
 
@@ -1562,6 +1567,50 @@ function json(data, status = 200) {
     status,
     headers: { "content-type": "application/json; charset=utf-8" }
   });
+}
+
+
+async function runMailSmokeTest(env) {
+  if (!env.DIARY_STATE || !env.TELEGRAM_USER_ID) return false;
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  try {
+    const statusResponse = await stub.fetch("https://diary-state/mail-smoke-status");
+    const previous = (await statusResponse.json()).status;
+    if (previous?.completed) return false;
+
+    const usersResponse = await stub.fetch("https://diary-state/users/monitor");
+    const users = (await usersResponse.json()).users ?? [];
+    const selected = users.find(user => String(user.userId) === String(env.TELEGRAM_USER_ID)) ?? users[0];
+    if (!selected) {
+      const status = { completed: true, ok: false, skipped: true, reason: "Нет активных подключённых аккаунтов", checkedAt: Date.now() };
+      await stub.fetch("https://diary-state/mail-smoke-status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(status) });
+      try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "✉️ IstiS: автоматическая проверка почты пока пропущена — нет активного подключённого аккаунта NetCity." }); } catch {}
+      return true;
+    }
+
+    try {
+      const inbox = await fetchMailList(env, selected.userId, "Inbox", 1, 1);
+      const recipients = await fetchMailRecipients(env, selected.userId, 4);
+      const status = { completed: true, ok: true, checkedAt: Date.now(), userId: String(selected.userId), inboxAccessible: true, recipientsAccessible: Array.isArray(recipients) };
+      await stub.fetch("https://diary-state/mail-smoke-status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(status) });
+      try {
+        await telegram(env, "sendMessage", {
+          chat_id: env.TELEGRAM_USER_ID,
+          text: "✉️ IstiS · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n\nПроверка выполнена на подключённом аккаунте. Тестовое письмо не отправлял, чтобы не посылать сообщение без твоего текста. Отправка в боте будет только после твоего подтверждения."
+        });
+      } catch {}
+      return true;
+    } catch (error) {
+      const reason = String(error?.message ?? "Неизвестная ошибка").replace(/[<>]/g, "").slice(0, 220);
+      const status = { completed: true, ok: false, checkedAt: Date.now(), userId: String(selected.userId), reason };
+      await stub.fetch("https://diary-state/mail-smoke-status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(status) });
+      try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "⚠️ IstiS · Проверка почты NetCity не прошла\n\n" + reason }); } catch {}
+      return true;
+    }
+  } catch (error) {
+    console.error("Mailbox smoke test failed:", error?.message ?? "unknown error");
+    return false;
+  }
 }
 
 async function healthCheck(env) {

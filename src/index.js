@@ -160,6 +160,7 @@ const USER_COMMANDS = [
   { command: "start", description: "Подключить дневник" },
   { command: "status", description: "Статус мониторинга" },
   { command: "journal", description: "История оценок и посещаемости" },
+  { command: "today", description: "Мой учебный день" },
   { command: "schedule", description: "Расписание занятий" },
   { command: "homework", description: "Домашние задания" },
   { command: "stats", description: "Успеваемость и статистика" },
@@ -423,6 +424,25 @@ function buildScheduleText(snapshot, mode = "week") {
     lines.push("");
   }
   return lines.join("\n").slice(0, 3900);
+}
+
+function buildTodayText(snapshot) {
+  const offset = 5;
+  const now = new Date(Date.now() + offset * 60 * 60 * 1000);
+  const todayKey = now.getUTCFullYear()+"-"+String(now.getUTCMonth()+1).padStart(2,"0")+"-"+String(now.getUTCDate()).padStart(2,"0");
+  const lessons = (snapshot?.schedule ?? []).find(day=>day.date===todayKey)?.lessons ?? [];
+  const tasks = (snapshot?.assignments ?? []).filter(item=>item.dueDate===todayKey&&item.mark===null);
+  const lines = ["🗓 <b>Мой учебный день</b>","",buildScheduleText(snapshot,"today"),""];
+  if (tasks.length) {
+    lines.push("📘 <b>Сдать сегодня:</b>");
+    for (const task of tasks.slice(0,15)) lines.push("• "+escapeHtml(task.subject)+" — "+escapeHtml(task.title));
+  } else lines.push("📘 Заданий со сроком сдачи сегодня нет в сохранённых данных.");
+  const recent = (snapshot?.marks ?? []).filter(item=>item.date===todayKey);
+  if (recent.length) {
+    lines.push("","📝 <b>Оценки за сегодня:</b>");
+    for (const mark of recent) lines.push("• "+escapeHtml(mark.subject)+": "+escapeHtml(mark.mark));
+  }
+  return lines.join("\n").slice(0,3900);
 }
 
 function buildHomeworkText(snapshot) {
@@ -756,7 +776,7 @@ async function handleTelegramUpdate(request, env) {
         break;
       case "/help":
         reply = "✦ IstiS | СПРАВОЧНЫЙ ЦЕНТР\n\n" +
-          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/status — состояние мониторинга\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/homework — домашние задания\n\n" +
+          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/homework — домашние задания\n\n" +
           "АНАЛИТИКА И УПРАВЛЕНИЕ\n/stats — средний балл и посещаемость\n/export — экспорт истории в CSV\n/settings — параметры уведомлений и тихие часы\n\n" +
           "НАПОМИНАНИЯ\n/remind — создать напоминание\n/reminders — список напоминаний\n\n" +
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
@@ -846,6 +866,12 @@ async function handleTelegramUpdate(request, env) {
           reply = "⏰ Твои напоминания:\n\n" + reminders.map((item, index) => (index + 1) + ". " + formatAtOffset(item.dueAt, offset) + " — " + item.text).join("\n");
           replyMarkup = { inline_keyboard: reminders.map(item => [{ text: "Удалить: " + item.text.slice(0, 28), callback_data: "r|delete|" + item.id }]) };
         }
+        break;
+      }
+      case "/today": {
+        const snapshot = await loadJournalSnapshot(env, userId);
+        reply = snapshot ? buildTodayText(snapshot) : "Сначала подключи дневник командой /start.";
+        parseMode = "HTML";
         break;
       }
       case "/schedule": {

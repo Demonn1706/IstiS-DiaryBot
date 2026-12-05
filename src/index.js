@@ -773,9 +773,12 @@ async function buildAdminScreen(stub) {
   const checked = active.filter(user=>user.lastSuccessAt).length;
   const eventsResponse = await stub.fetch("https://diary-state/admin-events");
   const events = (await eventsResponse.json()).events ?? [];
-  const eventLabels = { connected: "подключил дневник", deleted: "удалил дневник", paused: "мониторинг на паузе", resumed: "мониторинг возобновлён" };
+  const eventLabels = { connected: "подключил дневник", connect_failed: "не смог подключить дневник", deleted: "удалил дневник", paused: "мониторинг на паузе", resumed: "мониторинг возобновлён" };
   const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"Успешно проверены: "+checked,"С ошибками последней проверки: "+errors,"","<b>Последние события:</b>"];
-  for (const event of events.slice(-8).reverse()) lines.push("• "+escapeHtml(event.username || event.userId)+" — "+(eventLabels[event.type] || event.type)+" ("+new Date(event.at).toLocaleString("ru-RU")+")");
+  for (const event of events.slice(-12).reverse()) {
+    lines.push("• "+escapeHtml(event.username || event.userId)+" — "+(eventLabels[event.type] || event.type)+" ("+new Date(event.at).toLocaleString("ru-RU")+")");
+    if (event.type === "connect_failed" && event.reason) lines.push("   Причина: "+escapeHtml(event.reason));
+  }
   if (!events.length) lines.push("Пока событий нет.");
   lines.push("", "<b>Пользователи (последние проверки):</b>");
   const keyboard = [];
@@ -1327,8 +1330,22 @@ async function connectDiary(request, env) {
     } catch (error) { console.warn("User confirmation failed:", error?.message ?? "unknown error"); }
     return json({ ok: true });
   } catch (error) {
-    console.error("Diary connection failed:", error?.message ?? "unknown error");
-    return json({ ok: false, error: "Не удалось подключить дневник. Проверь данные и попробуй снова." }, 502);
+    const reason = String(error?.message ?? "Неизвестная ошибка").replace(/[<>]/g, "").slice(0, 220);
+    console.error("Diary connection failed:", reason);
+    try {
+      const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+      await stub.fetch("https://diary-state/connect/failure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, reason })
+      });
+    } catch (recordError) {
+      console.warn("Could not record connection failure:", recordError?.message ?? "unknown error");
+    }
+    const friendly = /HTTP 401|HTTP 403/.test(reason)
+      ? reason + ". Если в Safari дневник открывается, попробуйте выйти из NetCity и войти снова, затем повторить подключение."
+      : reason;
+    return json({ ok: false, error: "Не удалось подключить дневник: " + friendly }, 502);
   }
 }
 

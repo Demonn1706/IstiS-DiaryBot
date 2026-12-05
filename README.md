@@ -83,3 +83,15 @@ The browser sends credentials to the Worker over HTTPS. The Worker validates the
 Timetable and assignment data are read from NetCity's student diary API and refreshed about once an hour. If the portal does not return those data for an account, the bot reports that rather than inventing lessons. Homework due tomorrow is sent as a reminder once, with the homework reminder toggle available in `/settings`.
 
 User deletion also clears the saved report snapshot, preferences, and personal reminders.
+
+
+## NetCity internal mail
+
+- `/mail` opens Inbox, Sent, Drafts, and Deleted folders.
+- Mail list shows subject, sender/recipient, date, and unread indicator when available.
+- Opening a message shows its full text and attachment names.
+- Replies use the recipient and subject supplied by NetCity.
+- New messages let the user choose a recipient group and recipient from the NetCity address book.
+- The bot asks for subject and text, then requires an explicit **Send** confirmation before posting the message.
+- Mail credentials are never requested in Telegram; the feature uses the existing encrypted per-user NetCity connection.
+- A one-time scheduled smoke test checks inbox and recipient-list access without sending a test message.

@@ -874,7 +874,7 @@ async function handleTelegramUpdate(request, env) {
           "https://istis-diary-monitor.demoonaqw.workers.dev/connect?code=" + code +
           "\n\nВведи логин и пароль NetCity только на этой странице. Ссылка действует 15 минут. Данные передаются по HTTPS, пароль хранится в зашифрованном виде и недоступен администратору.\n\n" +
           "Для навигации используй меню команд или отправь /help.\n\n" +
-          "Нужна помощь? Напиши администратору: @kodirovchhik";
+          "Нужна помощь? Отправь /admin — обращение получит номер тикета, а ответ придёт сюда.\nПоддержка: @kodirovchhik";
         break;
       }
       case "/contact":

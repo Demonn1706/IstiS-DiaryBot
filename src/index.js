@@ -199,11 +199,32 @@ async function handleTelegramUpdate(request, env) {
 
   switch (command) {
     case "/start":
-      reply = "Привет! Это IstiS Diary Bot.\n\nЯ подготовлен для уведомлений о новых оценках, точках и пропусках. Автоматическая проверка дневника запускается после защищённого подключения данных входа.\n\nКоманды: /status, /help";
+      reply = "Привет! Это IstiS Diary Bot.\n\nЯ подготовлен для уведомлений о новых оценках, точках и пропусках. Автоматическая проверка дневника запускается после защищённого подключения данных входа.\n\nКоманды: /status, /push, /help";
       break;
     case "/help":
       reply = "Команды бота:\n/start — запуск\n/status — состояние бота и мониторинга\n/help — помощь";
       break;
+    case "/push": {
+      if (!env.DIARY_STATE) {
+        reply = "Хранилище push пока не подключено.";
+        break;
+      }
+      const code = base64Url(crypto.getRandomValues(new Uint8Array(9)));
+      const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
+      const saved = await stub.fetch("https://diary-state/push/pairing", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, expiresAt: Date.now() + 15 * 60 * 1000 })
+      });
+      if (!saved.ok) {
+        reply = "Не удалось создать код привязки. Попробуй ещё раз.";
+        break;
+      }
+      reply = "Подключение push-уведомлений на iPhone\\n\\n1. Открой ссылку в Safari: " + APP_URL +
+        "\\n2. Нажми «Поделиться» → «На экран Домой».\\n3. Запусти приложение с нового значка на экране Домой.\\n4. Введи одноразовый код: " +
+        code + "\\n5. Нажми «Включить push-уведомления» и разреши уведомления.\\n\\nКод действует 15 минут. Telegram продолжит получать все уведомления.";
+      break;
+    }
     case "/status": {
       const diaryConfigured = Boolean(env.NETCITY_LOGIN && env.NETCITY_PASSWORD && env.DIARY_STATE);
       reply = "Связь с Telegram: работает.\nПортал: " +

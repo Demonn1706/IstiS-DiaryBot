@@ -191,7 +191,7 @@ async function configureBotProfile(env) {
   if (env.TELEGRAM_USER_ID) {
     try {
       await telegram(env, "setMyCommands", {
-        commands: [...USER_COMMANDS, { command: "admin", description: "Панель администратора" }],
+        commands: [...USER_COMMANDS, { command: "admin", description: "Панель администратора" }, { command: "broadcast", description: "Объявление пользователям" }],
         scope: { type: "chat", chat_id: Number(env.TELEGRAM_USER_ID) }
       });
     } catch (error) { console.warn("Admin commands update failed:", error?.message ?? "unknown error"); }
@@ -448,7 +448,12 @@ function formatAtOffset(timestamp, offset) {
 }
 
 function defaultUserPreferences() {
-  return { notifications: { mark: true, dot: true, absence: true, homework: true }, quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 }, subjects: [] };
+  return {
+    notifications: { mark: true, dot: true, absence: true, homework: true },
+    quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 },
+    subjects: [],
+    extras: { morningSummary: true, eveningSummary: false, nextLesson: true, weakSubjectAlert: true, achievements: true }
+  };
 }
 
 function uniqueSubjects(snapshot) {
@@ -459,8 +464,11 @@ function buildSettingsScreen(preferences, snapshot) {
   const prefs = { ...defaultUserPreferences(), ...(preferences ?? {}) };
   prefs.notifications = { ...defaultUserPreferences().notifications, ...(preferences?.notifications ?? {}) };
   prefs.quietHours = { ...defaultUserPreferences().quietHours, ...(preferences?.quietHours ?? {}) };
+  prefs.extras = { ...defaultUserPreferences().extras, ...(preferences?.extras ?? {}) };
   const labels = [["mark","📝 Оценки"],["dot","• Точки"],["absence","⚠️ Пропуски"],["homework","📘 Напоминания о заданиях"]];
   const keyboard = labels.map(([key,label]) => [{ text: (prefs.notifications[key] ? "✅ " : "❌ ") + label, callback_data: "s|toggle|" + key }]);
+  const extraLabels = [["morningSummary","☀️ Утренний отчёт"],["eveningSummary","🌙 Вечерняя сводка"],["nextLesson","🔔 Напоминание о паре"],["weakSubjectAlert","📉 Контроль слабых предметов"],["achievements","🏆 Достижения"]];
+  keyboard.push(...extraLabels.map(([key,label])=>[{text:(prefs.extras[key]?"✅ ":"❌ ")+label,callback_data:"s|extra|"+key}]));
   keyboard.push([{ text: (prefs.quietHours.enabled ? "🌙 Тихий режим: ВКЛ" : "🌙 Тихий режим: ВЫКЛ"), callback_data: "s|quiet" }]);
   keyboard.push([{ text: "Часовой пояс: UTC" + (prefs.quietHours.utcOffset >= 0 ? "+" : "") + prefs.quietHours.utcOffset, callback_data: "s|timezone" }]);
   const subjects = uniqueSubjects(snapshot);
@@ -496,6 +504,7 @@ async function handleSettingsCallback(callback, env) {
   const parts = String(callback.data ?? "").split("|");
   const snapshot = await loadJournalSnapshot(env, userId);
   if (parts[1] === "toggle" && ["mark","dot","absence","homework"].includes(parts[2])) prefs.notifications[parts[2]] = !prefs.notifications[parts[2]];
+  else if (parts[1] === "extra" && ["morningSummary","eveningSummary","nextLesson","weakSubjectAlert","achievements"].includes(parts[2])) prefs.extras[parts[2]] = !prefs.extras[parts[2]];
   else if (parts[1] === "quiet") prefs.quietHours.enabled = !prefs.quietHours.enabled;
   else if (parts[1] === "timezone") prefs.quietHours.utcOffset = prefs.quietHours.utcOffset >= 14 ? -12 : prefs.quietHours.utcOffset + 1;
   else if (parts[1] === "subject") {
@@ -529,7 +538,15 @@ function buildStatsText(snapshot) {
     valuesForMonth.push(value);
     monthly.set(key, valuesForMonth);
   }
-  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Средний балл: <b>" + average + "</b>","Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"Занятий в расписании (2 недели): " + lessonsCount,"Предстоящих заданий без оценки: " + upcomingTasks,""];
+  const nowKey = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0,10);
+  const sevenDaysAgo = new Date(Date.now() + 5 * 60 * 60 * 1000 - 7 * 86400000).toISOString().slice(0,10);
+  const fourteenDaysAgo = new Date(Date.now() + 5 * 60 * 60 * 1000 - 14 * 86400000).toISOString().slice(0,10);
+  const recentValues = marks.filter(item=>item.date>=sevenDaysAgo&&item.date<=nowKey).map(item=>Number(item.mark)).filter(Number.isFinite);
+  const previousValues = marks.filter(item=>item.date>=fourteenDaysAgo&&item.date<sevenDaysAgo).map(item=>Number(item.mark)).filter(Number.isFinite);
+  const recentAverage = recentValues.length ? recentValues.reduce((a,b)=>a+b,0)/recentValues.length : null;
+  const previousAverage = previousValues.length ? previousValues.reduce((a,b)=>a+b,0)/previousValues.length : null;
+  const comparison = recentAverage===null ? "недостаточно данных" : previousAverage===null ? "нет данных за предыдущую неделю" : (recentAverage-previousAverage>=0?"+":"")+(recentAverage-previousAverage).toFixed(2)+" к прошлой неделе";
+  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Средний балл: <b>" + average + "</b>","Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"Занятий в расписании (2 недели): " + lessonsCount,"Предстоящих заданий без оценки: " + upcomingTasks,"","<b>Сравнение с прошлой неделей:</b>","За 7 дней: "+(recentAverage===null?"нет оценок":recentAverage.toFixed(2))+" ("+recentValues.length+" оценок)","За предыдущие 7 дней: "+(previousAverage===null?"нет оценок":previousAverage.toFixed(2)),"Изменение: <b>"+comparison+"</b>",""];
   if (monthly.size) {
     lines.push("<b>Динамика среднего балла:</b>");
     for (const [month, monthValues] of [...monthly.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-6)) {
@@ -616,6 +633,39 @@ async function handleAdminCallback(callback, env) {
   await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
 }
 
+async function handleBroadcastCallback(callback, env) {
+  const userId = String(callback.from?.id ?? "");
+  if (userId !== String(env.TELEGRAM_USER_ID)) {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." });
+    return;
+  }
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const pendingResponse = await stub.fetch("https://diary-state/broadcast-pending");
+  const pending = (await pendingResponse.json()).message;
+  const action = String(callback.data ?? "").split("|")[1];
+  if (action === "cancel") {
+    await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
+    await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "Рассылка отменена." });
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Отменено" });
+    return;
+  }
+  if (action !== "confirm" || !pending) {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Нет ожидающей рассылки." });
+    return;
+  }
+  const usersResponse = await stub.fetch("https://diary-state/users");
+  const users = (await usersResponse.json()).users ?? [];
+  const recipients = users.filter(user => user.active && user.hasCredentials);
+  let sent = 0, failed = 0;
+  for (const user of recipients) {
+    try { await telegram(env, "sendMessage", { chat_id: user.chatId, text: "📢 Объявление IstiS\n\n" + pending }); sent++; }
+    catch { failed++; }
+  }
+  await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
+  await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "Рассылка завершена.\nОтправлено: " + sent + "\nОшибок: " + failed });
+  await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Готово" });
+}
+
 async function handleReminderCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
   if (!callback.message?.chat?.id || String(callback.message.chat.id) !== userId || callback.message.chat.type !== "private") return;
@@ -650,6 +700,7 @@ async function handleTelegramUpdate(request, env) {
     if (callbackData.startsWith("s|")) await handleSettingsCallback(update.callback_query, env);
     else if (callbackData.startsWith("a|")) await handleAdminCallback(update.callback_query, env);
     else if (callbackData.startsWith("r|")) await handleReminderCallback(update.callback_query, env);
+    else if (callbackData.startsWith("b|")) await handleBroadcastCallback(update.callback_query, env);
     else await handleJournalCallback(update.callback_query, env);
     return new Response("OK");
   }
@@ -711,7 +762,7 @@ async function handleTelegramUpdate(request, env) {
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
           "Мониторинг проверяет изменения автоматически. Уведомления отправляются только владельцу подключённого дневника.\n\n" +
           "ВОПРОСЫ И ПОДДЕРЖКА\n/contact — связаться с администратором\nTelegram: @kodirovchhik";
-        if (isAdmin) reply += "\n/admin — панель администратора";
+        if (isAdmin) reply += "\n/admin — панель администратора\n/broadcast — объявление всем пользователям";
         break;
       case "/journal": {
         // Refresh Telegram's allowed update types so inline-button callbacks reach this Worker.
@@ -835,6 +886,16 @@ async function handleTelegramUpdate(request, env) {
         if (data.deleted && env.TELEGRAM_USER_ID) {
           try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "ℹ️ Пользователь отключил дневник IstiS.\\nПользователь: " + username + "\\nTelegram ID: " + userId }); } catch {}
         }
+        break;
+      }
+      case "/broadcast": {
+        if (!isAdmin) { reply = "Эта команда доступна только администратору."; break; }
+        const text = message.text.trim().replace(/^\/broadcast(?:@\w+)?\s*/i, "").trim();
+        if (!text) { reply = "Формат: /broadcast текст объявления\nРассылка уйдёт всем активным пользователям после подтверждения."; break; }
+        await stub.fetch("https://diary-state/broadcast-pending", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text.slice(0, 3000) }) });
+        reply = "📢 <b>Подтвердить рассылку?</b>\n\nПолучателей: активные подключённые пользователи.\n\n" + escapeHtml(text.slice(0, 2500));
+        replyMarkup = { inline_keyboard: [[{ text: "✅ Отправить всем", callback_data: "b|confirm" }, { text: "Отмена", callback_data: "b|cancel" }]] };
+        parseMode = "HTML";
         break;
       }
       case "/admin": {

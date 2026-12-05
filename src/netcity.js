@@ -54,6 +54,20 @@ export class DiaryState {
       return Response.json({ events: (await this.state.storage.get("adminEvents")) ?? [] });
     }
 
+    if (path === "/broadcast-pending") {
+      if (request.method === "GET") return Response.json({ message: (await this.state.storage.get("pendingBroadcast")) ?? null });
+      if (request.method === "POST") {
+        const body = await request.json();
+        if (!body.message || typeof body.message !== "string") return Response.json({ error: "Invalid broadcast" }, { status: 400 });
+        await this.state.storage.put("pendingBroadcast", body.message.slice(0, 3000));
+        return Response.json({ ok: true });
+      }
+      if (request.method === "DELETE") {
+        await this.state.storage.delete("pendingBroadcast");
+        return Response.json({ ok: true });
+      }
+    }
+
     if (path === "/user") {
       const userId = String(url.searchParams.get("id") ?? "");
       const users = await this.state.storage.get("users") ?? {};

@@ -1,0 +1,462 @@
+import { createHash } from "node:crypto";
+import iconv from "iconv-lite";
+import { parse } from "node-html-parser";
+
+const PORTAL = "https://poo.susu.ru";
+const SCHOOL_ID = 2;
+
+export class DiaryState {
+  constructor(state) {
+    this.state = state;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/snapshot") return new Response("Not found", { status: 404 });
+
+    if (request.method === "GET") {
+      const snapshot = await this.state.storage.get("snapshot");
+      return Response.json(snapshot ?? null);
+    }
+
+    if (request.method === "PUT") {
+      const snapshot = await request.json();
+      await this.state.storage.put("snapshot", snapshot);
+      return Response.json({ ok: true });
+    }
+
+    return new Response("Method not allowed", { status: 405 });
+  }
+}
+
+function md5Windows1251(value) {
+  return createHash("md5").update(iconv.encode(value, "windows-1251")).digest("hex");
+}
+
+function passwordFields(salt, password) {
+  const hash = md5Windows1251(password);
+  const pw2 = md5Windows1251(salt + hash);
+  return { pw: pw2.substring(0, password.length), pw2 };
+}
+
+function absorbCookies(session, headers) {
+  const values = typeof headers.getSetCookie === "function"
+    ? headers.getSetCookie()
+    : [headers.get("set-cookie")].filter(Boolean);
+
+  for (const header of values) {
+    const pair = header.split(";")[0];
+    const separator = pair.indexOf("=");
+    if (separator <= 0) continue;
+    session.cookies.set(pair.slice(0, separator).trim(), pair.slice(separator + 1).trim());
+  }
+}
+
+async function requestPortal(session, path, options = {}) {
+  const {
+    method = "GET",
+    params,
+    jsonBody,
+    formData,
+    body,
+    headers: extraHeaders = {}
+  } = options;
+
+  const url = new URL("/webapi/" + path.replace(/^\//, ""), PORTAL);
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined && value !== null) url.searchParams.set(key, String(value));
+    }
+  }
+
+  const headers = new Headers(extraHeaders);
+  headers.set("Accept", "application/json, text/plain, */*");
+  headers.set("User-Agent", "IstiS-DiaryBot/1.0");
+  if (session.cookies.size) {
+    headers.set("Cookie", [...session.cookies].map(([key, value]) => key + "=" + value).join("; "));
+  }
+  if (session.accessToken) headers.set("at", session.accessToken);
+
+  let requestBody = body;
+  if (jsonBody !== undefined) {
+    headers.set("Content-Type", "application/json; charset=utf-8");
+    requestBody = JSON.stringify(jsonBody);
+  } else if (formData) {
+    requestBody = formData;
+  }
+
+  const response = await fetch(url, {
+    method,
+    headers,
+    body: method === "GET" || method === "HEAD" ? undefined : requestBody,
+    redirect: "follow"
+  });
+
+  absorbCookies(session, response.headers);
+  const text = await response.text();
+
+  if (!response.ok) {
+    throw new Error("Портал ответил HTTP " + response.status + " на " + path);
+  }
+
+  return { response, text };
+}
+
+async function portalJson(session, path, options) {
+  const result = await requestPortal(session, path, options);
+  try {
+    return JSON.parse(result.text);
+  } catch {
+    throw new Error("Портал вернул неожиданный ответ на " + path);
+  }
+}
+
+async function loginPortal(env) {
+  const session = { cookies: new Map(), accessToken: null, version: null };
+
+  const loginInfo = await portalJson(session, "logindata");
+  session.version = loginInfo.version;
+
+  const authData = await portalJson(session, "auth/getData", { method: "POST" });
+  const schools = await portalJson(session, "schools/search");
+  const school = schools.find(item => Number(item.id) === SCHOOL_ID);
+  const formDefaults = await portalJson(session, "prepareloginform");
+
+  if (!school) throw new Error("Не найдена организация МпК ЮУрГУ в списке портала");
+  if (!authData.lt || !authData.salt || !authData.ver) {
+    throw new Error("Портал не выдал параметры авторизации");
+  }
+
+  const form = new FormData();
+  const values = {
+    un: env.NETCITY_LOGIN,
+    lt: authData.lt,
+    ver: authData.ver,
+    loginType: "1",
+    cid: formDefaults.cid,
+    sid: formDefaults.sid,
+    pid: school.provinceId,
+    cn: school.cityId,
+    sft: "2",
+    scid: school.id,
+    ...passwordFields(authData.salt, env.NETCITY_PASSWORD)
+  };
+
+  for (const [key, value] of Object.entries(values)) {
+    form.set(key, String(value));
+  }
+
+  const loginResult = await portalJson(session, "login", { method: "POST", formData: form });
+  if (!loginResult.at) {
+    throw new Error("Не удалось войти в электронный дневник: проверь логин, пароль и доступ");
+  }
+  session.accessToken = loginResult.at;
+
+  const [context, reportFilters, schoolCard] = await Promise.all([
+    portalJson(session, "context"),
+    portalJson(session, "reports/studentGrades"),
+    portalJson(session, "schools/" + SCHOOL_ID + "/card")
+  ]);
+
+  return { session, context, reportFilters, schoolCard };
+}
+
+function dateToPortal(value) {
+  const date = new Date(value);
+  const pad = number => String(number).padStart(2, "0");
+  return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) + "T00:00";
+}
+
+function findFilter(sources, id) {
+  return sources.find(source => source.filterId === id);
+}
+
+async function getJournalHtml(session, context, reportFilters, schoolCard) {
+  const sources = reportFilters.filterSources ?? [];
+  const studentSource = findFilter(sources, "SID");
+  const classSource = findFilter(sources, "PCLID_IUP");
+  const termSource = findFilter(sources, "TERMID");
+
+  const studentValue = studentSource?.defaultValue ?? studentSource?.items?.[0]?.value;
+  const classValue = classSource?.defaultValue ?? classSource?.items?.[0]?.value;
+  const termValue = termSource?.defaultValue ?? termSource?.items?.[0]?.value ?? "-1";
+
+  if (!studentValue || !classValue) {
+    throw new Error("Портал не вернул данные студента или учебной группы");
+  }
+
+  let periodSource = findFilter(sources, "period");
+  let range = periodSource?.defaultRange ?? periodSource?.range;
+
+  try {
+    const initialized = await portalJson(session, "v2/reports/studentgrades/initfilters", {
+      method: "POST",
+      jsonBody: {
+        params: null,
+        selectedData: [{ filterId: "TERMID", filterValue: termValue }]
+      }
+    });
+    const selectedPeriod = initialized.find(item => item.filterId === "period");
+    if (selectedPeriod?.range) range = selectedPeriod.range;
+  } catch {
+    // Older portal builds may expose the period range directly in reports/studentGrades.
+  }
+
+  const yearStart = context.schoolyear?.startDate ?? new Date().toISOString();
+  const yearEnd = context.schoolyear?.endDate ?? new Date().toISOString();
+  const start = new Date(range?.start ?? yearStart);
+  let end = new Date(range?.end ?? yearEnd);
+  const now = new Date();
+  if (end > now) end = now;
+  if (start > end) throw new Error("Портал вернул некорректный период отчёта");
+
+  const fullSchoolName =
+    schoolCard?.commonInfo?.fullSchoolName ??
+    schoolCard?.commonInfo?.schoolName ??
+    context.organizationName ??
+    "МпК ЮУрГУ";
+
+  const params = [
+    { name: "DATEFORMAT", value: context.dateFormat ?? "dd.MM.yyyy" },
+    { name: "SCHOOLYEARID", value: String(context.schoolyear.id) },
+    { name: "SERVERTIMEZONE", value: 3 },
+    { name: "FULLSCHOOLNAME", value: fullSchoolName }
+  ];
+
+  const filters = [
+    { filterId: "SID", filterValue: String(studentValue) },
+    { filterId: "PCLID", filterValue: String(parseInt(classValue, 10)) },
+    { filterId: "TERMID", filterValue: String(termValue) },
+    { filterId: "period", filterValue: dateToPortal(start) + " - " + dateToPortal(end) }
+  ];
+
+  const task = await portalJson(session, "reports/studenttotal/queue", {
+    method: "POST",
+    jsonBody: { params, selectedData: filters }
+  });
+  if (!task.taskId) throw new Error("Портал не создал задачу формирования отчёта");
+
+  const query = {
+    _: session.version,
+    at: session.accessToken,
+    transport: "webSockets",
+    clientProtocol: "1.5",
+    connectionData: '[{"name":"queuehub"}]'
+  };
+
+  const negotiate = await portalJson(session, "signalr/negotiate", { params: query });
+  query.tid = String(negotiate.ConnectionId ?? "").slice(0, 1);
+  query.connectionToken = negotiate.ConnectionToken;
+  query.transport = "longPolling";
+
+  const connection = await portalJson(session, "signalr/connect", {
+    method: "POST",
+    params: query
+  });
+  let messageId = connection.C;
+  if (!messageId) throw new Error("Не удалось открыть соединение отчёта");
+
+  const started = await portalJson(session, "signalr/start", { params: query });
+  if (started.Response !== "started") throw new Error("Не удалось запустить получение отчёта");
+
+  await requestPortal(session, "signalr/send", {
+    method: "POST",
+    params: query,
+    headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8" },
+    body: "data=" + JSON.stringify({
+      I: 0,
+      H: "queuehub",
+      M: "StartTask",
+      A: [task.taskId]
+    })
+  });
+
+  let fileCode;
+  const deadline = Date.now() + 120000;
+
+  while (!fileCode && Date.now() < deadline) {
+    const pollForm = new FormData();
+    pollForm.set("messageId", String(messageId ?? ""));
+
+    const polled = await portalJson(session, "signalr/poll", {
+      method: "POST",
+      params: query,
+      formData: pollForm
+    });
+
+    messageId = polled.C ?? messageId;
+    const messages = polled.M ?? [];
+    const error = messages.find(message => message.M === "error")?.A?.[0]?.Details;
+    if (error) throw new Error("Ошибка отчёта: " + error);
+
+    fileCode = messages.find(message => message.M === "complete")?.A?.[0]?.Data;
+  }
+
+  if (!fileCode) throw new Error("Время ожидания формирования отчёта истекло");
+
+  const file = await requestPortal(session, "files/" + encodeURIComponent(fileCode));
+  return { html: file.text, start, end };
+}
+
+const SAME_YEAR_MONTHS = {
+  "Январь": 0, "Февраль": 1, "Март": 2, "Апрель": 3,
+  "Май": 4, "Июнь": 5, "Июль": 6, "Август": 7,
+  "Сентябрь": 8, "Октябрь": 9, "Ноябрь": 10, "Декабрь": 11
+};
+
+const SCHOOL_YEAR_MONTHS = {
+  "Сентябрь": 8, "Октябрь": 9, "Ноябрь": 10, "Декабрь": 11,
+  "Январь": 12, "Февраль": 13, "Март": 14, "Апрель": 15,
+  "Май": 16, "Июнь": 17, "Июль": 18, "Август": 19
+};
+
+function parseJournal(html, start, end) {
+  const root = parse(html);
+  const table = root.querySelector("table.table-print");
+  if (!table) throw new Error("В отчёте не найдена таблица успеваемости");
+
+  const dayHeaders = table.querySelectorAll("tr:nth-child(2) > th");
+  const monthHeaders = table.querySelectorAll("tr:nth-child(1) > th[colspan]");
+  const days = dayHeaders.map(header => Number(header.text.trim()));
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const monthMap = sameYear ? SAME_YEAR_MONTHS : SCHOOL_YEAR_MONTHS;
+  const dates = [];
+
+  for (const header of monthHeaders) {
+    const monthName = header.text.trim();
+    const monthNumber = monthMap[monthName];
+    const length = Number(header.getAttribute("colspan") ?? 0);
+    if (!Number.isInteger(monthNumber) || !length) continue;
+
+    const offset = dates.length;
+    for (let index = offset; index < offset + length; index++) {
+      if (!days[index]) {
+        dates.push(null);
+        continue;
+      }
+      const date = new Date(start);
+      date.setDate(days[index]);
+      date.setMonth(monthNumber);
+      dates.push(date);
+    }
+  }
+
+  const marks = [];
+  const dots = [];
+  const absences = [];
+  const rows = table.querySelectorAll("tr").slice(2);
+
+  for (const row of rows) {
+    const subject = row.querySelector("td:nth-child(1)")?.text.trim();
+    if (!subject) continue;
+
+    const cells = row.querySelectorAll("td:not([class])");
+    cells.forEach((cell, index) => {
+      const date = dates[index];
+      const content = cell.text.trim();
+      if (!date || !content) return;
+
+      const dateKey = date.getFullYear() + "-" +
+        String(date.getMonth() + 1).padStart(2, "0") + "-" +
+        String(date.getDate()).padStart(2, "0");
+
+      for (const mark of content.match(/\d/g) ?? []) {
+        marks.push({ key: subject + "|" + dateKey + "|" + mark, subject, date: dateKey, mark });
+      }
+      for (const dot of content.match(/\./g) ?? []) {
+        dots.push({ key: subject + "|" + dateKey + "|.", subject, date: dateKey });
+      }
+      for (const type of content.match(/[А-Яа-яЁё]+/g) ?? []) {
+        absences.push({ key: subject + "|" + dateKey + "|" + type, subject, date: dateKey, type });
+      }
+    });
+  }
+
+  if (!rows.length) throw new Error("В отчёте нет строк с предметами");
+  return { marks, dots, absences, range: { start: dateToPortal(start), end: dateToPortal(end) } };
+}
+
+async function fetchCurrentSnapshot(env) {
+  const { session, context, reportFilters, schoolCard } = await loginPortal(env);
+  const report = await getJournalHtml(session, context, reportFilters, schoolCard);
+  return parseJournal(report.html, report.start, report.end);
+}
+
+async function stateRequest(env, method, snapshot) {
+  const id = env.DIARY_STATE.idFromName("owner-diary");
+  const stub = env.DIARY_STATE.get(id);
+  const response = await stub.fetch("https://diary-state/snapshot", {
+    method,
+    headers: method === "PUT" ? { "Content-Type": "application/json" } : undefined,
+    body: method === "PUT" ? JSON.stringify(snapshot) : undefined
+  });
+  if (!response.ok) throw new Error("Не удалось сохранить состояние мониторинга");
+  return method === "GET" ? response.json() : null;
+}
+
+function diffItems(previous = [], current = []) {
+  const seen = new Set(previous.map(item => item.key));
+  return current.filter(item => !seen.has(item.key));
+}
+
+function formatDate(value) {
+  const [year, month, day] = value.split("-");
+  return day + "." + month + "." + year;
+}
+
+async function sendDiaryNotifications(env, events) {
+  if (!events.length) return;
+
+  const lines = events.map(event => {
+    if (event.kind === "mark") return "📝 Новая оценка: " + event.item.mark + " — " + event.item.subject + " (" + formatDate(event.item.date) + ")";
+    if (event.kind === "dot") return "• Новая точка: " + event.item.subject + " (" + formatDate(event.item.date) + ")";
+    return "⚠️ Пропуск: " + event.item.type + " — " + event.item.subject + " (" + formatDate(event.item.date) + ")";
+  });
+
+  const chunks = [];
+  let chunk = "";
+  for (const line of lines) {
+    if ((chunk + "\n" + line).length > 3500) {
+      chunks.push(chunk);
+      chunk = line;
+    } else {
+      chunk = chunk ? chunk + "\n" + line : line;
+    }
+  }
+  if (chunk) chunks.push(chunk);
+
+  for (const text of chunks) {
+    const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_USER_ID, text })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error("Не удалось отправить уведомление в Telegram");
+  }
+}
+
+export async function runDiaryMonitor(env) {
+  if (!env.NETCITY_LOGIN || !env.NETCITY_PASSWORD || !env.DIARY_STATE) {
+    return { skipped: true, reason: "Diary credentials or persistent storage are not configured" };
+  }
+
+  const current = await fetchCurrentSnapshot(env);
+  const previous = await stateRequest(env, "GET");
+
+  if (!previous) {
+    await stateRequest(env, "PUT", current);
+    await sendDiaryNotifications(env, []);
+    return { initialized: true, marks: current.marks.length, dots: current.dots.length, absences: current.absences.length };
+  }
+
+  const events = [
+    ...diffItems(previous.marks, current.marks).map(item => ({ kind: "mark", item })),
+    ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
+    ...diffItems(previous.absences, current.absences).map(item => ({ kind: "absence", item }))
+  ];
+
+  await stateRequest(env, "PUT", current);
+  await sendDiaryNotifications(env, events);
+  return { initialized: false, newEvents: events.length };
+}

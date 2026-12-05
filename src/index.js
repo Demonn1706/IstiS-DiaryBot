@@ -156,6 +156,47 @@ button.addEventListener("click",start);
 if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js",{scope:"/"}).catch(()=>{});
 </script></body></html>`;
 
+const USER_COMMANDS = [
+  { command: "start", description: "Подключить дневник" },
+  { command: "status", description: "Статус мониторинга" },
+  { command: "journal", description: "История оценок и посещаемости" },
+  { command: "schedule", description: "Расписание занятий" },
+  { command: "homework", description: "Домашние задания" },
+  { command: "stats", description: "Успеваемость и статистика" },
+  { command: "settings", description: "Настройки уведомлений" },
+  { command: "remind", description: "Создать напоминание" },
+  { command: "reminders", description: "Мои напоминания" },
+  { command: "export", description: "Экспорт данных в CSV" },
+  { command: "delete", description: "Удалить дневник и данные" },
+  { command: "help", description: "Помощь и список команд" }
+];
+
+async function configureBotProfile(env) {
+  const profileCalls = [
+    ["setMyName", { name: "IstiS | Электронный дневник" }],
+    ["setMyDescription", { description: "IstiS — персональный помощник для учебного дневника. Получайте уведомления о новых оценках, учебных точках и пропусках, просматривайте историю, расписание, задания и статистику. Управляйте уведомлениями и напоминаниями в одном месте." }],
+    ["setMyShortDescription", { short_description: "Учебный дневник под контролем: оценки, посещаемость, расписание и напоминания." }]
+  ];
+  for (const [method, payload] of profileCalls) {
+    try { await telegram(env, method, payload); }
+    catch (error) { console.warn("Bot profile update failed:", method, error?.message ?? "unknown error"); }
+  }
+  try {
+    await telegram(env, "setMyCommands", {
+      commands: USER_COMMANDS,
+      scope: { type: "all_private_chats" }
+    });
+  } catch (error) { console.warn("User commands update failed:", error?.message ?? "unknown error"); }
+  if (env.TELEGRAM_USER_ID) {
+    try {
+      await telegram(env, "setMyCommands", {
+        commands: [...USER_COMMANDS, { command: "admin", description: "Панель администратора" }],
+        scope: { type: "chat", chat_id: Number(env.TELEGRAM_USER_ID) }
+      });
+    } catch (error) { console.warn("Admin commands update failed:", error?.message ?? "unknown error"); }
+  }
+}
+
 async function setupWebhook(url, env) {
   if (!env.SETUP_KEY || url.searchParams.get("key") !== env.SETUP_KEY) {
     return new Response("Unauthorized", { status: 401 });
@@ -171,23 +212,7 @@ async function setupWebhook(url, env) {
       secret_token: env.WEBHOOK_SECRET,
       allowed_updates: ["message", "callback_query"]
     });
-    await telegram(env, "setMyCommands", {
-      commands: [
-            { command: "start", description: "Подключить свой дневник" },
-            { command: "status", description: "Статус своего мониторинга" },
-            { command: "journal", description: "История дневника" },
-            { command: "settings", description: "Настройки уведомлений" },
-            { command: "stats", description: "Успеваемость и посещаемость" },
-            { command: "export", description: "Экспорт дневника в CSV" },
-            { command: "remind", description: "Создать напоминание" },
-            { command: "reminders", description: "Мои напоминания" },
-            { command: "schedule", description: "Расписание на неделю/сегодня/завтра" },
-            { command: "homework", description: "Предстоящие задания" },
-            { command: "delete", description: "Удалить дневник и данные" },
-            { command: "help", description: "Список команд и помощь" },
-            { command: "admin", description: "Панель администратора" }
-          ]
-    });
+    await configureBotProfile(env);
     return json({ ok: true, webhook: webhook.description || "Webhook configured" });
   } catch {
     return json({ ok: false, error: "Telegram не принял настройку webhook. Проверь секреты и URL Worker." }, 502);
@@ -643,21 +668,7 @@ async function handleTelegramUpdate(request, env) {
   try {
     switch (command) {
       case "/start": {
-        await telegram(env, "setMyCommands", { commands: [
-            { command: "start", description: "Подключить свой дневник" },
-            { command: "status", description: "Статус своего мониторинга" },
-            { command: "journal", description: "История дневника" },
-            { command: "settings", description: "Настройки уведомлений" },
-            { command: "stats", description: "Успеваемость и посещаемость" },
-            { command: "export", description: "Экспорт дневника в CSV" },
-            { command: "remind", description: "Создать напоминание" },
-            { command: "reminders", description: "Мои напоминания" },
-            { command: "schedule", description: "Расписание на неделю/сегодня/завтра" },
-            { command: "homework", description: "Предстоящие задания" },
-            { command: "delete", description: "Удалить дневник и данные" },
-            { command: "help", description: "Список команд и помощь" },
-            { command: "admin", description: "Панель администратора" }
-          ] });
+        await configureBotProfile(env);
         const code = base64Url(crypto.getRandomValues(new Uint8Array(18)));
         const saved = await stub.fetch("https://diary-state/connect/token", {
           method: "POST",
@@ -669,14 +680,28 @@ async function handleTelegramUpdate(request, env) {
           })
         });
         if (!saved.ok) throw new Error("Не удалось создать ссылку подключения");
-        reply = "Добро пожаловать в IstiS!\n\nЧтобы подключить свой дневник, открой защищённую страницу:\n" +
+        reply = "✦ IstiS | ЭЛЕКТРОННЫЙ ДНЕВНИК\n" +
+          "Персональный центр учебной информации\n\n" +
+          "Отслеживай изменения в дневнике и держи учебные дела под контролем:\n" +
+          "• новые оценки, точки и пропуски\n" +
+          "• история и статистика успеваемости\n" +
+          "• расписание и домашние задания\n" +
+          "• личные напоминания и настройки уведомлений\n\n" +
+          "━━━━━━━━━━━━━━━━━━\n" +
+          "ПОДКЛЮЧЕНИЕ ДНЕВНИКА\n" +
+          "Открой персональную защищённую страницу:\n" +
           "https://istis-diary-monitor.demoonaqw.workers.dev/connect?code=" + code +
-          "\n\nВведи логин и пароль от своего аккаунта NetCity только на этой странице. Код действует 15 минут. Пароль не отправляется в Telegram и не хранится в открытом виде." +
-          "\n\nКоманды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/settings — настройки уведомлений\n/stats — успеваемость и посещаемость\n/export — экспорт в CSV для Excel\n/remind — создать напоминание\n/reminders — мои напоминания\n/schedule — расписание занятий\n/homework — предстоящие задания\n/delete — удалить свой дневник и сохранённые данные\n/help — помощь\n/admin — панель администратора";
+          "\n\nВведи логин и пароль NetCity только на этой странице. Ссылка действует 15 минут. Данные передаются по HTTPS, пароль хранится в зашифрованном виде и недоступен администратору.\n\n" +
+          "Для навигации используй меню команд или отправь /help.";
         break;
       }
       case "/help":
-        reply = "Команды IstiS:\n/start — подключить свой дневник\n/status — статус своего мониторинга\n/journal — история дневника\n/settings — настройки уведомлений\n/stats — средний балл и посещаемость\n/export — выгрузить дневник в CSV для Excel\n/remind — создать напоминание\n/reminders — список напоминаний\n/schedule — расписание на сегодня, завтра или неделю\n/homework — предстоящие задания\n/delete — удалить дневник и сохранённые данные\n/help — помощь";
+        reply = "✦ IstiS | СПРАВОЧНЫЙ ЦЕНТР\n\n" +
+          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/status — состояние мониторинга\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/homework — домашние задания\n\n" +
+          "АНАЛИТИКА И УПРАВЛЕНИЕ\n/stats — средний балл и посещаемость\n/export — экспорт истории в CSV\n/settings — параметры уведомлений и тихие часы\n\n" +
+          "НАПОМИНАНИЯ\n/remind — создать напоминание\n/reminders — список напоминаний\n\n" +
+          "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
+          "Мониторинг проверяет изменения автоматически. Уведомления отправляются только владельцу подключённого дневника.";
         if (isAdmin) reply += "\n/admin — панель администратора";
         break;
       case "/journal": {
@@ -686,23 +711,7 @@ async function handleTelegramUpdate(request, env) {
           secret_token: env.WEBHOOK_SECRET,
           allowed_updates: ["message", "callback_query"]
         });
-        await telegram(env, "setMyCommands", {
-          commands: [
-            { command: "start", description: "Подключить свой дневник" },
-            { command: "status", description: "Статус своего мониторинга" },
-            { command: "journal", description: "История дневника" },
-            { command: "settings", description: "Настройки уведомлений" },
-            { command: "stats", description: "Успеваемость и посещаемость" },
-            { command: "export", description: "Экспорт дневника в CSV" },
-            { command: "remind", description: "Создать напоминание" },
-            { command: "reminders", description: "Мои напоминания" },
-            { command: "schedule", description: "Расписание на неделю/сегодня/завтра" },
-            { command: "homework", description: "Предстоящие задания" },
-            { command: "delete", description: "Удалить дневник и данные" },
-            { command: "help", description: "Список команд и помощь" },
-            { command: "admin", description: "Панель администратора" }
-          ]
-        });
+        await configureBotProfile(env);
         const snapshot = await loadJournalSnapshot(env, userId);
         if (!snapshot) {
           reply = "📚 История дневника пока недоступна. Сначала подключи дневник командой /start. После первой проверки появятся доступные даты.";

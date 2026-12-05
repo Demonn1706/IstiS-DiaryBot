@@ -1,6 +1,7 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials } from "./netcity.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
+// Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 

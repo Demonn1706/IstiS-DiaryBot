@@ -12,21 +12,86 @@ export class DiaryState {
 
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname !== "/snapshot") return new Response("Not found", { status: 404 });
-
-    if (request.method === "GET") {
-      const snapshot = await this.state.storage.get("snapshot");
-      return Response.json(snapshot ?? null);
+    if (url.pathname === "/snapshot") {
+      if (request.method === "GET") {
+        const snapshot = await this.state.storage.get("snapshot");
+        return Response.json(snapshot ?? null);
+      }
+      if (request.method === "PUT") {
+        const snapshot = await request.json();
+        await this.state.storage.put("snapshot", snapshot);
+        return Response.json({ ok: true });
+      }
+      return new Response("Method not allowed", { status: 405 });
     }
 
-    if (request.method === "PUT") {
-      const snapshot = await request.json();
-      await this.state.storage.put("snapshot", snapshot);
+    if (url.pathname === "/push/public-key" && request.method === "GET") {
+      const vapid = await this.ensureVapidKeys();
+      return Response.json({ publicKey: vapid.publicKey });
+    }
+
+    if (url.pathname === "/push/pairing" && request.method === "POST") {
+      const { code, expiresAt } = await request.json();
+      await this.state.storage.put("pushPairing", { code, expiresAt });
       return Response.json({ ok: true });
     }
 
-    return new Response("Method not allowed", { status: 405 });
+    if (url.pathname === "/push/subscribe" && request.method === "POST") {
+      const { code, subscription } = await request.json();
+      const pairing = await this.state.storage.get("pushPairing");
+      if (!pairing || pairing.code !== code || pairing.expiresAt < Date.now()) {
+        return Response.json({ ok: false, error: "Код привязки недействителен или истёк" }, { status: 401 });
+      }
+      if (!subscription?.endpoint?.startsWith("https://") || !subscription?.keys?.p256dh || !subscription?.keys?.auth) {
+        return Response.json({ ok: false, error: "Некорректная push-подписка" }, { status: 400 });
+      }
+      const subscriptions = await this.state.storage.get("pushSubscriptions") ?? [];
+      const next = subscriptions.filter(item => item.endpoint !== subscription.endpoint);
+      next.push(subscription);
+      await this.state.storage.put("pushSubscriptions", next);
+      await this.state.storage.delete("pushPairing");
+      return Response.json({ ok: true });
+    }
+
+    if (url.pathname === "/push/unsubscribe" && request.method === "POST") {
+      const { endpoint } = await request.json();
+      const subscriptions = await this.state.storage.get("pushSubscriptions") ?? [];
+      await this.state.storage.put("pushSubscriptions", subscriptions.filter(item => item.endpoint !== endpoint));
+      return Response.json({ ok: true });
+    }
+
+    if (url.pathname === "/push/data" && request.method === "GET") {
+      const vapid = await this.state.storage.get("vapidKeys");
+      const subscriptions = await this.state.storage.get("pushSubscriptions") ?? [];
+      return Response.json({ vapid, subscriptions });
+    }
+
+    return new Response("Not found", { status: 404 });
   }
+
+  async ensureVapidKeys() {
+    let vapid = await this.state.storage.get("vapidKeys");
+    if (vapid) return vapid;
+    const pair = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"]
+    );
+    const publicRaw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+    const privateJwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
+    vapid = {
+      publicKey: b64urlEncode(publicRaw),
+      privateJwk
+    };
+    await this.state.storage.put("vapidKeys", vapid);
+    return vapid;
+  }
+}
+
+function b64urlEncode(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
 }
 
 function md5Windows1251(value) {
@@ -459,6 +524,13 @@ async function sendDiaryNotifications(env, events) {
 
   for (const text of chunks) {
     await sendTelegramText(env, text);
+  }
+
+  try {
+    const { sendWebPushNotifications } = await import("./push.js");
+    await sendWebPushNotifications(env, events);
+  } catch (error) {
+    console.warn("Web push notification error:", error?.message ?? "unknown error");
   }
 }
 

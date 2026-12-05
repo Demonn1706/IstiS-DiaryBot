@@ -498,7 +498,7 @@ function buildStatsText(snapshot) {
   for (const item of marks) {
     const key = String(item.date ?? "").slice(0,7);
     const value = Number(item.mark);
-    if (!/^\\d{4}-\\d{2}$/.test(key) || !Number.isFinite(value)) continue;
+    if (key.length !== 7 || key[4] !== "-" || !Number.isFinite(Number(key.slice(0, 4))) || !Number.isFinite(Number(key.slice(5, 7))) || !Number.isFinite(value)) continue;
     const valuesForMonth = monthly.get(key) ?? [];
     valuesForMonth.push(value);
     monthly.set(key, valuesForMonth);

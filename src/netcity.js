@@ -383,8 +383,24 @@ function parseJournal(html, start, end) {
 
 async function fetchCurrentSnapshot(env) {
   const { session, context, reportFilters, schoolCard } = await loginPortal(env);
-  const report = await getJournalHtml(session, context, reportFilters, schoolCard);
-  return parseJournal(report.html, report.start, report.end);
+  try {
+    const report = await getJournalHtml(session, context, reportFilters, schoolCard);
+    return parseJournal(report.html, report.start, report.end);
+  } finally {
+    const logoutBody = new URLSearchParams({
+      at: session.accessToken,
+      ver: session.version
+    }).toString();
+    try {
+      await requestPortal(session, "../asp/logout.asp", {
+        method: "POST",
+        body: logoutBody,
+        headers: { "Content-Type": "application/x-www-form-urlencoded" }
+      });
+    } catch (error) {
+      console.warn("NetCity logout warning:", error?.message ?? "unknown error");
+    }
+  }
 }
 
 async function stateRequest(env, method, snapshot) {

@@ -975,7 +975,7 @@ async function monitorUser(env, user) {
     current.pendingNotifications = [];
     await sendDiaryNotifications(env, user.chatId, pending);
   }
-  await sendSmartNotifications(env, user.chatId, current, previous, preferences, events);
+  if (!isQuietTime(preferences)) await sendSmartNotifications(env, user.chatId, current, previous, preferences, events);
   await stateRequest(env, user.userId, "PUT", current);
   await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: null, lastEventCount: events.length });
   return { initialized: false, userId: user.userId, newEvents: events.length, queued: isQuietTime(preferences) ? pending.length : 0 };
@@ -1079,7 +1079,7 @@ async function monitorLegacyOwner(env) {
     current.pendingNotifications = [];
     await sendDiaryNotifications(env, ownerId, pending);
   }
-  await sendSmartNotifications(env, ownerId, current, previous, preferences, events);
+  if (!isQuietTime(preferences)) await sendSmartNotifications(env, ownerId, current, previous, preferences, events);
   await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
   return { legacyOwner: true, newEvents: events.length, queued: isQuietTime(preferences) ? pending.length : 0 };
 }

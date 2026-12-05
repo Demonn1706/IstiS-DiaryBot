@@ -1172,6 +1172,25 @@ async function monitorLegacyOwner(env) {
   return { legacyOwner: true, newEvents: events.length, queued: isQuietTime(preferences) ? pending.length : 0 };
 }
 
+export async function refreshUserSchedule(env, userId) {
+  const userResult = await multiStateRequest(env, "/user?id=" + encodeURIComponent(userId), "GET");
+  const user = userResult.user;
+  if (!user?.active || !user.encryptedCredentials) throw new Error("Дневник не подключён или мониторинг приостановлен");
+  const previous = await stateRequest(env, userId, "GET");
+  const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
+  const fresh = await fetchCurrentSnapshot(env, credentials, user.schoolId, true);
+  const merged = {
+    ...(previous ?? {}),
+    ...fresh,
+    pendingNotifications: previous?.pendingNotifications ?? [],
+    remindedAssignmentIds: previous?.remindedAssignmentIds ?? [],
+    smartState: previous?.smartState ?? {},
+    scheduleChangePending: Boolean(previous?.scheduleChangePending)
+  };
+  await stateRequest(env, userId, "PUT", merged);
+  return merged;
+}
+
 export async function runDiaryMonitor(env) {
   if (!env.DIARY_STATE || !env.WEBHOOK_SECRET) return { skipped: true, reason: "Persistent storage or encryption secret is not configured" };
   const data = await multiStateRequest(env, "/users/monitor", "GET");

@@ -569,7 +569,7 @@ async function buildMailFolderScreen(env, userId, folder = "Inbox", page = 1) {
     if (messageId !== undefined && messageId !== null && String(messageId).trim()) {
       keyboard.push([{ text: (unread ? "● " : "") + subject.slice(0, 42), callback_data: "e|open|" + messageId + "|" + folder + "|" + pageNumber }]);
     } else {
-      keyboard.push([{ text: "⚠️ " + subject.slice(0, 38), callback_data: "e|missing-id" }]);
+      lines.push("   ⚠️ Не удалось получить ID письма от NetCity.");
     }
   }
   const nav = [];

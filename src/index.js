@@ -1,4 +1,4 @@
-import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage } from "./netcity.js";
+import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage } from "./netcity.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
@@ -559,13 +559,18 @@ async function buildMailFolderScreen(env, userId, folder = "Inbox", page = 1) {
   ]];
   if (!rows.length) lines.push("В этой папке пока нет сообщений.");
   for (const row of rows) {
-    const unread = (result.unreadIds ?? []).includes(String(row.id));
+    const messageId = row.id ?? row.messageId;
+    const unread = (result.unreadIds ?? []).includes(String(messageId));
     const sender = String(row.author ?? row.toNames ?? "Без имени");
     const subject = String(row.subject ?? "Без темы");
     const sent = String(row.sent ?? "").replace("T", " ").slice(0, 16);
     lines.push((unread ? "🔵 " : "• ") + "<b>" + escapeHtml(subject) + "</b>");
     lines.push("   " + escapeHtml(sender) + (sent ? " · " + escapeHtml(sent) : ""));
-    keyboard.push([{ text: (unread ? "● " : "") + subject.slice(0, 42), callback_data: "e|open|" + row.id + "|" + folder + "|" + pageNumber }]);
+    if (messageId !== undefined && messageId !== null && String(messageId).trim()) {
+      keyboard.push([{ text: (unread ? "● " : "") + subject.slice(0, 42), callback_data: "e|open|" + messageId + "|" + folder + "|" + pageNumber }]);
+    } else {
+      lines.push("   ⚠️ Не удалось получить ID письма от NetCity.");
+    }
   }
   const nav = [];
   if (pageNumber > 1) nav.push({ text: "← Новее", callback_data: "e|folder|" + folder + "|" + (pageNumber - 1) });
@@ -587,11 +592,17 @@ function buildMailMessageScreen(message, folder, page) {
     escapeHtml(message?.text || "Текст сообщения пуст.")
   ];
   const attachments = message?.fileAttachments ?? [];
-  if (attachments.length) {
-    lines.push("", "<b>Вложения</b>");
-    for (const item of attachments) lines.push("📎 " + escapeHtml(item.name || item.fileName || "Файл"));
-  }
   const keyboard = [];
+  if (attachments.length) {
+    lines.push("", "<b>Вложения · " + attachments.length + "</b>");
+    attachments.slice(0, 20).forEach((item, index) => {
+      const name = item.name || item.fileName || item.originalFileName || "Файл";
+      const size = Number(item.size ?? item.fileSize ?? 0);
+      lines.push("📎 " + escapeHtml(name) + (size > 0 ? " · " + (size / 1024).toFixed(0) + " КБ" : ""));
+      keyboard.push([{ text: "⬇️ Открыть: " + String(name).slice(0, 38), callback_data: "e|attachment|" + message.id + "|" + index + "|" + folder + "|" + page }]);
+    });
+    if (attachments.length > 20) lines.push("Показаны первые 20 вложений.");
+  }
   if (folder === "Inbox" && message?.noReply !== true) {
     keyboard.push([{ text: "↩️ Ответить", callback_data: "e|reply|" + message.id }]);
   }
@@ -618,6 +629,22 @@ async function handleMailCallback(callback, env) {
       const folder = parts[3] || "Inbox", page = Number(parts[4] || 1);
       const item = await fetchMailMessage(env, userId, parts[2]);
       screen = buildMailMessageScreen(item, folder, page);
+    } else if (action === "attachment") {
+      const messageId = parts[2];
+      const attachmentIndex = Number(parts[3]);
+      if (!Number.isInteger(attachmentIndex) || attachmentIndex < 0 || attachmentIndex > 19) {
+        throw new Error("Некорректный номер вложения.");
+      }
+      const mail = await fetchMailMessage(env, userId, messageId);
+      const item = (mail.fileAttachments ?? [])[attachmentIndex];
+      if (!item) throw new Error("Вложение не найдено в этом письме.");
+      const attachmentId = item.id ?? item.attachmentId ?? item.fileId;
+      if (attachmentId === undefined || attachmentId === null) throw new Error("NetCity не вернул идентификатор файла.");
+      const file = await fetchMailAttachment(env, userId, attachmentId);
+      const filename = safeAttachmentFilename(item.name || item.fileName || item.originalFileName || file.filename);
+      await telegramDocument(env, message.chat.id, file.bytes, filename, file.contentType,
+        "📎 Вложение из Сетевого города: " + filename);
+      screen = buildMailMessageScreen(mail, parts[4] || "Inbox", Number(parts[5] || 1));
     } else if (action === "new") {
       screen = {
         text: "◆ <b>ISTIS</b>  <i>· НОВОЕ ПИСЬМО</i>\n━━━━━━━━━━━━━━━━━━\n\nВыбери группу получателей:",
@@ -1550,6 +1577,26 @@ async function encryptCredentials(secret, credentials) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(credentials)));
   return { iv: base64Url(iv), data: base64Url(new Uint8Array(encrypted)) };
+}
+
+async function telegramDocument(env, chatId, bytes, filename, contentType, caption) {
+  const form = new FormData();
+  form.append("chat_id", String(chatId));
+  form.append("document", new Blob([bytes], { type: contentType || "application/octet-stream" }), filename);
+  if (caption) form.append("caption", caption.slice(0, 900));
+  const response = await fetch(`${TELEGRAM_API}/bot${env.TELEGRAM_BOT_TOKEN}/sendDocument`, {
+    method: "POST",
+    body: form
+  });
+  const data = await response.json();
+  if (!response.ok || !data.ok) throw new Error(data.description || "Telegram не смог отправить вложение.");
+  return data.result;
+}
+
+function safeAttachmentFilename(value) {
+  const name = String(value || "attachment.bin").split(/[\\/]/).pop()
+    .replace(/[\x00-\x1f:*?"<>|]/g, "_").trim().slice(0, 120);
+  return name || "attachment.bin";
 }
 
 async function telegram(env, method, payload) {

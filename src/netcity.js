@@ -670,7 +670,9 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
   // The diary init endpoint differs between NetCity installations. The SID
   // report filter is the same student identifier used by the working grades report.
   const studentId = findDiaryStudentId(diaryInit, reportFilters);
-  const yearId = context?.schoolyear?.id;
+  // NetCity context versions expose the selected academic year as `year.id`;
+  // some installations use `schoolyear.id` or a flat `yearId`.
+  const yearId = context?.year?.id ?? context?.yearId ?? context?.schoolyear?.id;
   if (!studentId) throw new Error("NetCity не вернул идентификатор ученика ни в diary/init, ни в фильтре SID");
   const today = new Date(portalDateAtOffset(0) + "T00:00:00Z");
   const mondayOffset = (today.getUTCDay() + 6) % 7;

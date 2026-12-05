@@ -1187,7 +1187,7 @@ async function handleTelegramUpdate(request, env) {
           try { snapshot = await refreshUserSchedule(env, userId); }
           catch (error) { console.warn("On-demand timetable refresh failed:", error?.message ?? "unknown error"); }
         }
-        const mode = message.text.trim().split(/\\s+/)[1]?.toLowerCase() ?? "week";
+        const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
         reply = snapshot ? buildScheduleText(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : "Сначала подключи дневник командой /start.";
         parseMode = "HTML";
         break;

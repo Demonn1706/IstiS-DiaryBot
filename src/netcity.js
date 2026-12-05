@@ -37,6 +37,11 @@ export class DiaryState {
       return Response.json({ ok: true, user: { userId, chatId: user.chatId, username: user.username, createdAt: user.createdAt } });
     }
 
+    if (path === "/users/monitor" && request.method === "GET") {
+      const users = await this.state.storage.get("users") ?? {};
+      return Response.json({ users: Object.values(users).filter(user => user.active && user.encryptedCredentials) });
+    }
+
     if (path === "/users" && request.method === "GET") {
       const users = await this.state.storage.get("users") ?? {};
       return Response.json({ users: Object.values(users).map(({ userId, chatId, username, active, createdAt, updatedAt }) => ({ userId, chatId, username, active, createdAt, updatedAt })) });
@@ -657,7 +662,7 @@ async function monitorLegacyOwner(env) {
 
 export async function runDiaryMonitor(env) {
   if (!env.DIARY_STATE || !env.WEBHOOK_SECRET) return { skipped: true, reason: "Persistent storage or encryption secret is not configured" };
-  const data = await multiStateRequest(env, "/users", "GET");
+  const data = await multiStateRequest(env, "/users/monitor", "GET");
   const users = (data.users ?? []).filter(user => user.active);
   const results = [];
   for (const user of users) {

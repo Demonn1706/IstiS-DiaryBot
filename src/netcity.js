@@ -909,11 +909,22 @@ async function monitorLegacyOwner(env) {
   const ownerId = String(env.TELEGRAM_USER_ID);
   const userResponse = await multiStateRequest(env, "/user?id=" + encodeURIComponent(ownerId), "GET");
   if (userResponse.user?.active || userResponse.user?.deletedAt) return null;
-  const current = await fetchCurrentSnapshot(env, { login: env.NETCITY_LOGIN, password: env.NETCITY_PASSWORD }, Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID));
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("owner-diary"));
   const previousResponse = await stub.fetch("https://diary-state/snapshot");
   const previous = previousResponse.ok ? await previousResponse.json() : null;
+  const includeSchedule = !previous?.scheduleFetchedAt || Date.now() - Number(previous.scheduleFetchedAt) > 60 * 60 * 1000;
+  const current = await fetchCurrentSnapshot(env, { login: env.NETCITY_LOGIN, password: env.NETCITY_PASSWORD }, Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID), includeSchedule);
+  if (!includeSchedule && previous) {
+    current.schedule = previous.schedule ?? [];
+    current.assignments = previous.assignments ?? [];
+    current.scheduleFetchedAt = previous.scheduleFetchedAt;
+    current.scheduleError = previous.scheduleError ?? null;
+  }
+  const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(ownerId), "GET");
+  const preferences = preferencesResult.preferences ?? defaultUserPreferences();
   if (!previous) {
+    current.pendingNotifications = [];
+    current.remindedAssignmentIds = [];
     await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
     await sendTelegramText(env, ownerId, "Мониторинг твоего дневника продолжает работать. Начальное состояние сохранено.");
     return { initialized: true, legacyOwner: true };
@@ -923,9 +934,24 @@ async function monitorLegacyOwner(env) {
     ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
     ...diffItems(previous.absences, current.absences).map(item => ({ kind: "absence", item }))
   ];
+  const offset = Math.max(-12, Math.min(14, Number(preferences.quietHours?.utcOffset ?? 5)));
+  const shifted = new Date(Date.now() + offset * 60 * 60 * 1000);
+  const tomorrow = new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1));
+  const tomorrowKey = tomorrow.getUTCFullYear() + "-" + String(tomorrow.getUTCMonth() + 1).padStart(2, "0") + "-" + String(tomorrow.getUTCDate()).padStart(2, "0");
+  const alreadyReminded = new Set(previous.remindedAssignmentIds ?? []);
+  const homeworkReminders = (current.assignments ?? [])
+    .filter(item => item.id !== null && item.dueDate === tomorrowKey && item.mark === null && !alreadyReminded.has(String(item.id)))
+    .map(item => ({ kind: "homework", item }));
+  current.remindedAssignmentIds = [...alreadyReminded, ...homeworkReminders.map(event => String(event.item.id))].slice(-1000);
+  const eligible = filterEventsByPreferences([...events, ...homeworkReminders], preferences);
+  const pending = [...(previous.pendingNotifications ?? []), ...eligible].slice(-100);
+  if (isQuietTime(preferences)) current.pendingNotifications = pending;
+  else {
+    current.pendingNotifications = [];
+    await sendDiaryNotifications(env, ownerId, pending);
+  }
   await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
-  await sendDiaryNotifications(env, ownerId, events);
-  return { legacyOwner: true, newEvents: events.length };
+  return { legacyOwner: true, newEvents: events.length, queued: isQuietTime(preferences) ? pending.length : 0 };
 }
 
 export async function runDiaryMonitor(env) {
@@ -947,5 +973,10 @@ export async function runDiaryMonitor(env) {
   }
   try { await monitorLegacyOwner(env); }
   catch (error) { console.error("Legacy diary monitor failed:", error?.message ?? "unknown error"); }
+  const ownerId = String(env.TELEGRAM_USER_ID ?? "");
+  if (ownerId && env.NETCITY_LOGIN && env.NETCITY_PASSWORD && !users.some(user => String(user.userId) === ownerId)) {
+    try { await deliverDueReminders(env, { userId: ownerId, chatId: ownerId }); }
+    catch (error) { console.warn("Legacy owner reminder scan failed:", error?.message ?? "unknown error"); }
+  }
   return { monitoredUsers: users.length, results };
 }

@@ -107,7 +107,7 @@ self.addEventListener("notificationclick", event => {
 `;
 
 const CONNECT_HTML = `<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#18243a"><title>Подключение дневника — IstiS</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08111f"><title>Подключение дневника — IstiS</title>
 <style>
 :root{color-scheme:dark;--bg:#08111f;--panel:#111e31;--line:#263954;--text:#f4f7fc;--muted:#a9b8cc;--blue:#77a7ff;--shadow:0 28px 80px #02081799}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#1b3456 0,transparent 42%),radial-gradient(ellipse at 100% 100%,#142a49 0,transparent 40%),var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
@@ -133,7 +133,7 @@ catch(error){statusEl.textContent=error.message||"Ошибка подключе�
 </script></body></html>`;
 
 const APP_HTML = `<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#18243a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="IstiS"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.svg"><title>IstiS — дневник</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08111f"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="IstiS"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon.svg"><title>IstiS — дневник</title>
 <style>
 :root{color-scheme:dark;--bg:#08111f;--panel:#111e31;--line:#263954;--text:#f4f7fc;--muted:#a9b8cc;--blue:#77a7ff;--shadow:0 28px 80px #02081799}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 15% 0%,#1b3456 0,transparent 42%),radial-gradient(ellipse at 100% 100%,#142a49 0,transparent 40%),var(--bg);color:var(--text);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
@@ -293,7 +293,7 @@ function buildJournalScreen(snapshot, view = "dates", page = 0, filter = "all", 
     const pageCount = Math.max(1, Math.ceil(dates.length / pageSize));
     page = Math.max(0, Math.min(Number(page) || 0, pageCount - 1));
     const visibleDates = dates.slice(page * pageSize, (page + 1) * pageSize);
-    const lines = ["📚 <b>История дневника</b>", "Выбери дату, чтобы посмотреть записи."];
+    const lines = ["◆ <b>ISTIS</b>  <i>· ЛИЧНЫЙ ДНЕВНИК</i>", "━━━━━━━━━━━━━━━━━━", "", "📚 <b>История дневника</b>", "Выбери дату, чтобы посмотреть записи."];
     keyboard.push(...journalFilterButtons("dates", null, filter));
     for (let i = 0; i < visibleDates.length; i += 2) {
       const row = visibleDates.slice(i, i + 2).map(day => {
@@ -317,7 +317,7 @@ function buildJournalScreen(snapshot, view = "dates", page = 0, filter = "all", 
 
   if (view === "day") {
     const dayEvents = getJournalEvents(snapshot, filter, date);
-    const lines = ["📅 <b>" + journalDateLabel(date) + "</b>", "Записи за выбранный день:"];
+    const lines = ["◆ <b>ISTIS</b>  <i>· ИСТОРИЯ</i>", "━━━━━━━━━━━━━━━━━━", "", "📅 <b>" + journalDateLabel(date) + "</b>", "Записи за выбранный день:"];
     keyboard.push(...journalFilterButtons("day", date, filter));
     dayEvents.slice(0, 20).forEach((event, index) => {
       const icon = event.kind === "mark" ? "📝" : event.kind === "dot" ? "•" : "⚠️";
@@ -335,7 +335,7 @@ function buildJournalScreen(snapshot, view = "dates", page = 0, filter = "all", 
   if (view === "item") {
     const dayEvents = getJournalEvents(snapshot, filter, date);
     const event = dayEvents[Number(itemIndex)];
-    const lines = ["🔎 <b>Подробности записи</b>"];
+    const lines = ["◆ <b>ISTIS</b>  <i>· КАРТОЧКА ЗАПИСИ</i>", "━━━━━━━━━━━━━━━━━━", "", "🔎 <b>Подробности записи</b>"];
     if (!event || event.kind !== itemKind) {
       lines.push("", "Эта запись больше не найдена в сохранённом дневнике.");
     } else {
@@ -474,7 +474,7 @@ function buildHomeworkText(snapshot) {
   const todayKey = today.getUTCFullYear() + "-" + String(today.getUTCMonth()+1).padStart(2,"0") + "-" + String(today.getUTCDate()).padStart(2,"0");
   const tasks = (snapshot?.assignments ?? []).filter(item => item.dueDate && item.dueDate >= todayKey && item.mark === null).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
   if (!tasks.length) return "📘 В сохранённом расписании нет предстоящих заданий без оценки.";
-  const lines = ["📘 <b>Предстоящие задания</b>",""];
+  const lines = ["◆ <b>ISTIS</b>  <i>· УЧЕБНЫЕ ЗАДАЧИ</i>","━━━━━━━━━━━━━━━━━━","","📘 <b>Предстоящие задания</b>",""];
   for (const item of tasks.slice(0,35)) {
     const [y,m,d] = item.dueDate.split("-");
     lines.push("<b>"+d+"."+m+"."+y+"</b> · "+escapeHtml(item.subject));
@@ -524,7 +524,7 @@ function buildSettingsScreen(preferences, snapshot) {
     });
     keyboard.push([{ text: "Сбросить фильтр предметов", callback_data: "s|subjects-clear" }]);
   }
-  return { text: "⚙️ <b>Настройки уведомлений IstiS</b>\n\nВыбери, о каких событиях получать сообщения. Тихий режим переносит уведомления до утра. Фильтр предметов действует только на уведомления, история сохраняется полностью.", reply_markup: { inline_keyboard: keyboard } };
+  return { text: "◆ <b>ISTIS</b>  <i>· ПЕРСОНАЛЬНЫЕ ПАРАМЕТРЫ</i>\n━━━━━━━━━━━━━━━━━━\n\n⚙️ <b>Настройки уведомлений</b>\n\nВыбери, о каких событиях получать сообщения. Тихий режим переносит уведомления до утра. Фильтр предметов действует только на уведомления, история сохраняется полностью.", reply_markup: { inline_keyboard: keyboard } };
 }
 
 async function loadPreferences(stub, userId) {
@@ -756,7 +756,7 @@ async function buildSupportTicketsScreen(stub) {
   const response = await supportRequest(stub, "GET");
   const tickets = (await response.json()).tickets ?? [];
   const open = tickets.filter(ticket => ticket.status === "open").sort((a,b)=>b.id-a.id);
-  const lines = ["📨 <b>Обращения пользователей</b>", "", "Открытых тикетов: <b>" + open.length + "</b>"];
+  const lines = ["◆ <b>ISTIS</b>  <i>· ЦЕНТР ОБРАЩЕНИЙ</i>", "━━━━━━━━━━━━━━━━━━", "", "📨 <b>Обращения пользователей</b>", "", "Открытых тикетов: <b>" + open.length + "</b>"];
   const keyboard = [];
   for (const ticket of open.slice(0, 20)) {
     lines.push("• #" + ticket.id + " — " + escapeHtml(ticket.username || ticket.userId) + " · сообщений: " + ticket.messages.length);

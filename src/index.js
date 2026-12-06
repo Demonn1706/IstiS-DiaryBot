@@ -1904,7 +1904,7 @@ async function handleTelegramUpdate(request, env) {
           body: JSON.stringify({ message: text.slice(0, 3000), target: "channel" })
         });
         reply = "📢 <b>ПРЕДПРОСМОТР ПУБЛИКАЦИИ</b>\n\nКанал: @ISTISUpdates\n\n" + escapeHtml(text.slice(0, 2500)) + "\n\nОпубликовать?";
-        replyMarkup = { inline_keyboard: [[{ text: "✅ Опубликовать", callback_data: "b|confirm" }, { text: "Отмена", callback_data: "b|cancel" }]] };
+        replyMarkup = { inline_keyboard: [[{ text: "✅ Опубликовать", callback_data: "c|confirm" }, { text: "Отмена", callback_data: "c|cancel" }]] };
         parseMode = "HTML";
         break;
       }

@@ -46,7 +46,7 @@ const data={marks:[],dots:[],absences:[],assignments:[],schedule:[]};
 const $=id=>document.getElementById(id);
 function dateLabel(value){if(!value)return "";const p=String(value).split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:String(value)}
 function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));window.scrollTo(0,0);if(name==="ai")loadAIHistory();if(name==="mail")loadMail();if(name==="calendar")renderCalendar();if(name==="notifications")renderNotifications();if(name==="profile")loadSettings();if(tg)tg.HapticFeedback&&tg.HapticFeedback.selectionChanged()}
+function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));window.scrollTo(0,0);if(name==="ai")loadAIHistory();if(name==="mail")loadMail();if(name==="calendar")renderCalendar();if(name==="notifications")loadNotifications();if(name==="profile")loadSettings();if(tg)tg.HapticFeedback&&tg.HapticFeedback.selectionChanged()}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 function render(){
@@ -71,7 +71,7 @@ $("gradeList").innerHTML=marks.slice().reverse().slice(0,40).map(x=>'<div class=
 $("dotList").innerHTML=dots.slice().reverse().slice(0,25).map(x=>'<div class="item"><div class="grade">'+esc(x.value??"•")+'</div><div class="item-main"><div class="item-subject">'+esc(x.subject||x.title||"Точка")+'</div><div class="item-date">'+esc(dateLabel(x.date))+'</div></div></div>').join("")||'<div class="empty">Точек пока нет</div>';
 $("taskList").innerHTML=tasks.map(x=>'<div class="item"><div class="quick-icon">✓</div><div class="item-main"><div class="item-subject">'+esc(x.title||"Задание")+'</div><div class="item-date">'+esc(x.subject||"")+' · '+esc(dateLabel(x.dueDate))+'</div></div></div>').join("")||'<div class="empty">Нет сохранённых заданий</div>';renderCalendar();renderNotifications();
 }
-let mailFolder="Inbox",mailPage=1,mailBusy=false,mailRecipients=[],mailCurrentId=null,mailSelectedFiles=[];
+let mailFolder="Inbox",mailPage=1,mailBusy=false,mailRecipients=[],mailCurrentId=null,mailSelectedFiles=[],mailActivity=[];
 let calendarCursor=new Date();calendarCursor.setDate(1);
 let selectedCalendarDate=new Date().toISOString().slice(0,10);
 function renderCalendar(){
@@ -94,9 +94,20 @@ const all=[];
 (data.dots||[]).forEach(x=>all.push({date:x.date,title:"Точка в дневнике",detail:x.subject||x.title||"Предмет",icon:"•",key:"d|"+[x.date,x.subject,x.value,x.title].join("|")}));
 (data.absences||[]).forEach(x=>all.push({date:x.date,title:"Отметка посещаемости",detail:(x.subject||"Занятие")+(x.value?" · "+x.value:""),icon:"!",key:"a|"+[x.date,x.subject,x.value,x.reason].join("|")}));
 (data.assignments||[]).forEach(x=>all.push({date:x.dueDate,title:"Задание: "+(x.title||"Без названия"),detail:x.subject||"Домашняя работа",icon:"✓",key:"t|"+[x.dueDate,x.subject,x.title].join("|")}));
+mailActivity.forEach(x=>all.push(x));
 return all.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,60);
 }
 function getSeenEvents(){try{const raw=localStorage.getItem("istisSeenEvents");if(raw===null){const initial=notificationItems().map(x=>x.key);localStorage.setItem("istisSeenEvents",JSON.stringify(initial));return new Set(initial)}return new Set(JSON.parse(raw))}catch{return new Set()}}
+async function loadNotifications(){
+renderNotifications();
+if(!tg?.initData)return;
+try{
+const result=await mailRequest({action:"list",folder:"Inbox",page:1});
+mailActivity=(result.rows||[]).slice(0,12).map(row=>({date:String(row.sent||"").slice(0,10),title:"Новое письмо: "+(row.subject||"Без темы"),detail:row.author||"Отправитель не указан",icon:"✉",key:"mail|"+String(row.id??row.messageId)}));
+try{if(localStorage.getItem("istisMailBaseline")===null){const keys=JSON.parse(localStorage.getItem("istisSeenEvents")||"[]");localStorage.setItem("istisSeenEvents",JSON.stringify([...keys,...mailActivity.map(x=>x.key)]));localStorage.setItem("istisMailBaseline","1")}}catch{}
+renderNotifications();
+}catch(e){$("notificationList").insertAdjacentHTML("beforeend",'<div class="muted" style="padding:10px 0">Почту сейчас не удалось проверить</div>')}
+}
 function renderNotifications(){
 const items=notificationItems(),seen=getSeenEvents(),unread=items.filter(x=>!seen.has(x.key)).length;
 $("notificationCount").textContent=unread?unread+" новых":items.length+" событий";

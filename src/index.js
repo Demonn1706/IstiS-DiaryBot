@@ -144,7 +144,7 @@ async function miniAppMail(request, env) {
       const rawAttachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 5) : [];
       const attachments = [];
       for (const file of rawAttachments) {
-        const name = String(file?.name ?? "attachment").replaceAll("/", "_").replaceAll("\\\\", "_").replace(/[\\r\\n]/g, "_").slice(0, 180);
+        const name = String(file?.name ?? "attachment").replaceAll("/", "_").replaceAll("\\", "_").replace(/[\r\n]/g, "_").slice(0, 180);
         const encoded = String(file?.data ?? "");
         if (!encoded || encoded.length > 7 * 1024 * 1024) return json({ ok: false, error: "Файл пустой или превышает лимит 5 МБ." }, 413);
         let binary;
@@ -190,7 +190,7 @@ async function miniAppSettings(request, env) {
     if (body.action === "save") {
       const input = body.preferences && typeof body.preferences === "object" ? body.preferences : {};
       const current = (await miniAppStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "GET")).preferences ?? miniAppDefaultPreferences();
-      const validTime = value => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(value ?? ""));
+      const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value ?? ""));
       const preferences = {
         notifications: { mark: input.notifications?.mark !== false, dot: input.notifications?.dot !== false, absence: input.notifications?.absence !== false },
         quietHours: { enabled: Boolean(input.quietHours?.enabled), start: validTime(input.quietHours?.start) ? input.quietHours.start : "22:00", end: validTime(input.quietHours?.end) ? input.quietHours.end : "07:00", utcOffset: Math.max(-12, Math.min(14, Number(input.quietHours?.utcOffset ?? 5))) },

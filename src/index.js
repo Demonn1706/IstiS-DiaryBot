@@ -144,7 +144,7 @@ async function miniAppMail(request, env) {
       const rawAttachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 5) : [];
       const attachments = [];
       for (const file of rawAttachments) {
-        const name = String(file?.name ?? "attachment").replace(/[\\\\/\\r\\n]/g, "_").slice(0, 180);
+        const name = String(file?.name ?? "attachment").replaceAll("/", "_").replaceAll("\\\\", "_").replace(/[\\r\\n]/g, "_").slice(0, 180);
         const encoded = String(file?.data ?? "");
         if (!encoded || encoded.length > 7 * 1024 * 1024) return json({ ok: false, error: "Файл пустой или превышает лимит 5 МБ." }, 413);
         let binary;

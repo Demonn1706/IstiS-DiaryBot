@@ -413,9 +413,7 @@ async function requestPortal(session, path, options = {}) {
     // Keep a short, sanitized server response excerpt for diary 403 diagnostics.
     // Never include request headers, cookies, access tokens, or query parameter values.
     const bodyHint = response.status === 403 && path === "student/diary"
-      ? text.replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
-          .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
-          .replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180)
+      ? text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180)
       : "";
     const detail = bodyHint ? "; ответ сервера: " + bodyHint : "";
     throw new Error("NetCity: " + diagnostic + " (HTTP " + response.status + ", " + path + ", " + contentType.split(";")[0] + detail + ")");

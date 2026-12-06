@@ -1,4 +1,4 @@
-import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage } from "./netcity.js";
+import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage } from "./netcity.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
@@ -638,12 +638,7 @@ async function handleMailCallback(callback, env) {
       if (!Number.isInteger(attachmentIndex) || attachmentIndex < 0 || attachmentIndex > 19) {
         throw new Error("Некорректный номер вложения.");
       }
-      const mail = await fetchMailMessage(env, userId, messageId);
-      const item = (mail.fileAttachments ?? [])[attachmentIndex];
-      if (!item) throw new Error("Вложение не найдено в этом письме.");
-      const attachmentId = item.id ?? item.attachmentId ?? item.fileId;
-      if (attachmentId === undefined || attachmentId === null) throw new Error("NetCity не вернул идентификатор файла.");
-      const file = await fetchMailAttachment(env, userId, attachmentId);
+      const { item, file } = await fetchMailMessageAttachment(env, userId, messageId, attachmentIndex);
       const filename = safeAttachmentFilename(item.name || item.fileName || item.originalFileName || file.filename);
       await telegramDocument(env, message.chat.id, file.bytes, filename, file.contentType,
         "📎 Вложение из Сетевого города: " + filename);

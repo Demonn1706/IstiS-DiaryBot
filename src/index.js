@@ -795,8 +795,13 @@ function buildHomeworkText(snapshot) {
   const today = new Date(Date.now() + 5 * 60 * 60 * 1000);
   const todayKey = today.getUTCFullYear() + "-" + String(today.getUTCMonth()+1).padStart(2,"0") + "-" + String(today.getUTCDate()).padStart(2,"0");
   const tasks = (snapshot?.assignments ?? []).filter(item => item.dueDate && item.dueDate >= todayKey && item.mark === null).sort((a,b)=>a.dueDate.localeCompare(b.dueDate));
-  if (!tasks.length) return "📘 В сохранённом расписании нет предстоящих заданий без оценки.";
-  const lines = ["◆ <b>ISTIS</b>  <i>· УЧЕБНЫЕ ЗАДАЧИ</i>","━━━━━━━━━━━━━━━━━━","","📘 <b>Предстоящие задания</b>",""];
+  if (!tasks.length) {
+    if (snapshot?.scheduleError) return "⚠️ Не удалось проверить задания: NetCity не отдал актуальное расписание. Пустой список не означает, что заданий нет.\n\nПричина: " + escapeHtml(snapshot.scheduleError);
+    return "📘 В сохранённом расписании нет предстоящих заданий без оценки.";
+  }
+  const lines = ["◆ <b>ISTIS</b>  <i>· УЧЕБНЫЕ ЗАДАЧИ</i>","━━━━━━━━━━━━━━━━━━",""];
+  if (snapshot?.scheduleError) lines.push("⚠️ <i>Показаны сохранённые данные: актуальное расписание пока не обновилось.</i>","");
+  lines.push("📘 <b>Предстоящие задания</b>","");
   for (const item of tasks.slice(0,35)) {
     const [y,m,d] = item.dueDate.split("-");
     lines.push("<b>"+d+"."+m+"."+y+"</b> · "+escapeHtml(item.subject));

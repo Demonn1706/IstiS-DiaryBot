@@ -668,7 +668,7 @@ export async function sendMailMessage(env, userId, draft) {
   return withMailSession(env, userId, async session => {
     const fileAttachmentGuids = [];
     for (const file of attachments) {
-      const name = String(file?.name ?? "attachment").replaceAll("/", "_").replaceAll("\\\\", "_").replace(/[\\r\\n]/g, "_").slice(0, 180);
+        const name = String(file?.name ?? "attachment").replaceAll("/", "_").replaceAll("\\", "_").replace(/[\r\n]/g, "_").slice(0, 180);
       const bytes = file?.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file?.bytes ?? []);
       if (!bytes.length || bytes.length > 5 * 1024 * 1024) throw new Error("Каждое вложение должно быть не пустым и не больше 5 МБ.");
       const form = new FormData();

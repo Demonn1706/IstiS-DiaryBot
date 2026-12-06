@@ -114,9 +114,9 @@ $("mailRecipient").innerHTML='<option value="">Загружаем список�
 try{const result=await mailRequest({action:"recipients",group:Number($("mailGroup").value)});mailRecipients=result.recipients||[];$("mailRecipient").innerHTML='<option value="">Выбери получателя</option>'+mailRecipients.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");}
 catch(e){$("mailRecipient").innerHTML='<option value="">Не удалось загрузить список</option>';alert(e.message)}
 }
-function showComposer(){ $("mailDetail").hidden=true;$("mailCompose").hidden=false;$("mailSubject").value="";$("mailBody").value="";$("mailCompose").scrollIntoView({behavior:"smooth",block:"start"});loadRecipients();}
+function showComposer(loadDefaultRecipients=true){ $("mailDetail").hidden=true;$("mailCompose").hidden=false;$("mailSubject").value="";$("mailBody").value="";$("mailCompose").scrollIntoView({behavior:"smooth",block:"start"});if(loadDefaultRecipients)loadRecipients();}
 async function prepareReply(id){
-try{const result=await mailRequest({action:"reply",messageId:id});showComposer();mailRecipients=result.to||[];$("mailRecipient").innerHTML=mailRecipients.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");$("mailSubject").value=result.subject||"Re: ";$("mailBody").value=result.text||"";}
+try{const result=await mailRequest({action:"reply",messageId:id});showComposer(false);mailRecipients=result.to||[];$("mailRecipient").innerHTML=mailRecipients.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");$("mailSubject").value=result.subject||"Re: ";$("mailBody").value=result.text||"";}
 catch(e){alert(e.message)}
 }
 $("newMail").onclick=showComposer;

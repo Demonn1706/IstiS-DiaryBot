@@ -80,11 +80,82 @@ button:focus-visible,.mail-field:focus-visible,.chat-input:focus-visible{outline
 @media(hover:hover){.stat:hover,.panel:hover{border-color:#8db7ff20;box-shadow:0 10px 28px #0002}.quick-card:hover{transform:translateY(-2px);border-color:#8db7ff38}.quick-card:hover .quick-icon{transform:translateY(-2px)}.tab:hover{color:#d2e3ff}.mail-folder:hover,.calendar-day:not(.muted-day):hover{background:#203653}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
+
+/* ISTIS visual refinement — consistent surfaces, spacing and controls */
+:root{--surface:rgba(18,28,44,.88);--surface-raised:#172438;--stroke:rgba(151,180,224,.13);--stroke-strong:rgba(135,174,235,.28);--radius-card:20px;--radius-control:14px;--shadow-soft:0 12px 34px rgba(0,0,0,.2)}
+body{background-color:var(--bg);background-image:radial-gradient(ellipse at 92% 0%,rgba(54,91,148,.22),transparent 34%),radial-gradient(ellipse at 0% 58%,rgba(37,66,111,.11),transparent 42%),linear-gradient(180deg,#0b1220 0%,#090d16 68%)}
+.app{padding-top:max(20px,env(safe-area-inset-top));padding-bottom:30px}
+.top{margin-bottom:26px}
+.wordmark{letter-spacing:.24em;font-size:14px}
+.sub{font-size:9px;letter-spacing:.18em;color:#93a5bf}
+.logo{width:44px;height:44px;border-radius:15px;background:linear-gradient(145deg,#34598d 0%,#172943 72%);border-color:#9bbfff44;box-shadow:0 8px 24px #081326,inset 0 1px #ffffff30}
+.heading{line-height:1.12;letter-spacing:-.055em;font-size:clamp(27px,7vw,34px);margin-bottom:20px}
+.greeting{letter-spacing:.12em;font-size:10px;font-weight:700}
+.hero{border-radius:25px;padding:22px;background:linear-gradient(132deg,rgba(38,68,110,.98),rgba(22,39,64,.98) 62%,rgba(16,28,46,.98));border:1px solid rgba(151,190,255,.2);box-shadow:0 18px 42px rgba(0,0,0,.26),inset 0 1px rgba(255,255,255,.12)}
+.hero-label{font-size:10px;font-weight:750;letter-spacing:.16em}
+.hero-main{font-size:clamp(21px,5.6vw,25px);line-height:1.18;letter-spacing:-.045em}
+.hero-meta{line-height:1.45}
+.pill{background:rgba(5,13,25,.22);border-color:rgba(213,229,255,.13);padding:7px 11px;font-weight:650}
+.section-head{margin:25px 2px 12px;min-height:24px}
+.section-title{font-size:15px;font-weight:760;letter-spacing:-.015em}
+.section-link{font-weight:650}
+.grid{gap:9px}
+.stat{position:relative;overflow:hidden;padding:14px 12px;border-radius:18px;background:linear-gradient(150deg,#182438,#111a29 78%);border:1px solid var(--stroke);box-shadow:var(--shadow-soft),inset 0 1px rgba(255,255,255,.045)}
+.stat:before{content:"";position:absolute;left:12px;right:12px;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(151,190,255,.32),transparent)}
+.stat-label{font-size:10px;font-weight:650;letter-spacing:.015em}
+.stat-value{font-size:25px;line-height:1.05;margin-top:10px;font-variant-numeric:tabular-nums}
+.stat-note{font-size:10px;margin-top:5px}
+.panel{padding:16px;border-radius:var(--radius-card);background:linear-gradient(155deg,rgba(23,35,54,.96),rgba(15,24,38,.96));border:1px solid var(--stroke);box-shadow:0 8px 24px rgba(0,0,0,.13),inset 0 1px rgba(255,255,255,.035);margin-bottom:11px}
+.quick{gap:9px}
+.quick-card{min-height:70px;padding:13px;border-radius:18px;background:linear-gradient(145deg,#18263b,#111b2b);border:1px solid var(--stroke);box-shadow:0 8px 22px rgba(0,0,0,.13)}
+.quick-icon{width:40px;height:40px;border-radius:14px;background:linear-gradient(145deg,#29466d,#1b2e49);border:1px solid rgba(149,190,255,.1);font-size:17px}
+.quick-title{font-size:12px;letter-spacing:-.01em}
+.quick-sub{font-size:10px;line-height:1.35}
+.lesson{padding:15px 0}
+.time{font-size:11px;letter-spacing:.015em}
+.subject{font-size:13px;letter-spacing:-.01em}
+.item{padding:14px 0}
+.grade{border:1px solid rgba(132,224,184,.12);box-shadow:inset 0 1px rgba(255,255,255,.06)}
+.tabs{padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(10,16,27,.88);border-top:1px solid rgba(166,193,235,.14);box-shadow:0 -12px 36px rgba(0,0,0,.28);backdrop-filter:blur(26px) saturate(145%);-webkit-backdrop-filter:blur(26px) saturate(145%)}
+.tabbar{max-width:760px;gap:3px}
+.tab{min-width:0;padding:8px 1px 5px;border-radius:14px;font-size:9px;letter-spacing:-.015em}
+.tab .ico{font-size:18px;line-height:21px}
+.tab.active{background:linear-gradient(180deg,rgba(53,85,130,.48),rgba(30,48,74,.72));color:#c5dcff;box-shadow:inset 0 1px rgba(190,216,255,.12)}
+.back{font-weight:650}
+.empty{padding:28px 17px;border:1px dashed rgba(139,171,220,.15);border-radius:16px;background:rgba(17,27,42,.35)}
+.error{border-radius:15px}
+.mail-folders{gap:7px}
+.mail-folder{border-radius:13px;padding:11px 4px;font-weight:650}
+.mail-folder.active{box-shadow:inset 0 1px rgba(255,255,255,.12),0 5px 16px rgba(31,74,130,.18)}
+.mail-row{padding:15px 4px}
+.mail-row-title{letter-spacing:-.01em}
+.mail-attachment{border:1px solid var(--stroke);border-radius:15px;background:linear-gradient(145deg,#1a2a41,#142033)}
+.mail-action{border:1px solid rgba(158,194,255,.16);background:linear-gradient(145deg,#376bb0,#244b82);border-radius:13px;min-height:42px}
+.mail-action.secondary{border:1px solid var(--stroke);background:#1b293d}
+.mail-field,.chat-input{border-radius:14px;border-color:rgba(130,163,211,.25);background:#0d1726;min-height:44px}
+.mail-field.textarea{min-height:140px}
+.chat-log{padding:5px 1px 14px}
+.bubble{border-radius:17px;padding:12px 14px}
+.bubble.assistant{background:linear-gradient(145deg,#1b2a40,#172337);border-color:var(--stroke)}
+.bubble.user{background:linear-gradient(145deg,#376daf,#244b80)}
+.chat-send{border-radius:14px;background:linear-gradient(145deg,#568de9,#2e62b7)}
+.calendar-day{min-height:45px;border:1px solid rgba(151,180,224,.055);background:linear-gradient(145deg,#182438,#131e2e);font-weight:650}
+.calendar-day.today{border-color:#77a9f0;box-shadow:inset 0 0 0 1px rgba(119,169,240,.12)}
+.calendar-day.selected{background:linear-gradient(145deg,#477fc8,#2c5a99);border-color:#8bbaff}
+.notice-row{padding:14px 0}
+.notice-icon{border:1px solid rgba(151,190,255,.12);background:linear-gradient(145deg,#2b496f,#1d304b)}
+.setting-row{padding:15px 0}
+.switch{box-shadow:inset 0 1px 2px rgba(0,0,0,.18)}
+.profile-value{font-variant-numeric:tabular-nums}
+button:disabled{opacity:.48;cursor:default}
+@media(min-width:600px){.app{padding-left:28px;padding-right:28px}.hero{padding:26px}.panel{padding:19px}.quick-card{min-height:78px}}
+@media(max-width:370px){.app{padding-left:13px;padding-right:13px}.tab{font-size:8px}.tab .ico{font-size:17px}.grid{gap:6px}.stat{padding:12px 9px}.stat-value{font-size:22px}}
+
 @media(min-width:600px){.app{padding:28px 25px}.heading{font-size:34px}.hero{padding:25px}.grid{gap:13px}.stat{padding:17px}.quick{grid-template-columns:repeat(4,minmax(0,1fr))}}
 </style></head>
 <body><main class="app">
 <header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник">↻</button><div class="avatar" id="avatar">I</div></div></header>
-<section id="home" class="screen active"><p class="greeting" id="greeting">ТВОЙ УЧЕБНЫЙ ПРОСТРАНСТВО</p><h1 class="heading" id="welcome">Добро пожаловать</h1>
+<section id="home" class="screen active"><p class="greeting" id="greeting">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</p><h1 class="heading" id="welcome">Добро пожаловать</h1>
 <div class="hero"><div class="hero-label">СЕГОДНЯ · МОЙ ДЕНЬ</div><div class="hero-main" id="nextTitle">Загружаем расписание</div><div class="hero-meta" id="nextMeta">Секунду, получаем данные дневника</div><div class="hero-foot"><span class="pill" id="scheduleCount">Расписание</span><span class="pill" id="taskCount">Задания</span></div></div>
 <div class="section-head"><div class="section-title">Успеваемость</div><button class="section-link" data-go="grades">Все оценки →</button></div>
 <div class="grid"><div class="stat"><div class="stat-label">Средний балл</div><div class="stat-value" id="average">—</div><div class="stat-note">по оценкам</div></div><div class="stat"><div class="stat-label">Точки</div><div class="stat-value" id="dots">—</div><div class="stat-note">в дневнике</div></div><div class="stat"><div class="stat-label">Пропуски</div><div class="stat-value" id="absences">—</div><div class="stat-note">записей</div></div></div>

@@ -1,9 +1,11 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
+import { MINI_APP_HTML } from "./miniapp.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
+const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
 const TELEGRAM_API = "https://api.telegram.org";
 
@@ -16,9 +18,11 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, service: "IstiS Diary Bot", status: "running", app: APP_URL });
+      return json({ ok: true, service: "IstiS Diary Bot", status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
     }
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    if (request.method === "GET" && url.pathname === "/miniapp") return new Response(MINI_APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env);
     if (request.method === "GET" && url.pathname === "/connect") return new Response(CONNECT_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/connect") return connectDiary(request, env);
     if (request.method === "GET" && url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "application/javascript; charset=utf-8", "service-worker-allowed": "/", "cache-control": "no-cache" } });
@@ -45,6 +49,48 @@ export default {
   }
 };
 
+
+async function verifyMiniAppInitData(initData, botToken) {
+  if (!initData || !botToken) return null;
+  const params = new URLSearchParams(initData);
+  const receivedHash = params.get("hash");
+  const authDate = Number(params.get("auth_date"));
+  if (!receivedHash || !Number.isFinite(authDate)) return null;
+  const now = Math.floor(Date.now() / 1000);
+  if (authDate > now + 300 || now - authDate > 86400) return null;
+  const checkString = [...params.entries()].filter(([key]) => key !== "hash").sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + "=" + value).join("\\n");
+  const encoder = new TextEncoder();
+  const webAppKey = await crypto.subtle.importKey("raw", encoder.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const secret = await crypto.subtle.sign("HMAC", webAppKey, encoder.encode(botToken));
+  const dataKey = await crypto.subtle.importKey("raw", secret, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", dataKey, encoder.encode(checkString)));
+  const calculatedHash = [...signature].map(byte => byte.toString(16).padStart(2, "0")).join("");
+  if (calculatedHash.length !== receivedHash.length) return null;
+  let diff = 0;
+  for (let i = 0; i < calculatedHash.length; i++) diff |= calculatedHash.charCodeAt(i) ^ receivedHash.toLowerCase().charCodeAt(i);
+  if (diff !== 0) return null;
+  try { return JSON.parse(params.get("user") || "null"); } catch { return null; }
+}
+
+async function miniAppData(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
+  let user;
+  try { user = await verifyMiniAppInitData(String(body.initData || ""), env.TELEGRAM_BOT_TOKEN); }
+  catch (error) { console.error("Mini App auth failed:", error?.message ?? "unknown error"); }
+  if (!user?.id) return json({ ok: false, error: "Не удалось подтвердить Telegram. Закрой приложение и открой его через кнопку ISTIS в боте." }, 401);
+  const snapshot = await loadJournalSnapshot(env, String(user.id));
+  if (!snapshot) return json({ ok: false, error: "Дневник ещё не подключён или данные пока не загружены. Отправь /start в боте." }, 404);
+  const safeSnapshot = {
+    marks: (snapshot.marks ?? []).slice(-100),
+    dots: (snapshot.dots ?? []).slice(-100),
+    absences: (snapshot.absences ?? []).slice(-100),
+    assignments: (snapshot.assignments ?? []).slice(-100),
+    schedule: (snapshot.schedule ?? []).slice(0, 21),
+    updatedAt: snapshot.updatedAt ?? snapshot.lastUpdatedAt ?? null
+  };
+  return json({ ok: true, user: { id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "" }, snapshot: safeSnapshot });
+}
 
 async function pushPublicKey(env) {
   if (!env.DIARY_STATE) return json({ ok: false, error: "Push storage is not configured" }, 503);
@@ -217,6 +263,8 @@ async function configureBotProfile(env) {
     ["setMyDescription", { description: "IstiS — учебный дневник и ИИ-помощник. Оценки, расписание, задания, статистика, почта и ответы на вопросы." }],
     ["setMyShortDescription", { short_description: "Оценки, посещаемость и расписание. Поддержка: @kodirovchhik" }]
   ];
+  try { await telegram(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "ISTIS", web_app: { url: MINI_APP_URL } } }); }
+  catch (error) { console.warn("Mini App menu button update failed:", error?.message ?? "unknown error"); }
   for (const [method, payload] of profileCalls) {
     try { await telegram(env, method, payload); }
     catch (error) { console.warn("Bot profile update failed:", method, error?.message ?? "unknown error"); }

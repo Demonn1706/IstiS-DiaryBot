@@ -1407,9 +1407,14 @@ function isQuietTime(preferences) {
   const offset = Math.max(-12, Math.min(14, Number(quiet.utcOffset ?? 5)));
   const now = new Date(Date.now() + offset * 60 * 60 * 1000);
   const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
-  const start = 22 * 60;
-  const end = 7 * 60;
-  return minutes >= start || minutes < end;
+  const toMinutes = (value, fallback) => {
+    const match = String(value ?? "").match(/^(\\d{1,2}):(\\d{2})$/);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : fallback;
+  };
+  const start = toMinutes(quiet.start, 22 * 60);
+  const end = toMinutes(quiet.end, 7 * 60);
+  if (start === end) return true;
+  return start < end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
 }
 
 async function updateMonitorStatus(env, userId, status) {

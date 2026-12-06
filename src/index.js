@@ -1350,7 +1350,7 @@ async function handleBroadcastCallback(callback, env) {
     }
     return;
   }
-  const usersResponse = await stub.fetch("https://diary-state/users");
+  if (pending?.target === "channel") {\n    await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });\n    await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "Публикация в канал отключена. Рассылка не выполнялась." });\n    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Функция публикации отключена." });\n    return;\n  }\n  const usersResponse = await stub.fetch("https://diary-state/users");
   const users = (await usersResponse.json()).users ?? [];
   const recipients = users.filter(user => user.active && user.hasCredentials);
   let sent = 0, failed = 0;

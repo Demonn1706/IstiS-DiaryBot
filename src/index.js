@@ -58,7 +58,7 @@ async function verifyMiniAppInitData(initData, botToken) {
   if (!receivedHash || !Number.isFinite(authDate)) return null;
   const now = Math.floor(Date.now() / 1000);
   if (authDate > now + 300 || now - authDate > 86400) return null;
-  const checkString = [...params.entries()].filter(([key]) => key !== "hash").sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => key + "=" + value).join("\\n");
+  const checkString = [...params.entries()].filter(([key]) => key !== "hash").sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, value]) => key + "=" + value).join("\n");
   const encoder = new TextEncoder();
   const webAppKey = await crypto.subtle.importKey("raw", encoder.encode("WebAppData"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const secret = await crypto.subtle.sign("HMAC", webAppKey, encoder.encode(botToken));

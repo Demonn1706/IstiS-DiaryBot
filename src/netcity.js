@@ -355,6 +355,7 @@ async function requestPortal(session, path, options = {}) {
     formData,
     body,
     rawResponse = false,
+    minimalHeaders = false,
     headers: extraHeaders = {}
   } = options;
 
@@ -366,13 +367,14 @@ async function requestPortal(session, path, options = {}) {
   }
 
   const headers = new Headers(extraHeaders);
-  headers.set("Accept", "application/json, text/plain, */*");
-  // NetCity's Angular diary endpoint is stricter than the reports API.
-  // Match a normal browser session instead of identifying this request as a bot.
-  headers.set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-  // Browser fetches to this same-origin GET endpoint do not send Origin.
+  // The diary API is called by the portal's own frontend with the access-token
+  // header. Do not spoof browser-only fetch metadata from a Cloudflare Worker.
+  if (!minimalHeaders) {
+    headers.set("Accept", "application/json, text/plain, */*");
+    headers.set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
+    if (!headers.has("Referer")) headers.set("Referer", PORTAL + "/");
+  }
   if (method !== "GET" && method !== "HEAD") headers.set("Origin", PORTAL);
-  if (!headers.has("Referer")) headers.set("Referer", PORTAL + "/");
   if (session.cookies.size) {
     headers.set("Cookie", [...session.cookies].map(([key, value]) => key + "=" + value).join("; "));
   }
@@ -876,13 +878,15 @@ function findDiaryStudentId(diaryInit, reportFilters) {
 async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
   // The diary init endpoint differs between NetCity installations. The SID
   // report filter is the same student identifier used by the working grades report.
-  const studentId = findDiaryStudentId(diaryInit, reportFilters);
-  // NetCity context versions expose the selected academic year as `year.id`;
-  // some installations use `schoolyear.id` or a flat `yearId`.
-  // The portal's Angular app exposes this exact value as appContext.yearId.
-  const yearId = context?.yearId ?? context?.year?.id ?? context?.schoolyear?.id ??
+  const studentId = diaryInit?.students?.[0]?.studentId ?? findDiaryStudentId(diaryInit, reportFilters);
+  // The Angular appContext exposes the active school year as yearId;
+  // the context endpoint also carries it as schoolyear.id on this portal.
+  const yearId = context?.schoolyear?.id ?? context?.yearId ?? context?.year?.id ??
     context?.currentYearId ?? context?.currentYear?.id ?? diaryInit?.yearId ?? diaryInit?.year?.id;
-  if (!studentId) throw new Error("NetCity не вернул идентификатор ученика ни в diary/init, ни в фильтре SID");
+  if (!studentId) throw new Error("NetCity не вернул studentId из student/diary/init или фильтра SID");
+  if (yearId === undefined || yearId === null || String(yearId).trim() === "") {
+    throw new Error("NetCity не вернул yearId текущего учебного года в context");
+  }
   const today = new Date(portalDateAtOffset(0) + "T00:00:00Z");
   const mondayOffset = (today.getUTCDay() + 6) % 7;
   const schedule = [];
@@ -895,17 +899,10 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
     end.setUTCDate(start.getUTCDate() + 6);
     const dateText = value => value.getUTCFullYear() + "-" + String(value.getUTCMonth() + 1).padStart(2, "0") + "-" + String(value.getUTCDate()).padStart(2, "0");
     const diary = await portalJson(session, "student/diary", {
-      // Reproduce the same-origin XHR headers used by the NetCity Angular diary.
-      // Some installations reject this endpoint with HTTP 403 when these are absent,
-      // even though the same access token can read the grades/report APIs.
-      headers: {
-        Referer: PORTAL + "/angular/school/studentdiary/",
-        "X-Requested-With": "XMLHttpRequest",
-        "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
-        "Sec-Fetch-Dest": "empty",
-        "Sec-Fetch-Mode": "cors",
-        "Sec-Fetch-Site": "same-origin"
-      },
+      // Match the portal's published frontend request: GET + the "at" token.
+      // Spoofed Sec-Fetch-* and X-Requested-With headers can trigger edge/WAF checks.
+      minimalHeaders: true,
+      headers: { Referer: PORTAL + "/angular/school/studentdiary/" },
       params: {
         studentId,
         weekStart: dateText(start),

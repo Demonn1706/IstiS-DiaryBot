@@ -1485,8 +1485,13 @@ export async function runDiaryMonitor(env, scheduledTime = Date.now()) {
   // A single NetCity report may require many SignalR polling requests.
   // Process only one connected account per Cron invocation to keep each
   // invocation safely below Cloudflare's subrequest limit.
-  const minuteSlot = Math.floor(Number(scheduledTime || Date.now()) / 60000);
-  const selected = users.length ? users[minuteSlot % users.length] : null;
+  const now = Number(scheduledTime || Date.now());
+  const minuteSlot = Math.floor(now / 60000);
+  // Do not log in to NetCity every minute for the same account.
+  // The documented user-facing monitoring interval is 10 minutes.
+  const selected = users.find(user =>
+    !Number(user.lastCheckedAt) || now - Number(user.lastCheckedAt) >= 10 * 60 * 1000
+  ) ?? null;
   const results = [];
   if (selected) {
     const statusBefore = await multiStateRequest(env, "/user?id=" + encodeURIComponent(selected.userId), "GET").catch(() => ({}));

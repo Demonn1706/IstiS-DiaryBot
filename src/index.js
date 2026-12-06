@@ -171,7 +171,7 @@ async function miniAppStateRequest(env, path, method = "GET", body) {
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   const response = await stub.fetch("https://diary-state" + path, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!response.ok) throw new Error("Не удалось получить состояние дневника.");
-  return method === "GET" ? response.json() : null;
+  return response.json();
 }
 function miniAppDefaultPreferences() { return { notifications: { mark: true, dot: true, absence: true }, quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 }, subjects: [], extras: { morningSummary: true, eveningSummary: false, nextLesson: true } }; }
 async function miniAppSettings(request, env) {

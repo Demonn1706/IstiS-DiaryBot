@@ -1525,7 +1525,7 @@ async function handleTelegramUpdate(request, env) {
       else if (callbackData.startsWith("s|")) await handleSettingsCallback(callback, env);
       else if (callbackData.startsWith("a|")) await handleAdminCallback(callback, env);
       else if (callbackData.startsWith("r|")) await handleReminderCallback(callback, env);
-      else if (callbackData.startsWith("b|")) await handleBroadcastCallback(callback, env);\n      else if (callbackData.startsWith("c|")) await handleChannelPublishCallback(callback, env);
+      else if (callbackData.startsWith("b|")) await handleBroadcastCallback(callback, env);\n
       else if (callbackData.startsWith("t|")) await handleSupportCallback(callback, env);
       else if (callbackData.startsWith("m|")) await handleMenuCallback(callback, env);
       else await handleJournalCallback(callback, env);

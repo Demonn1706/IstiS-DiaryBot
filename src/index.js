@@ -25,6 +25,7 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/mail") return miniAppMail(request, env);
+    if (request.method === "POST" && url.pathname === "/api/miniapp/settings") return miniAppSettings(request, env);
     if (request.method === "GET" && url.pathname === "/connect") return new Response(CONNECT_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/connect") return connectDiary(request, env);
     if (request.method === "GET" && url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "application/javascript; charset=utf-8", "service-worker-allowed": "/", "cache-control": "no-cache" } });
@@ -140,7 +141,20 @@ async function miniAppMail(request, env) {
     }
     if (action === "send") {
       const to = Array.isArray(body.to) ? body.to.map(value => String(value).slice(0, 100)).filter(Boolean).slice(0, 10) : [];
-      const draft = { to, subject: String(body.subject ?? "").slice(0, 200), text: String(body.text ?? "").slice(0, 12000) };
+      const rawAttachments = Array.isArray(body.attachments) ? body.attachments.slice(0, 5) : [];
+      const attachments = [];
+      for (const file of rawAttachments) {
+        const name = String(file?.name ?? "attachment").replace(/[\\\\/\\r\\n]/g, "_").slice(0, 180);
+        const encoded = String(file?.data ?? "");
+        if (!encoded || encoded.length > 7 * 1024 * 1024) return json({ ok: false, error: "Файл пустой или превышает лимит 5 МБ." }, 413);
+        let binary;
+        try { binary = atob(encoded); } catch { return json({ ok: false, error: "Не удалось прочитать один из файлов." }, 400); }
+        if (!binary.length || binary.length > 5 * 1024 * 1024) return json({ ok: false, error: "Размер каждого файла не должен превышать 5 МБ." }, 413);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        attachments.push({ name, contentType: String(file.type ?? "application/octet-stream").slice(0, 120), bytes });
+      }
+      const draft = { to, subject: String(body.subject ?? "").slice(0, 200), text: String(body.text ?? "").slice(0, 12000), attachments };
       if (!to.length || !draft.subject.trim() || !draft.text.trim()) return json({ ok: false, error: "Укажи получателя, тему и текст письма." }, 400);
       const result = await sendMailMessage(env, userId, draft);
       return json({ ok: true, messageId: String(result.messageId) });
@@ -152,6 +166,38 @@ async function miniAppMail(request, env) {
   }
 }
 
+async function miniAppSettings(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
+  let user;
+  try { user = await verifyMiniAppInitData(String(body.initData || ""), env.TELEGRAM_BOT_TOKEN); }
+  catch (error) { console.error("Mini App settings auth failed:", error?.message ?? "unknown error"); }
+  if (!user?.id) return json({ ok: false, error: "Не удалось подтвердить Telegram." }, 401);
+  const userId = String(user.id);
+  try {
+    if (body.action === "get") {
+      const result = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "GET");
+      return json({ ok: true, preferences: result.preferences ?? defaultUserPreferences() });
+    }
+    if (body.action === "save") {
+      const input = body.preferences && typeof body.preferences === "object" ? body.preferences : {};
+      const current = (await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "GET")).preferences ?? defaultUserPreferences();
+      const validTime = value => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(value ?? ""));
+      const preferences = {
+        notifications: { mark: input.notifications?.mark !== false, dot: input.notifications?.dot !== false, absence: input.notifications?.absence !== false },
+        quietHours: { enabled: Boolean(input.quietHours?.enabled), start: validTime(input.quietHours?.start) ? input.quietHours.start : "22:00", end: validTime(input.quietHours?.end) ? input.quietHours.end : "07:00", utcOffset: Math.max(-12, Math.min(14, Number(input.quietHours?.utcOffset ?? 5))) },
+        subjects: Array.isArray(current.subjects) ? current.subjects : [],
+        extras: { ...(current.extras ?? {}), morningSummary: input.extras?.morningSummary !== false, eveningSummary: Boolean(input.extras?.eveningSummary), nextLesson: input.extras?.nextLesson !== false }
+      };
+      const saved = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "PUT", preferences);
+      return json({ ok: true, preferences: saved.preferences ?? preferences });
+    }
+    return json({ ok: false, error: "Неизвестное действие настроек." }, 400);
+  } catch (error) {
+    console.error("Mini App settings error:", error?.message ?? "unknown error");
+    return json({ ok: false, error: String(error?.message ?? "Ошибка настроек").slice(0, 180) }, 502);
+  }
+}
 async function miniAppAI(request, env) {
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
@@ -219,7 +265,12 @@ async function miniAppData(request, env) {
     schedule: (snapshot.schedule ?? []).slice(0, 21),
     updatedAt: snapshot.updatedAt ?? snapshot.lastUpdatedAt ?? null
   };
-  return json({ ok: true, user: { id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "" }, snapshot: safeSnapshot });
+  const record = await multiStateRequest(env, "/user?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}));
+  const preferences = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}));
+  const account = record.user ?? {};
+  return json({ ok: true,
+    user: { id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "", schoolId: account.schoolId ?? null, connectedAt: account.createdAt ?? null, updatedAt: account.updatedAt ?? null, monitoringActive: Boolean(account.active), lastSuccessAt: account.lastSuccessAt ?? null, lastCheckedAt: account.lastCheckedAt ?? null, hasCredentials: Boolean(account.encryptedCredentials) },
+    preferences: preferences.preferences ?? defaultUserPreferences(), snapshot: safeSnapshot });
 }
 
 async function pushPublicKey(env) {

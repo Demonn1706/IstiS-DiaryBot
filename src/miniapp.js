@@ -239,7 +239,7 @@ $("taskCount").textContent="Заданий: "+tasks.length;$("scheduleCount").te
 const lessons=[];days.forEach(day=>(day.lessons||[]).forEach(item=>lessons.push({date:day.date,...item})));
 lessons.sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime));
 const now=new Date(),today=localDateKey(now);
-const parseLessonTime=(date,time)=>{const match=String(time||"").match(/^(\\d{1,2}):(\\d{2})/);if(!match)return null;const value=new Date(date+"T00:00:00");value.setHours(Number(match[1]),Number(match[2]),0,0);return Number.isNaN(value.getTime())?null:value};
+const parseLessonTime=(date,time)=>{const match=String(time||"").match(/^(\d{1,2}):(\d{2})/);if(!match)return null;const value=new Date(date+"T00:00:00");value.setHours(Number(match[1]),Number(match[2]),0,0);return Number.isNaN(value.getTime())?null:value};
 const activeLesson=lessons.find(x=>{if(x.date!==today)return false;const start=parseLessonTime(x.date,x.startTime),end=parseLessonTime(x.date,x.endTime);return start&&end&&start<=now&&end>now});
 const nextLesson=activeLesson||lessons.find(x=>{const start=parseLessonTime(x.date,x.startTime);return start&&start>now});
 $("heroLabel").textContent=activeLesson?"СЕЙЧАС · ИДЁТ ПАРА":"БЛИЖАЙШАЯ ПАРА";

@@ -45,6 +45,7 @@ if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#090d16");tg.setBackgroundC
 const data={marks:[],dots:[],absences:[],assignments:[],schedule:[]};
 const $=id=>document.getElementById(id);
 function dateLabel(value){if(!value)return "";const p=String(value).split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:String(value)}
+function localDateKey(value=new Date()){return value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")}
 function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));window.scrollTo(0,0);if(name==="ai")loadAIHistory();if(name==="mail")loadMail();if(name==="calendar")renderCalendar();if(name==="notifications")loadNotifications();if(name==="profile")loadSettings();if(tg)tg.HapticFeedback&&tg.HapticFeedback.selectionChanged()}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
@@ -73,13 +74,13 @@ $("taskList").innerHTML=tasks.map(x=>'<div class="item"><div class="quick-icon">
 }
 let mailFolder="Inbox",mailPage=1,mailBusy=false,mailRecipients=[],mailCurrentId=null,mailSelectedFiles=[],mailActivity=[];
 let calendarCursor=new Date();calendarCursor.setDate(1);
-let selectedCalendarDate=new Date().toISOString().slice(0,10);
+let selectedCalendarDate=localDateKey();
 function renderCalendar(){
 const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth(),first=new Date(y,m,1),offset=(first.getDay()+6)%7,daysInMonth=new Date(y,m+1,0).getDate();
 $("calendarMonth").textContent=new Intl.DateTimeFormat("ru-RU",{month:"long",year:"numeric"}).format(first);
 const weekdays=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];let html=weekdays.map(x=>'<div class="calendar-weekday">'+x+'</div>').join("");
 const eventDates=new Set((data.schedule||[]).filter(d=>(d.lessons||[]).length).map(d=>d.date));
-for(let i=0;i<42;i++){const day=i-offset+1;if(day<1||day>daysInMonth){html+='<div class="calendar-day muted-day"></div>';continue}const date=y+"-"+String(m+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"),today=new Date().toISOString().slice(0,10);html+='<button class="calendar-day '+(date===today?"today ":"")+(date===selectedCalendarDate?"selected ":"")+(eventDates.has(date)?"has-event":"")+'" data-date="'+date+'">'+day+'</button>'}
+for(let i=0;i<42;i++){const day=i-offset+1;if(day<1||day>daysInMonth){html+='<div class="calendar-day muted-day"></div>';continue}const date=y+"-"+String(m+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"),today=localDateKey();html+='<button class="calendar-day '+(date===today?"today ":"")+(date===selectedCalendarDate?"selected ":"")+(eventDates.has(date)?"has-event":"")+'" data-date="'+date+'">'+day+'</button>'}
 $("calendarGrid").innerHTML=html;$("calendarGrid").querySelectorAll("[data-date]").forEach(b=>b.onclick=()=>{selectedCalendarDate=b.dataset.date;renderCalendar()});
 const day=(data.schedule||[]).find(x=>x.date===selectedCalendarDate),tasks=(data.assignments||[]).filter(x=>x.dueDate===selectedCalendarDate);
 const lessons=(day?.lessons||[]).map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(x.startTime||"")+'–'+esc(x.endTime||"")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");

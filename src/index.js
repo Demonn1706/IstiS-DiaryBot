@@ -1333,24 +1333,21 @@ async function handleBroadcastCallback(callback, env) {
     await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Нет ожидающей рассылки." });
     return;
   }
-  if (pending.target === "channel") {
-    try {
-      await telegram(env, "sendMessage", {
-        chat_id: "@ISTISUpdates",
-        text: "📢 <b>ISTIS · ОБНОВЛЕНИЯ</b>\n━━━━━━━━━━━━━━━━━━\n\n" + escapeHtml(pending.message),
-        parse_mode: "HTML",
-        disable_web_page_preview: true
-      });
-      await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
-      await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "✅ Публикация отправлена в канал @ISTISUpdates." });
-      await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Опубликовано" });
-    } catch (error) {
-      await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "❌ Не удалось опубликовать сообщение в канале. Проверь, что бот добавлен администратором с правом публикации.\n\nТехническая ошибка: " + String(error?.message ?? "Telegram API error").slice(0, 300) });
-      await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Ошибка публикации" });
-    }
+  // Legacy channel confirmations are discarded and must never reach mass broadcast.
+  if (pending?.target === "channel") {
+    await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
+    await telegram(env, "editMessageText", {
+      chat_id: callback.message.chat.id,
+      message_id: callback.message.message_id,
+      text: "Публикация в канал отключена. Рассылка не выполнялась."
+    });
+    await telegram(env, "answerCallbackQuery", {
+      callback_query_id: callback.id,
+      text: "Функция публикации отключена."
+    });
     return;
   }
-  if (pending?.target === "channel") {\n    await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });\n    await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "Публикация в канал отключена. Рассылка не выполнялась." });\n    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Функция публикации отключена." });\n    return;\n  }\n  const usersResponse = await stub.fetch("https://diary-state/users");
+  const usersResponse = await stub.fetch("https://diary-state/users");
   const users = (await usersResponse.json()).users ?? [];
   const recipients = users.filter(user => user.active && user.hasCredentials);
   let sent = 0, failed = 0;

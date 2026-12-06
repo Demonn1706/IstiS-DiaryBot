@@ -166,6 +166,14 @@ async function miniAppMail(request, env) {
   }
 }
 
+async function miniAppStateRequest(env, path, method = "GET", body) {
+  if (!env.DIARY_STATE) throw new Error("Хранилище дневника недоступно.");
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const response = await stub.fetch("https://diary-state" + path, { method, headers: body === undefined ? undefined : { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!response.ok) throw new Error("Не удалось получить состояние дневника.");
+  return method === "GET" ? response.json() : null;
+}
+function miniAppDefaultPreferences() { return { notifications: { mark: true, dot: true, absence: true }, quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 }, subjects: [], extras: { morningSummary: true, eveningSummary: false, nextLesson: true } }; }
 async function miniAppSettings(request, env) {
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
@@ -176,12 +184,12 @@ async function miniAppSettings(request, env) {
   const userId = String(user.id);
   try {
     if (body.action === "get") {
-      const result = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "GET");
-      return json({ ok: true, preferences: result.preferences ?? defaultUserPreferences() });
+      const result = await miniAppStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "GET");
+      return json({ ok: true, preferences: result.preferences ?? miniAppDefaultPreferences() });
     }
     if (body.action === "save") {
       const input = body.preferences && typeof body.preferences === "object" ? body.preferences : {};
-      const current = (await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "GET")).preferences ?? defaultUserPreferences();
+      const current = (await miniAppStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "GET")).preferences ?? miniAppDefaultPreferences();
       const validTime = value => /^([01]\\d|2[0-3]):[0-5]\\d$/.test(String(value ?? ""));
       const preferences = {
         notifications: { mark: input.notifications?.mark !== false, dot: input.notifications?.dot !== false, absence: input.notifications?.absence !== false },
@@ -189,7 +197,7 @@ async function miniAppSettings(request, env) {
         subjects: Array.isArray(current.subjects) ? current.subjects : [],
         extras: { ...(current.extras ?? {}), morningSummary: input.extras?.morningSummary !== false, eveningSummary: Boolean(input.extras?.eveningSummary), nextLesson: input.extras?.nextLesson !== false }
       };
-      const saved = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "PUT", preferences);
+      const saved = await miniAppStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "PUT", preferences);
       return json({ ok: true, preferences: saved.preferences ?? preferences });
     }
     return json({ ok: false, error: "Неизвестное действие настроек." }, 400);
@@ -265,12 +273,12 @@ async function miniAppData(request, env) {
     schedule: (snapshot.schedule ?? []).slice(0, 21),
     updatedAt: snapshot.updatedAt ?? snapshot.lastUpdatedAt ?? null
   };
-  const record = await multiStateRequest(env, "/user?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}));
-  const preferences = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}));
+  const record = await miniAppStateRequest(env, "/user?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}));
+  const preferences = await miniAppStateRequest(env, "/preferences?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}));
   const account = record.user ?? {};
   return json({ ok: true,
     user: { id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "", schoolId: account.schoolId ?? null, connectedAt: account.createdAt ?? null, updatedAt: account.updatedAt ?? null, monitoringActive: Boolean(account.active), lastSuccessAt: account.lastSuccessAt ?? null, lastCheckedAt: account.lastCheckedAt ?? null, hasCredentials: Boolean(account.encryptedCredentials) },
-    preferences: preferences.preferences ?? defaultUserPreferences(), snapshot: safeSnapshot });
+    preferences: preferences.preferences ?? miniAppDefaultPreferences(), snapshot: safeSnapshot });
 }
 
 async function pushPublicKey(env) {
@@ -1092,7 +1100,7 @@ function formatAtOffset(timestamp, offset) {
   return new Date(Number(timestamp) + Number(offset) * 60 * 60 * 1000).toISOString().slice(0, 16).replace("T", " ");
 }
 
-function defaultUserPreferences() {
+function miniAppDefaultPreferences() {
   return {
     notifications: { mark: true, dot: true, absence: true, homework: true },
     quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 },
@@ -1106,10 +1114,10 @@ function uniqueSubjects(snapshot) {
 }
 
 function buildSettingsScreen(preferences, snapshot) {
-  const prefs = { ...defaultUserPreferences(), ...(preferences ?? {}) };
-  prefs.notifications = { ...defaultUserPreferences().notifications, ...(preferences?.notifications ?? {}) };
-  prefs.quietHours = { ...defaultUserPreferences().quietHours, ...(preferences?.quietHours ?? {}) };
-  prefs.extras = { ...defaultUserPreferences().extras, ...(preferences?.extras ?? {}) };
+  const prefs = { ...miniAppDefaultPreferences(), ...(preferences ?? {}) };
+  prefs.notifications = { ...miniAppDefaultPreferences().notifications, ...(preferences?.notifications ?? {}) };
+  prefs.quietHours = { ...miniAppDefaultPreferences().quietHours, ...(preferences?.quietHours ?? {}) };
+  prefs.extras = { ...miniAppDefaultPreferences().extras, ...(preferences?.extras ?? {}) };
   const labels = [["mark","📝 Оценки"],["dot","• Точки"],["absence","⚠️ Пропуски"],["homework","📘 Напоминания о заданиях"]];
   const keyboard = labels.map(([key,label]) => [{ text: (prefs.notifications[key] ? "✅ " : "❌ ") + label, callback_data: "s|toggle|" + key }]);
   const extraLabels = [["morningSummary","☀️ Утренний отчёт"],["eveningSummary","🌙 Вечерняя сводка"],["nextLesson","🔔 Напоминание о паре"],["weakSubjectAlert","📉 Контроль слабых предметов"],["achievements","🏆 Достижения"]];
@@ -1131,7 +1139,7 @@ function buildSettingsScreen(preferences, snapshot) {
 async function loadPreferences(stub, userId) {
   const response = await stub.fetch("https://diary-state/preferences?id=" + encodeURIComponent(userId));
   const data = await response.json();
-  return data.preferences ?? defaultUserPreferences();
+  return data.preferences ?? miniAppDefaultPreferences();
 }
 
 async function savePreferences(stub, userId, preferences) {
@@ -1697,7 +1705,7 @@ async function handleTelegramUpdate(request, env) {
         const preferencesResult = await stub.fetch("https://diary-state/preferences?id=" + encodeURIComponent(userId));
         const preferencesData = await preferencesResult.json();
         const snapshot = await loadJournalSnapshot(env, userId);
-        const settingsScreen = buildSettingsScreen(preferencesData.preferences ?? defaultUserPreferences(), snapshot);
+        const settingsScreen = buildSettingsScreen(preferencesData.preferences ?? miniAppDefaultPreferences(), snapshot);
         reply = settingsScreen.text;
         replyMarkup = settingsScreen.reply_markup;
         parseMode = "HTML";

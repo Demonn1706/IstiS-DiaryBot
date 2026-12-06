@@ -1026,6 +1026,42 @@ async function handleMenuCallback(callback, env, ctx) {
   }
   try {
     const action = String(callback.data ?? "").split("|")[1] ?? "home";
+    // Show an immediate loading state for the timetable, then load cached data
+    // and refresh NetCity without keeping the Telegram callback request open.
+    if (action === "schedule" && ctx?.waitUntil) {
+      await telegram(env, "editMessageText", {
+        chat_id: message.chat.id,
+        message_id: message.message_id,
+        text: "📅 <b>Расписание IstiS</b>\\n\\nЗагружаю сохранённое расписание…",
+        parse_mode: "HTML",
+        reply_markup: { inline_keyboard: [[{ text: "⌂ Главное меню", callback_data: "m|home" }]] }
+      });
+      ctx.waitUntil((async () => {
+        try {
+          const snapshot = await refreshScheduleSnapshot(env, userId, ctx);
+          const screen = {
+            text: snapshot ? buildScheduleText(snapshot, "week") : "Сначала подключи дневник командой /start.",
+            reply_markup: { inline_keyboard: [[{ text: "🗂 Планировщик", callback_data: "m|plan" }, { text: "⌂ Главный экран", callback_data: "m|home" }]] }
+          };
+          await telegram(env, "editMessageText", {
+            chat_id: message.chat.id, message_id: message.message_id,
+            text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup
+          });
+        } catch (error) {
+          console.error("Schedule screen load failed:", error?.message ?? "unknown error");
+          try {
+            await telegram(env, "editMessageText", {
+              chat_id: message.chat.id, message_id: message.message_id,
+              text: "⚠️ Не удалось загрузить расписание. Попробуй открыть раздел ещё раз.",
+              reply_markup: { inline_keyboard: [[{ text: "↻ Повторить", callback_data: "m|schedule" }, { text: "⌂ Меню", callback_data: "m|home" }]] }
+            });
+          } catch (editError) {
+            console.error("Could not display schedule error:", editError?.message ?? "unknown error");
+          }
+        }
+      })());
+      return;
+    }
     const needsSnapshot = ["home","today","tomorrow","schedule","homework","journal","stats","settings","plan"].includes(action);
     const snapshotPromise = needsSnapshot ? (action === "schedule" ? refreshScheduleSnapshot(env,userId,ctx) : loadJournalSnapshot(env,userId)) : Promise.resolve(null);
     let screen;

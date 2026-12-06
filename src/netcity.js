@@ -425,7 +425,8 @@ async function portalJson(session, path, options) {
   }
 }
 
-async function loginPortal(env, credentials, schoolIdOverride) {
+async function loginPortal(env, credentials, schoolIdOverride, options = {}) {
+  const mailOnly = options.mailOnly === true;
   const session = { cookies: new Map(), accessToken: null, version: null };
 
   const loginInfo = await portalJson(session, "logindata");
@@ -475,11 +476,13 @@ async function loginPortal(env, credentials, schoolIdOverride) {
   }
   session.accessToken = loginResult.at;
 
-  const [context, reportFilters, schoolCard] = await Promise.all([
-    portalJson(session, "context"),
-    portalJson(session, "reports/studentGrades"),
-    portalJson(session, "schools/" + schoolId + "/card")
-  ]);
+  const [context, reportFilters, schoolCard] = mailOnly
+    ? [null, await portalJson(session, "reports/studentGrades"), null]
+    : await Promise.all([
+        portalJson(session, "context"),
+        portalJson(session, "reports/studentGrades"),
+        portalJson(session, "schools/" + schoolId + "/card")
+      ]);
   let diaryInit = null;
   try { diaryInit = await portalJson(session, "student/diary/init"); }
   catch (error) { console.warn("NetCity diary initialization unavailable:", error?.message ?? "unknown error"); }
@@ -511,7 +514,7 @@ async function withMailSession(env, userId, operation) {
   const user = record?.user;
   if (!user?.active || !user?.encryptedCredentials) throw new Error("Сначала подключи активный дневник командой /start.");
   const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
-  const { session, reportFilters, diaryInit } = await loginPortal(env, credentials, user.schoolId);
+  const { session, reportFilters, diaryInit } = await loginPortal(env, credentials, user.schoolId, { mailOnly: true });
   try {
     const studentId = findDiaryStudentId(diaryInit, reportFilters);
     if (!studentId) throw new Error("NetCity не вернул ID ученика для внутренней почты.");
@@ -553,26 +556,43 @@ export async function fetchMailMessage(env, userId, messageId) {
   );
 }
 
-export async function fetchMailAttachment(env, userId, attachmentId) {
+async function downloadMailAttachmentWithSession(session, attachmentId) {
   const id = String(attachmentId ?? "").trim();
-  if (!/^\d+$/.test(id)) throw new Error("У вложения некорректный идентификатор.");
-  return withMailSession(env, userId, async session => {
-    const result = await requestPortal(session, "attachments/" + encodeURIComponent(id), { rawResponse: true });
-    const maxBytes = 8 * 1024 * 1024;
-    const declaredSize = Number(result.response.headers.get("content-length") ?? 0);
-    if (declaredSize > maxBytes || result.bytes.byteLength > maxBytes) {
-      throw new Error("Файл превышает лимит 8 МБ.");
+  if (!/^\\d+$/.test(id)) throw new Error("У вложения некорректный идентификатор.");
+  const result = await requestPortal(session, "attachments/" + encodeURIComponent(id), { rawResponse: true });
+  const maxBytes = 8 * 1024 * 1024;
+  const declaredSize = Number(result.response.headers.get("content-length") ?? 0);
+  if (declaredSize > maxBytes || result.bytes.byteLength > maxBytes) {
+    throw new Error("Файл превышает лимит 8 МБ.");
+  }
+  const disposition = result.response.headers.get("content-disposition") ?? "";
+  const encodedName = disposition.match(/filename\\*=UTF-8''([^;]+)/i)?.[1];
+  const plainName = disposition.match(/filename=["']?([^"';]+)["']?/i)?.[1];
+  let filename = plainName ?? "";
+  try { if (encodedName) filename = decodeURIComponent(encodedName); } catch {}
+  return {
+    bytes: result.bytes,
+    filename,
+    contentType: (result.response.headers.get("content-type") ?? "application/octet-stream").split(";")[0]
+  };
+}
+
+export async function fetchMailAttachment(env, userId, attachmentId) {
+  return withMailSession(env, userId, session => downloadMailAttachmentWithSession(session, attachmentId));
+}
+
+export async function fetchMailMessageAttachment(env, userId, messageId, attachmentIndex) {
+  return withMailSession(env, userId, async (session, studentId) => {
+    const mail = await portalJson(session, "mail/messages/" + encodeURIComponent(messageId) + "/read", { params: { userId: studentId } });
+    if (!Number.isInteger(attachmentIndex) || attachmentIndex < 0 || attachmentIndex > 19) {
+      throw new Error("Некорректный номер вложения.");
     }
-    const disposition = result.response.headers.get("content-disposition") ?? "";
-    const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-    const plainName = disposition.match(/filename=["']?([^"';]+)["']?/i)?.[1];
-    let filename = plainName ?? "";
-    try { if (encodedName) filename = decodeURIComponent(encodedName); } catch {}
-    return {
-      bytes: result.bytes,
-      filename,
-      contentType: (result.response.headers.get("content-type") ?? "application/octet-stream").split(";")[0]
-    };
+    const item = (mail.fileAttachments ?? [])[attachmentIndex];
+    if (!item) throw new Error("Вложение не найдено в этом письме.");
+    const attachmentId = item.id ?? item.attachmentId ?? item.fileId;
+    if (attachmentId === undefined || attachmentId === null) throw new Error("NetCity не вернул идентификатор файла.");
+    const file = await downloadMailAttachmentWithSession(session, attachmentId);
+    return { item, file };
   });
 }
 

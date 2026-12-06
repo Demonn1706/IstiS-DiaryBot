@@ -1200,7 +1200,7 @@ async function answerWithAI(env, userId, chatId, prompt) {
   const system = "Ты — ИИ-помощник Telegram-бота IstiS для студента колледжа. Отвечай по-русски, дружелюбно, понятно и по делу. Помогай с учёбой, объясняй темы, составляй планы подготовки и отвечай на обычные вопросы. Если вопрос касается оценок, точек, пропусков, расписания или заданий, используй только переданные данные дневника. Не придумывай отсутствующие записи и прямо говори, если данных нет или они могут быть устаревшими. Не утверждай, что выполнил действия в NetCity или изменил дневник. Не проси пароли, токены и другие секреты. Форматируй ответ обычным текстом Telegram, без Markdown-таблиц. Данные дневника (JSON): " + JSON.stringify(compact);
   try {
     await telegram(env, "sendChatAction", { chat_id: chatId, action: "typing" });
-    const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+    const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
       messages: [{ role: "system", content: system }, ...history, { role: "user", content: prompt.slice(0, 3500) }],
       max_tokens: 700,
       temperature: 0.3

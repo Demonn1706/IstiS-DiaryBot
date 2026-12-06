@@ -15,7 +15,7 @@ const ACKNOWLEDGED_CALLBACKS = new Set();
 export { DiaryState };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
       return json({ ok: true, service: "IstiS Diary Bot", status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
@@ -36,7 +36,7 @@ export default {
     if (url.pathname === "/push/unsubscribe" && request.method === "POST") return pushUnsubscribe(request, env);
     if (request.method === "GET" && url.pathname === "/health") return healthCheck(env);
     if (request.method === "GET" && url.pathname === "/setup") return setupWebhook(url, env);
-    if (request.method === "POST" && url.pathname === "/telegram") return handleTelegramUpdate(request, env);
+    if (request.method === "POST" && url.pathname === "/telegram") return handleTelegramUpdate(request, env, ctx);
     return new Response("Not found", { status: 404 });
   },
 
@@ -635,9 +635,27 @@ function buildJournalScreen(snapshot, view = "dates", page = 0, filter = "all", 
   return buildJournalScreen(snapshot, "dates", 0, "all");
 }
 
-async function refreshScheduleSnapshot(env, userId) {
+async function refreshScheduleSnapshot(env, userId, ctx) {
   const snapshot = await loadJournalSnapshot(env, userId);
   if (!snapshot) return null;
+  // Return the last saved timetable immediately; refresh NetCity in the background
+  // so Telegram never waits for the portal's slow diary/assignment requests.
+  if (ctx?.waitUntil) {
+    ctx.waitUntil((async () => {
+      try {
+        const live = await fetchCurrentSchedule(env, userId);
+        const updated = { ...snapshot, schedule: live.schedule, assignments: live.assignments, scheduleFetchedAt: Date.now(), scheduleError: null };
+        const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+        await stub.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(userId), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
+      } catch (error) {
+        const updated = { ...snapshot, scheduleError: String(error?.message ?? "Не удалось обновить расписание").slice(0, 320), scheduleAttemptedAt: Date.now() };
+        const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+        await stub.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(userId), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
+        console.warn("Background schedule refresh failed:", updated.scheduleError);
+      }
+    })());
+    return snapshot;
+  }
   try {
     const live = await fetchCurrentSchedule(env, userId);
     const updated = {
@@ -1500,7 +1518,7 @@ async function showAIIntro(env, userId, chatId) {
   });
 }
 
-async function handleTelegramUpdate(request, env) {
+async function handleTelegramUpdate(request, env, ctx) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET || !env.DIARY_STATE) {
     return new Response("Bot is not configured", { status: 503 });
   }
@@ -1807,7 +1825,7 @@ async function handleTelegramUpdate(request, env) {
         break;
       }
       case "/schedule": {
-        const snapshot = await refreshScheduleSnapshot(env, userId);
+        const snapshot = await refreshScheduleSnapshot(env, userId, ctx);
         const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
         reply = snapshot ? buildScheduleText(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : "Сначала подключи дневник командой /start.";
         parseMode = "HTML";

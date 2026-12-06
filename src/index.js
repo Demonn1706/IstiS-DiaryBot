@@ -751,7 +751,8 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
     [{text:"🧠 ИИ-помощник",callback_data:"m|ai"}],
     [{text:"📚 История",callback_data:"m|journal"},{text:"📊 Успеваемость",callback_data:"m|stats"}],
     [{text:"⚙️ Настройки",callback_data:"m|settings"},{text:"⏰ Напоминания",callback_data:"m|reminders"}],
-    [{text:"➕ Создать напоминание",callback_data:"m|remind"}]
+    [{text:"➕ Создать напоминание",callback_data:"m|remind"}],
+    [{text:"📢 Канал обновлений ISTIS",url:"https://t.me/ISTISUpdates"}]
   ];
   if (isAdmin) keyboard.push([{text:"🛠 Панель администратора",callback_data:"m|admin"},{text:"📨 Обращения",callback_data:"m|tickets"}]);
   return {text:lines.join("\n"),reply_markup:{inline_keyboard:keyboard}};

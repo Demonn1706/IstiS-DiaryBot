@@ -493,6 +493,7 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
     [{text:"🗓 Мой день",callback_data:"m|today"},{text:"📅 Расписание",callback_data:"m|schedule"}],
     [{text:"📘 Задания",callback_data:"m|homework"},{text:"🗂 Планировщик",callback_data:"m|plan"}],
     [{text:"✉️ Почта NetCity",callback_data:"m|mail"}],
+    [{text:"🧠 ИИ-помощник",callback_data:"m|ai"}],
     [{text:"📚 История",callback_data:"m|journal"},{text:"📊 Успеваемость",callback_data:"m|stats"}],
     [{text:"⚙️ Настройки",callback_data:"m|settings"},{text:"⏰ Напоминания",callback_data:"m|reminders"}],
     [{text:"➕ Создать напоминание",callback_data:"m|remind"}]
@@ -760,6 +761,9 @@ async function handleMenuCallback(callback, env) {
     else if (action==="schedule") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"week"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="homework") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="mail") screen = await buildMailFolderScreen(env,userId,"Inbox",1);
+    else if (action==="ai") { screen = {text:"🧠 <b>ИИ-помощник IstiS</b>\n\nНажми «Начать диалог» и отправь вопрос обычным сообщением. Можно спрашивать об учёбе, оценках, расписании и любых других темах.",reply_markup:{inline_keyboard:[[{text:"Начать диалог",callback_data:"m|ai-start"},{text:"🧹 Очистить",callback_data:"m|ai-reset"}],[{text:"⌂ Главное меню",callback_data:"m|home"}]]}}; }
+    else if (action==="ai-start") { screen = {text:"🧠 <b>ИИ готов к диалогу</b>\n\nПросто отправь мне сообщение следующим сообщением.",reply_markup:{inline_keyboard:[[{text:"🧹 Очистить диалог",callback_data:"m|ai-reset"},{text:"⌂ Меню",callback_data:"m|home"}]]}}; }
+    else if (action==="ai-reset") { await env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")).fetch("https://diary-state/ai-history?userId="+encodeURIComponent(userId),{method:"DELETE"}); screen = {text:"🧹 <b>Диалог с ИИ очищен.</b>\nМожешь начать разговор заново.",reply_markup:{inline_keyboard:[[{text:"Начать диалог",callback_data:"m|ai-start"},{text:"⌂ Меню",callback_data:"m|home"}]]}}; }
     else if (action==="journal") { const snapshot=await snapshotPromise; screen = snapshot?buildJournalScreen(snapshot,"dates",0,"all"):{text:"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="stats") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildStatsText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="settings") { const [snapshot,prefs]=await Promise.all([snapshotPromise,loadPreferences(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")),userId)]); screen = buildSettingsScreen(prefs,snapshot); }
@@ -1174,6 +1178,55 @@ async function handleSupportCallback(callback, env) {
   await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
 }
 
+async function answerWithAI(env, userId, chatId, prompt) {
+  if (!env.AI?.run) {
+    await telegram(env, "sendMessage", { chat_id: chatId, text: "ИИ пока не подключён к Worker. Проверь привязку Workers AI в Cloudflare." });
+    return;
+  }
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const historyResponse = await stub.fetch("https://diary-state/ai-history?userId=" + encodeURIComponent(userId));
+  const historyData = historyResponse.ok ? await historyResponse.json() : { messages: [] };
+  const history = Array.isArray(historyData.messages) ? historyData.messages.slice(-10) : [];
+  const snapshot = await loadJournalSnapshot(env, userId);
+  const compact = snapshot ? {
+    marks: (snapshot.marks ?? []).slice(-60).map(x => ({ date:x.date, subject:x.subject, mark:x.mark, type:x.type })),
+    dots: (snapshot.dots ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, title:x.title })),
+    absences: (snapshot.absences ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, reason:x.reason })),
+    assignments: (snapshot.assignments ?? []).slice(-30).map(x => ({ dueDate:x.dueDate, subject:x.subject, title:x.title, mark:x.mark })),
+    schedule: (snapshot.schedule ?? []).slice(0,14).map(day => ({ date:day.date, lessons:(day.lessons ?? []).map(x => ({ subject:x.subject, startTime:x.startTime, endTime:x.endTime, room:x.room })) }))
+  } : null;
+  const system = "Ты — ИИ-помощник Telegram-бота IstiS для студента колледжа. Отвечай по-русски, дружелюбно, понятно и по делу. Помогай с учёбой, объясняй темы, составляй планы подготовки и отвечай на обычные вопросы. Если вопрос касается оценок, точек, пропусков, расписания или заданий, используй только переданные данные дневника. Не придумывай отсутствующие записи и прямо говори, если данных нет или они могут быть устаревшими. Не утверждай, что выполнил действия в NetCity или изменил дневник. Не проси пароли, токены и другие секреты. Форматируй ответ обычным текстом Telegram, без Markdown-таблиц. Данные дневника (JSON): " + JSON.stringify(compact);
+  try {
+    await telegram(env, "sendChatAction", { chat_id: chatId, action: "typing" });
+    const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", {
+      messages: [{ role: "system", content: system }, ...history, { role: "user", content: prompt.slice(0, 3500) }],
+      max_tokens: 700,
+      temperature: 0.3
+    });
+    const answer = String(result?.response ?? result?.choices?.[0]?.message?.content ?? "").trim();
+    if (!answer) throw new Error("ИИ вернул пустой ответ");
+    const updated = [...history, { role: "user", content: prompt.slice(0, 3500) }, { role: "assistant", content: answer }].slice(-12);
+    await stub.fetch("https://diary-state/ai-history?userId=" + encodeURIComponent(userId), {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: updated })
+    });
+    await telegram(env, "sendMessage", { chat_id: chatId, text: answer.slice(0, 3900), reply_markup: { inline_keyboard: [[{ text: "🧹 Очистить диалог", callback_data: "m|ai-reset" }, { text: "⌂ Меню", callback_data: "m|home" }]] } });
+  } catch (error) {
+    console.error("IstiS AI error:", error?.message ?? "unknown error");
+    await telegram(env, "sendMessage", { chat_id: chatId, text: "⚠️ Сейчас ИИ не смог ответить. Попробуй ещё раз чуть позже.\n\nТехническая причина: " + String(error?.message ?? "ошибка модели").slice(0, 220) });
+  }
+}
+
+async function showAIIntro(env, userId, chatId) {
+  const response = await env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"))
+    .fetch("https://diary-state/ai-history?userId=" + encodeURIComponent(userId));
+  const count = response.ok ? ((await response.json()).messages ?? []).length : 0;
+  await telegram(env, "sendMessage", {
+    chat_id: chatId,
+    text: "🧠 ISTIS · ИИ-ПОМОЩНИК\n━━━━━━━━━━━━━━━━━━\n\nМожешь просто написать вопрос следующим сообщением — я отвечу прямо здесь.\n\nПомогаю разбирать оценки и успеваемость, объяснять учебные темы, готовиться к зачётам, планировать задания и отвечать на обычные вопросы. Для вопросов о дневнике использую сохранённые данные NetCity и не выдумываю записи.\n\nКонтекст диалога сохранён: " + count + " сообщений.\nОчистить его: /ai_reset",
+    reply_markup: { inline_keyboard: [[{ text: "🧹 Очистить диалог", callback_data: "m|ai-reset" }, { text: "⌂ Главное меню", callback_data: "m|home" }]] }
+  });
+}
+
 async function handleTelegramUpdate(request, env) {
   if (!env.TELEGRAM_BOT_TOKEN || !env.WEBHOOK_SECRET || !env.DIARY_STATE) {
     return new Response("Bot is not configured", { status: 503 });
@@ -1279,6 +1332,10 @@ async function handleTelegramUpdate(request, env) {
       return new Response("OK");
     }
   }
+  if (plainText) {
+    await answerWithAI(env, userId, chatId, message.text.trim());
+    return new Response("OK");
+  }
   let reply = "";
   let replyMarkup = null;
   let parseMode = null;
@@ -1315,6 +1372,8 @@ async function handleTelegramUpdate(request, env) {
           "Нужна помощь? Отправь /admin — обращение получит номер тикета, а ответ придёт сюда.\nПоддержка: @kodirovchhik";
         break;
       }
+      case "/ai": { await showAIIntro(env, userId, chatId); return new Response("OK"); }
+      case "/ai_reset": { await stub.fetch("https://diary-state/ai-history?userId=" + encodeURIComponent(userId), { method: "DELETE" }); reply = "🧹 История диалога с ИИ очищена."; break; }
       case "/contact":
         reply = "Для обращения в поддержку используй /admin — бот создаст тикет и передаст сообщение администратору.\nТакже можно написать напрямую: @kodirovchhik";
         break;

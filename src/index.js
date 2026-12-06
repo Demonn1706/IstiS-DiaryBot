@@ -1332,12 +1332,29 @@ async function handleBroadcastCallback(callback, env) {
     await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Нет ожидающей рассылки." });
     return;
   }
+  if (pending.target === "channel") {
+    try {
+      await telegram(env, "sendMessage", {
+        chat_id: "@ISTISUpdates",
+        text: "📢 <b>ISTIS · ОБНОВЛЕНИЯ</b>\n━━━━━━━━━━━━━━━━━━\n\n" + escapeHtml(pending.message),
+        parse_mode: "HTML",
+        disable_web_page_preview: true
+      });
+      await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
+      await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "✅ Публикация отправлена в канал @ISTISUpdates." });
+      await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Опубликовано" });
+    } catch (error) {
+      await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "❌ Не удалось опубликовать сообщение в канале. Проверь, что бот добавлен администратором с правом публикации.\n\nТехническая ошибка: " + String(error?.message ?? "Telegram API error").slice(0, 300) });
+      await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Ошибка публикации" });
+    }
+    return;
+  }
   const usersResponse = await stub.fetch("https://diary-state/users");
   const users = (await usersResponse.json()).users ?? [];
   const recipients = users.filter(user => user.active && user.hasCredentials);
   let sent = 0, failed = 0;
   for (const user of recipients) {
-    try { await telegram(env, "sendMessage", { chat_id: user.chatId, text: "📢 Объявление IstiS\n\n" + pending }); sent++; }
+    try { await telegram(env, "sendMessage", { chat_id: user.chatId, text: "📢 Объявление IstiS\n\n" + pending.message }); sent++; }
     catch { failed++; }
   }
   await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
@@ -1686,7 +1703,7 @@ async function handleTelegramUpdate(request, env) {
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
           "Мониторинг проверяет изменения автоматически. Уведомления отправляются только владельцу подключённого дневника.\n\n" +
           "ВОПРОСЫ И ПОДДЕРЖКА\n/admin — создать тикет и написать администратору\n/close — закрыть своё обращение\n/contact — контакты поддержки\nTelegram: @kodirovchhik";
-        if (isAdmin) reply += "\n/admin — панель администратора\n/tickets — обращения пользователей\n/broadcast — объявление всем пользователям";
+        if (isAdmin) reply += "\n/admin — панель администратора\n/tickets — обращения пользователей\n/broadcast — объявление всем активным пользователям\n/postchannel — публикация обновления в @ISTISUpdates";
         break;
       case "/mail": {
         await configureBotProfile(env);
@@ -1836,6 +1853,19 @@ async function handleTelegramUpdate(request, env) {
         await stub.fetch("https://diary-state/broadcast-pending", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text.slice(0, 3000) }) });
         reply = "📢 <b>Подтвердить рассылку?</b>\n\nПолучателей: активные подключённые пользователи.\n\n" + escapeHtml(text.slice(0, 2500));
         replyMarkup = { inline_keyboard: [[{ text: "✅ Отправить всем", callback_data: "b|confirm" }, { text: "Отмена", callback_data: "b|cancel" }]] };
+        parseMode = "HTML";
+        break;
+      }
+      case "/postchannel": {
+        if (!isAdmin) { reply = "Эта команда доступна только администратору."; break; }
+        const text = message.text.trim().replace(/^\/postchannel(?:@\w+)?\s*/i, "").trim();
+        if (!text) { reply = "Формат: /postchannel текст обновления\nСообщение будет опубликовано в @ISTISUpdates после подтверждения."; break; }
+        await stub.fetch("https://diary-state/broadcast-pending", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text.slice(0, 3000), target: "channel" })
+        });
+        reply = "📢 <b>ПРЕДПРОСМОТР ПУБЛИКАЦИИ</b>\n\nКанал: @ISTISUpdates\n\n" + escapeHtml(text.slice(0, 2500)) + "\n\nОпубликовать?";
+        replyMarkup = { inline_keyboard: [[{ text: "✅ Опубликовать", callback_data: "b|confirm" }, { text: "Отмена", callback_data: "b|cancel" }]] };
         parseMode = "HTML";
         break;
       }

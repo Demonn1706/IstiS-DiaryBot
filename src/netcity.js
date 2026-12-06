@@ -889,7 +889,17 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
     end.setUTCDate(start.getUTCDate() + 6);
     const dateText = value => value.getUTCFullYear() + "-" + String(value.getUTCMonth() + 1).padStart(2, "0") + "-" + String(value.getUTCDate()).padStart(2, "0");
     const diary = await portalJson(session, "student/diary", {
-      headers: { Referer: PORTAL + "/angular/school/studentdiary/" },
+      // Reproduce the same-origin XHR headers used by the NetCity Angular diary.
+      // Some installations reject this endpoint with HTTP 403 when these are absent,
+      // even though the same access token can read the grades/report APIs.
+      headers: {
+        Referer: PORTAL + "/angular/school/studentdiary/",
+        "X-Requested-With": "XMLHttpRequest",
+        "Accept-Language": "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin"
+      },
       params: {
         studentId,
         weekStart: dateText(start),

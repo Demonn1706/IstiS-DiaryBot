@@ -790,7 +790,11 @@ function buildScheduleText(snapshot, mode = "week") {
   const tomorrowKey = tomorrowDate.getUTCFullYear() + "-" + String(tomorrowDate.getUTCMonth()+1).padStart(2,"0") + "-" + String(tomorrowDate.getUTCDate()).padStart(2,"0");
   const filtered = schedule.filter(day => mode === "today" ? day.date === todayKey : mode === "tomorrow" ? day.date === tomorrowKey : day.date >= todayKey);
   const lines = ["📅 <b>Расписание IstiS</b>",""];
-  if (!filtered.length) return "На выбранный период занятий в сохранённом расписании нет.";
+  if (snapshot?.scheduleError) {
+    lines.push("⚠️ <i>Показаны сохранённые данные: актуальное расписание не обновилось.</i>");
+    lines.push("Причина: " + escapeHtml(snapshot.scheduleError), "");
+  }
+  if (!filtered.length) return (snapshot?.scheduleError ? lines.join("\n") + "\n" : "") + "На выбранный период занятий в сохранённом расписании нет.";
   for (const day of filtered) {
     const [year,month,date] = day.date.split("-");
     lines.push("<b>" + date + "." + month + "." + year + "</b>");

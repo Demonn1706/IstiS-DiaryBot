@@ -23,6 +23,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "GET" && url.pathname === "/miniapp") return new Response(MINI_APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env);
+    if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
     if (request.method === "GET" && url.pathname === "/connect") return new Response(CONNECT_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/connect") return connectDiary(request, env);
     if (request.method === "GET" && url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "application/javascript; charset=utf-8", "service-worker-allowed": "/", "cache-control": "no-cache" } });
@@ -70,6 +71,56 @@ async function verifyMiniAppInitData(initData, botToken) {
   for (let i = 0; i < calculatedHash.length; i++) diff |= calculatedHash.charCodeAt(i) ^ receivedHash.toLowerCase().charCodeAt(i);
   if (diff !== 0) return null;
   try { return JSON.parse(params.get("user") || "null"); } catch { return null; }
+}
+
+async function miniAppAI(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
+  let user;
+  try { user = await verifyMiniAppInitData(String(body.initData || ""), env.TELEGRAM_BOT_TOKEN); }
+  catch (error) { console.error("Mini App AI auth failed:", error?.message ?? "unknown error"); }
+  if (!user?.id) return json({ ok: false, error: "Не удалось подтвердить Telegram. Открой приложение через кнопку ISTIS в боте." }, 401);
+  if (!env.DIARY_STATE) return json({ ok: false, error: "Хранилище диалога пока недоступно." }, 503);
+  const userId = String(user.id);
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const historyUrl = "https://diary-state/ai-history?userId=" + encodeURIComponent(userId);
+  if (body.action === "clear") {
+    const cleared = await stub.fetch(historyUrl, { method: "DELETE" });
+    if (!cleared.ok) return json({ ok: false, error: "Не удалось очистить диалог." }, 502);
+    return json({ ok: true, messages: [] });
+  }
+  const historyResponse = await stub.fetch(historyUrl);
+  const historyData = historyResponse.ok ? await historyResponse.json() : { messages: [] };
+  const history = Array.isArray(historyData.messages) ? historyData.messages.slice(-10) : [];
+  if (body.action === "history") return json({ ok: true, messages: history });
+  const prompt = String(body.message ?? "").trim().slice(0, 2500);
+  if (!prompt) return json({ ok: false, error: "Напиши вопрос." }, 400);
+  if (!env.AI?.run) return json({ ok: false, error: "ИИ сейчас не подключён к Worker." }, 503);
+  const snapshot = await loadJournalSnapshot(env, userId);
+  const compact = snapshot ? {
+    marks: (snapshot.marks ?? []).slice(-60).map(x => ({ date:x.date, subject:x.subject, mark:x.mark, type:x.type })),
+    dots: (snapshot.dots ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, title:x.title })),
+    absences: (snapshot.absences ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, reason:x.reason })),
+    assignments: (snapshot.assignments ?? []).slice(-30).map(x => ({ dueDate:x.dueDate, subject:x.subject, title:x.title, mark:x.mark })),
+    schedule: (snapshot.schedule ?? []).slice(0,14).map(day => ({ date:day.date, lessons:(day.lessons ?? []).map(x => ({ subject:x.subject, startTime:x.startTime, endTime:x.endTime, room:x.room })) }))
+  } : null;
+  const system = "Ты — ИИ-помощник IstiS. Отвечай по-русски, прямо и по существу. По умолчанию 1–4 предложения; подробно только по просьбе. Не добавляй шаблонные вступления и заключения. Помогай с учёбой и обычными вопросами. По вопросам дневника используй только переданные данные, не выдумывай записи и отмечай, если данных нет или они могут быть устаревшими. Не утверждай, что изменил NetCity. Данные дневника (JSON): " + JSON.stringify(compact);
+  try {
+    const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+      messages: [{ role: "system", content: system }, ...history, { role: "user", content: prompt }],
+      max_tokens: 700,
+      temperature: 0.3
+    });
+    const answer = String(result?.response ?? result?.choices?.[0]?.message?.content ?? "").trim();
+    if (!answer) throw new Error("ИИ вернул пустой ответ");
+    const messages = [...history, { role: "user", content: prompt }, { role: "assistant", content: answer }].slice(-12);
+    const saved = await stub.fetch(historyUrl, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages }) });
+    if (!saved.ok) throw new Error("Не удалось сохранить историю диалога");
+    return json({ ok: true, messages });
+  } catch (error) {
+    console.error("Mini App AI error:", error?.message ?? "unknown error");
+    return json({ ok: false, error: "ИИ не смог ответить: " + String(error?.message ?? "ошибка модели").slice(0, 180) }, 502);
+  }
 }
 
 async function miniAppData(request, env) {

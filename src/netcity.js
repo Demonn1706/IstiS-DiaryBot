@@ -673,7 +673,6 @@ export async function sendMailMessage(env, userId, draft) {
       if (!bytes.length || bytes.length > 5 * 1024 * 1024) throw new Error("Каждое вложение должно быть не пустым и не больше 5 МБ.");
       const form = new FormData();
       form.append("file", new Blob([bytes], { type: String(file.contentType || "application/octet-stream") }), name);
-      form.append("description", "");
       const uploaded = await portalJson(session, "attachments", { method: "POST", formData: form });
       if (typeof uploaded !== "string" || !uploaded) throw new Error("NetCity не вернул идентификатор загруженного файла.");
       fileAttachmentGuids.push(uploaded);

@@ -1363,6 +1363,44 @@ async function handleBroadcastCallback(callback, env) {
   await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Готово" });
 }
 
+
+async function handleChannelPublishCallback(callback, env) {
+  const userId = String(callback.from?.id ?? "");
+  if (userId !== String(env.TELEGRAM_USER_ID)) {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." });
+    return;
+  }
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const response = await stub.fetch("https://diary-state/broadcast-pending");
+  const pendingValue = (await response.json()).message;
+  const pending = typeof pendingValue === "string" ? null : pendingValue;
+  const action = String(callback.data ?? "").split("|")[1];
+  if (action === "cancel") {
+    if (pending?.target === "channel") await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
+    await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "Публикация в канал отменена." });
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Отменено" });
+    return;
+  }
+  if (action !== "confirm" || pending?.target !== "channel" || !pending.message) {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Эта публикация уже неактуальна. Создай её заново через /postchannel." });
+    return;
+  }
+  try {
+    await telegram(env, "sendMessage", {
+      chat_id: "@ISTISUpdates",
+      text: "📢 <b>ISTIS · ОБНОВЛЕНИЯ</b>\\n━━━━━━━━━━━━━━━━━━\\n\\n" + escapeHtml(pending.message),
+      parse_mode: "HTML",
+      disable_web_page_preview: true
+    });
+    await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
+    await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "✅ Публикация отправлена только в канал @ISTISUpdates." });
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Опубликовано в канале" });
+  } catch (error) {
+    await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "❌ Не удалось опубликовать в канале.\\n\\n" + String(error?.message ?? "Telegram API error").slice(0, 300) });
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Ошибка публикации" });
+  }
+}
+
 async function handleReminderCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
   if (!callback.message?.chat?.id || String(callback.message.chat.id) !== userId || callback.message.chat.type !== "private") return;
@@ -1523,7 +1561,7 @@ async function handleTelegramUpdate(request, env) {
       else if (callbackData.startsWith("s|")) await handleSettingsCallback(callback, env);
       else if (callbackData.startsWith("a|")) await handleAdminCallback(callback, env);
       else if (callbackData.startsWith("r|")) await handleReminderCallback(callback, env);
-      else if (callbackData.startsWith("b|")) await handleBroadcastCallback(callback, env);
+      else if (callbackData.startsWith("b|")) await handleBroadcastCallback(callback, env);\n      else if (callbackData.startsWith("c|")) await handleChannelPublishCallback(callback, env);
       else if (callbackData.startsWith("t|")) await handleSupportCallback(callback, env);
       else if (callbackData.startsWith("m|")) await handleMenuCallback(callback, env);
       else await handleJournalCallback(callback, env);

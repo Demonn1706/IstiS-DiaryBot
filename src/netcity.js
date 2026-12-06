@@ -889,20 +889,24 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
   if (yearId === undefined || yearId === null || String(yearId).trim() === "") {
     throw new Error("NetCity не вернул yearId текущего учебного года в context");
   }
-  const today = new Date(portalDateAtOffset(0) + "T00:00:00Z");
-  const mondayOffset = (today.getUTCDay() + 6) % 7;
+  // NetSchool's own client takes the initial weekStart from
+  // student/diary/init and requests an exclusive end date exactly 7 days later.
+  // Recomputing Monday..Sunday locally can produce a range the portal rejects.
+  const initialWeekStart = diaryInit?.weekStart ? new Date(diaryInit.weekStart) : null;
+  if (!initialWeekStart || Number.isNaN(initialWeekStart.getTime())) {
+    throw new Error("NetCity не вернул weekStart из student/diary/init");
+  }
   const schedule = [];
   const assignmentMap = new Map();
 
   for (let week = 0; week < 2; week++) {
-    const start = new Date(today);
-    start.setUTCDate(today.getUTCDate() - mondayOffset + week * 7);
+    const start = new Date(initialWeekStart);
+    start.setUTCDate(start.getUTCDate() + week * 7);
     const end = new Date(start);
-    end.setUTCDate(start.getUTCDate() + 6);
-    const dateText = value => value.getUTCFullYear() + "-" + String(value.getUTCMonth() + 1).padStart(2, "0") + "-" + String(value.getUTCDate()).padStart(2, "0");
+    end.setUTCDate(end.getUTCDate() + 7);
+    const dateText = value => value.toISOString().slice(0, 10);
     const diary = await portalJson(session, "student/diary", {
-      // Match the portal's published frontend request: GET + the "at" token.
-      // Spoofed Sec-Fetch-* and X-Requested-With headers can trigger edge/WAF checks.
+      // Match the NetSchool client: the access token is sent in "at".
       minimalHeaders: true,
       headers: { Referer: PORTAL + "/angular/school/studentdiary/" },
       params: {

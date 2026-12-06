@@ -879,10 +879,12 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
   // The diary init endpoint differs between NetCity installations. The SID
   // report filter is the same student identifier used by the working grades report.
   const studentId = diaryInit?.students?.[0]?.studentId ?? findDiaryStudentId(diaryInit, reportFilters);
-  // The Angular appContext exposes the active school year as yearId;
-  // the context endpoint also carries it as schoolyear.id on this portal.
-  const yearId = context?.schoolyear?.id ?? context?.yearId ?? context?.year?.id ??
-    context?.currentYearId ?? context?.currentYear?.id ?? diaryInit?.yearId ?? diaryInit?.year?.id;
+  // NetSchool's appContext.yearId maps to context.year.id. The older
+  // schoolyear.id field is used by reports as SCHOOLYEARID and is not
+  // guaranteed to be the same identifier expected by student/diary.
+  const yearId = context?.year?.id ?? context?.yearId ??
+    context?.currentYearId ?? context?.currentYear?.id ??
+    diaryInit?.yearId ?? diaryInit?.year?.id ?? context?.schoolyear?.id;
   if (!studentId) throw new Error("NetCity не вернул studentId из student/diary/init или фильтра SID");
   if (yearId === undefined || yearId === null || String(yearId).trim() === "") {
     throw new Error("NetCity не вернул yearId текущего учебного года в context");

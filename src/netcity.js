@@ -356,6 +356,7 @@ async function requestPortal(session, path, options = {}) {
     body,
     rawResponse = false,
     minimalHeaders = false,
+    skipSecurityRetry = false,
     headers: extraHeaders = {}
   } = options;
 
@@ -397,6 +398,28 @@ async function requestPortal(session, path, options = {}) {
   });
 
   absorbCookies(session, response.headers);
+
+  // NetSchool may return an HTML security-warning page instead of diary JSON.
+  // Its own client acknowledges this page with WarnType=2 and retries the request.
+  if (!skipSecurityRetry && (response.headers.get("content-type") ?? "").includes("text/html")) {
+    const warningPage = await response.clone().text();
+    if (warningPage.length < 2000 && warningPage.includes("/asp/SecurityWarning.asp")) {
+      const form = new FormData();
+      form.append("at", session.accessToken ?? "");
+      form.append("WarnType", "2");
+      try {
+        await requestPortal(session, "../asp/SecurityWarning.asp", {
+          method: "POST",
+          formData: form,
+          skipSecurityRetry: true
+        });
+        return await requestPortal(session, path, { ...options, skipSecurityRetry: true });
+      } catch (error) {
+        console.warn("NetCity security-warning acknowledgement failed:", error?.message ?? "unknown error");
+      }
+    }
+  }
+
   if (rawResponse) {
     if (!response.ok) {
       const contentType = response.headers.get("content-type") ?? "unknown";
@@ -905,18 +928,28 @@ async function getStudentDiaryData(session, diaryInit, context, reportFilters) {
     const end = new Date(start);
     end.setUTCDate(end.getUTCDate() + 7);
     const dateText = value => value.toISOString().slice(0, 10);
-    const diary = await portalJson(session, "student/diary", {
-      // Match the NetSchool client: the access token is sent in "at".
-      minimalHeaders: true,
-      headers: { Referer: PORTAL + "/angular/school/studentdiary/" },
-      params: {
-        studentId,
-        weekStart: dateText(start),
-        weekEnd: dateText(end),
-        withLaAssigns: true,
-        yearId
+    let diary;
+    try {
+      diary = await portalJson(session, "student/diary", {
+        // Match the published NetSchool client exactly: only the required query parameters.
+        minimalHeaders: true,
+        headers: { Referer: PORTAL + "/angular/school/studentdiary/" },
+        params: {
+          studentId,
+          weekStart: dateText(start),
+          weekEnd: dateText(end),
+          yearId
+        }
+      });
+    } catch (error) {
+      // The current week is essential. If the portal blocks a future week,
+      // keep the valid current-week timetable instead of discarding everything.
+      if (week === 0) {
+        throw new Error(String(error?.message ?? error) + " (период " + dateText(start) + " — " + dateText(end) + ")");
       }
-    });
+      console.warn("Next NetCity diary week unavailable:", error?.message ?? "unknown error");
+      break;
+    }
     for (const day of diary.weekDays ?? []) {
       const lessons = [];
       for (const lesson of day.lessons ?? []) {

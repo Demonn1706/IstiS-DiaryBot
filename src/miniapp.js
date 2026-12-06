@@ -160,6 +160,7 @@ button:disabled{opacity:.48;cursor:default}
 <div class="section-head"><div class="section-title">Успеваемость</div><button class="section-link" data-go="grades">Все оценки →</button></div>
 <div class="grid"><div class="stat"><div class="stat-label">Средний балл</div><div class="stat-value" id="average">—</div><div class="stat-note">по оценкам</div></div><div class="stat"><div class="stat-label">Точки</div><div class="stat-value" id="dots">—</div><div class="stat-note">в дневнике</div></div><div class="stat"><div class="stat-label">Пропуски</div><div class="stat-value" id="absences">—</div><div class="stat-note">записей</div></div></div>
 <div class="section-head"><div class="section-title">По предметам</div></div><div class="panel" id="subjectStats"><div class="empty">Статистика появится после загрузки оценок</div></div>
+<div class="section-head"><div class="section-title">Динамика оценок</div><span class="muted">по месяцам</span></div><div class="panel" id="gradeTrend"><div class="empty">Динамика появится после накопления оценок</div></div>
 <div class="section-head"><div class="section-title">Быстрый доступ</div></div>
 <div class="quick"><button class="quick-card" data-go="schedule"><span class="quick-icon">▦</span><span><span class="quick-title">Расписание</span><span class="quick-sub">Занятия и аудитории</span></span></button><button class="quick-card" data-go="grades"><span class="quick-icon">✧</span><span><span class="quick-title">Оценки</span><span class="quick-sub">История результатов</span></span></button><button class="quick-card" data-go="tasks"><span class="quick-icon">✓</span><span><span class="quick-title">Задания</span><span class="quick-sub">Что нужно выполнить</span></span></button><button class="quick-card" data-go="ai"><span class="quick-icon">✳</span><span><span class="quick-title">ИИ-помощник</span><span class="quick-sub">Задать вопрос</span></span></button><button class="quick-card" data-go="mail"><span class="quick-icon">✉</span><span><span class="quick-title">Почта</span><span class="quick-sub">Письма NetCity</span></span></button><button class="quick-card" data-go="calendar"><span class="quick-icon">▦</span><span><span class="quick-title">Календарь</span><span class="quick-sub">Пары по датам</span></span></button><button class="quick-card" data-go="notifications"><span class="quick-icon">◉</span><span><span class="quick-title">Активность</span><span class="quick-sub">Последние события</span></span></button></div>
 <div class="section-head"><div class="section-title">Ближайшие занятия</div><button class="section-link" data-go="schedule">Все →</button></div><div class="panel" id="homeLessons"><div class="loader"></div></div>
@@ -193,6 +194,21 @@ $("dots").textContent=dots.length;$("absences").textContent=abs.length;$("gradeT
 const groups={};marks.forEach(x=>{const v=Number(x.mark);if(Number.isFinite(v)&&v>0){const k=x.subject||"Без предмета";(groups[k]??=[]).push(v)}});
 const subjects=Object.entries(groups).map(([name,values])=>({name,avg:values.reduce((a,b)=>a+b,0)/values.length,count:values.length})).sort((a,b)=>b.avg-a.avg);
 $("subjectStats").innerHTML=subjects.length?subjects.slice(0,8).map(x=>'<div style="padding:10px 0;border-bottom:1px solid #ffffff0d"><div class="row"><span class="subject">'+esc(x.name)+'</span><span class="row-title">'+x.avg.toFixed(2).replace(".",",")+'</span></div><div style="height:5px;border-radius:8px;background:#253349;margin-top:8px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,x.avg/5*100)+'%;background:linear-gradient(90deg,#477fe0,#80b2ff);border-radius:8px"></div></div><div class="muted" style="margin-top:4px">'+x.count+' оценок</div></div>').join(""):'<div class="empty">Оценок для статистики пока нет</div>';
+const monthly={};
+marks.forEach(x=>{
+const value=Number(x.mark);if(!Number.isFinite(value)||value<=0)return;
+const raw=String(x.date||"");
+let match=raw.match(/^(\\d{4})-(\\d{2})/);
+if(!match){const d=raw.match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})/);if(d)match=[null,d[3],d[2]]}
+if(!match)return;
+const key=match[1]+"-"+match[2];(monthly[key]??=[]).push(value);
+});
+const trend=Object.entries(monthly).sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
+$("gradeTrend").innerHTML=trend.length?'<div style="display:grid;grid-template-columns:repeat('+trend.length+',minmax(0,1fr));gap:9px;align-items:end;min-height:112px">'+trend.map(([month,values])=>{
+const value=values.reduce((a,b)=>a+b,0)/values.length;
+const label=new Intl.DateTimeFormat("ru-RU",{month:"short"}).format(new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1));
+return '<div style="text-align:center;min-width:0"><div class="row-title" style="font-size:12px;margin-bottom:7px">'+value.toFixed(2).replace(".",",")+'</div><div style="height:66px;display:flex;align-items:end;background:#253349;border-radius:9px;overflow:hidden"><div style="width:100%;height:'+Math.max(4,Math.min(100,value/5*100))+'%;background:linear-gradient(180deg,#8bbaff,#3974c8);border-radius:8px 8px 0 0"></div></div><div class="muted" style="margin-top:7px;text-transform:capitalize">'+label+'</div><div class="muted">'+values.length+' шт.</div></div>'
+}).join("")+'</div><div class="muted" style="margin-top:12px">Средний балл за каждый месяц · последние '+trend.length+' месяцев с оценками</div>':'<div class="empty">Пока недостаточно датированных оценок для графика</div>';
 $("taskCount").textContent="Заданий: "+tasks.length;$("scheduleCount").textContent="Дней: "+days.length;
 const lessons=[];days.forEach(day=>(day.lessons||[]).forEach(item=>lessons.push({date:day.date,...item})));
 lessons.sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime));

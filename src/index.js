@@ -1017,7 +1017,7 @@ async function handleMailCallback(callback, env) {
   }
 }
 
-async function handleMenuCallback(callback, env) {
+async function handleMenuCallback(callback, env, ctx) {
   const userId = String(callback.from?.id ?? "");
   const message = callback.message;
   if (!message?.chat?.id || String(message.chat.id)!==userId || message.chat.type!=="private") {
@@ -1027,7 +1027,7 @@ async function handleMenuCallback(callback, env) {
   try {
     const action = String(callback.data ?? "").split("|")[1] ?? "home";
     const needsSnapshot = ["home","today","tomorrow","schedule","homework","journal","stats","settings","plan"].includes(action);
-    const snapshotPromise = needsSnapshot ? loadJournalSnapshot(env,userId) : Promise.resolve(null);
+    const snapshotPromise = needsSnapshot ? (action === "schedule" ? refreshScheduleSnapshot(env,userId,ctx) : loadJournalSnapshot(env,userId)) : Promise.resolve(null);
     let screen;
     if (action==="home") { const snapshot=await snapshotPromise; screen = buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID)); }
     else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
@@ -1542,7 +1542,7 @@ async function handleTelegramUpdate(request, env, ctx) {
       else if (callbackData.startsWith("r|")) await handleReminderCallback(callback, env);
       else if (callbackData.startsWith("b|")) await handleBroadcastCallback(callback, env);
       else if (callbackData.startsWith("t|")) await handleSupportCallback(callback, env);
-      else if (callbackData.startsWith("m|")) await handleMenuCallback(callback, env);
+      else if (callbackData.startsWith("m|")) await handleMenuCallback(callback, env, ctx);
       else await handleJournalCallback(callback, env);
     } finally {
       ACKNOWLEDGED_CALLBACKS.delete(String(callback.id));

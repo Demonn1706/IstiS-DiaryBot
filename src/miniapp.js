@@ -67,7 +67,52 @@ $("gradeList").innerHTML=marks.slice().reverse().slice(0,40).map(x=>'<div class=
 $("dotList").innerHTML=dots.slice().reverse().slice(0,25).map(x=>'<div class="item"><div class="grade">'+esc(x.value??"•")+'</div><div class="item-main"><div class="item-subject">'+esc(x.subject||x.title||"Точка")+'</div><div class="item-date">'+esc(dateLabel(x.date))+'</div></div></div>').join("")||'<div class="empty">Точек пока нет</div>';
 $("taskList").innerHTML=tasks.map(x=>'<div class="item"><div class="quick-icon">✓</div><div class="item-main"><div class="item-subject">'+esc(x.title||"Задание")+'</div><div class="item-date">'+esc(x.subject||"")+' · '+esc(dateLabel(x.dueDate))+'</div></div></div>').join("")||'<div class="empty">Нет сохранённых заданий</div>';
 }
-let mailFolder="Inbox",mailPage=1,mailBusy=false,mailRecipients=[],mailCurrentId=null;
+let mailFolder="Inbox",mailPage=1,mailBusy=false,mailRecipients=[],mailCurrentId=null,mailSelectedFiles=[];
+let calendarCursor=new Date();calendarCursor.setDate(1);
+let selectedCalendarDate=new Date().toISOString().slice(0,10);
+function renderCalendar(){
+const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth(),first=new Date(y,m,1),offset=(first.getDay()+6)%7,daysInMonth=new Date(y,m+1,0).getDate();
+$("calendarMonth").textContent=new Intl.DateTimeFormat("ru-RU",{month:"long",year:"numeric"}).format(first);
+const weekdays=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];let html=weekdays.map(x=>'<div class="calendar-weekday">'+x+'</div>').join("");
+const eventDates=new Set((data.schedule||[]).filter(d=>(d.lessons||[]).length).map(d=>d.date));
+for(let i=0;i<42;i++){const day=i-offset+1;if(day<1||day>daysInMonth){html+='<div class="calendar-day muted-day"></div>';continue}const date=y+"-"+String(m+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"),today=new Date().toISOString().slice(0,10);html+='<button class="calendar-day '+(date===today?"today ":"")+(date===selectedCalendarDate?"selected ":"")+(eventDates.has(date)?"has-event":"")+'" data-date="'+date+'">'+day+'</button>'}
+$("calendarGrid").innerHTML=html;$("calendarGrid").querySelectorAll("[data-date]").forEach(b=>b.onclick=()=>{selectedCalendarDate=b.dataset.date;renderCalendar()});
+const day=(data.schedule||[]).find(x=>x.date===selectedCalendarDate),tasks=(data.assignments||[]).filter(x=>x.dueDate===selectedCalendarDate);
+const lessons=(day?.lessons||[]).map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(x.startTime||"")+'–'+esc(x.endTime||"")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");
+const taskHtml=tasks.map(x=>'<div class="notice-row"><div class="notice-icon">✓</div><div class="notice-copy"><div class="notice-title">'+esc(x.title||"Задание")+'</div><div class="notice-meta">'+esc(x.subject||"Домашнее задание")+'</div></div></div>').join("");
+$("calendarDetail").innerHTML='<div class="row-title">'+esc(dateLabel(selectedCalendarDate))+'</div>'+(lessons||taskHtml?lessons+taskHtml:'<div class="empty">На эту дату нет сохранённых пар и заданий</div>');
+}
+$("calendarPrev").onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()};
+$("calendarNext").onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()};
+function notificationItems(){
+const all=[];
+(data.marks||[]).forEach(x=>all.push({date:x.date,title:"Новая оценка: "+(x.mark??"—"),detail:x.subject||"Предмет",icon:"✧",key:"m|"+[x.date,x.subject,x.mark,x.type].join("|")}));
+(data.dots||[]).forEach(x=>all.push({date:x.date,title:"Точка в дневнике",detail:x.subject||x.title||"Предмет",icon:"•",key:"d|"+[x.date,x.subject,x.value,x.title].join("|")}));
+(data.absences||[]).forEach(x=>all.push({date:x.date,title:"Отметка посещаемости",detail:(x.subject||"Занятие")+(x.value?" · "+x.value:""),icon:"!",key:"a|"+[x.date,x.subject,x.value,x.reason].join("|")}));
+(data.assignments||[]).forEach(x=>all.push({date:x.dueDate,title:"Задание: "+(x.title||"Без названия"),detail:x.subject||"Домашняя работа",icon:"✓",key:"t|"+[x.dueDate,x.subject,x.title].join("|")}));
+return all.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,60);
+}
+function getSeenEvents(){try{return new Set(JSON.parse(localStorage.getItem("istisSeenEvents")||"[]"))}catch{return new Set()}}
+function renderNotifications(){
+const items=notificationItems(),seen=getSeenEvents(),unread=items.filter(x=>!seen.has(x.key)).length;
+$("notificationCount").textContent=unread?unread+" новых":items.length+" событий";
+$("notificationList").innerHTML=items.length?items.map(x=>'<div class="notice-row"><div class="notice-icon">'+esc(x.icon)+'</div><div class="notice-copy"><div class="notice-title">'+esc(x.title)+'</div><div class="notice-meta">'+esc(x.detail)+' · '+esc(dateLabel(x.date))+'</div></div>'+(seen.has(x.key)?'':'<span class="notice-new"></span>')+'</div>').join(""):'<div class="empty">Пока нет событий дневника</div>';
+}
+$("markNotificationsRead").onclick=()=>{try{localStorage.setItem("istisSeenEvents",JSON.stringify(notificationItems().map(x=>x.key)))}catch{}renderNotifications()};
+async function settingsRequest(action,preferences){
+const response=await fetch("/api/miniapp/settings",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData,action,preferences})});
+const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось выполнить запрос");return result;
+}
+async function loadSettings(){
+if(!tg?.initData)return;
+try{const result=await settingsRequest("get"),p=result.preferences||{};$("settingMarks").checked=p.notifications?.mark!==false;$("settingDots").checked=p.notifications?.dot!==false;$("settingAbsences").checked=p.notifications?.absence!==false;$("settingMorning").checked=p.extras?.morningSummary!==false;$("settingEvening").checked=Boolean(p.extras?.eveningSummary);$("settingNextLesson").checked=p.extras?.nextLesson!==false;$("settingQuiet").checked=Boolean(p.quietHours?.enabled);$("quietStart").value=p.quietHours?.start||"22:00";$("quietEnd").value=p.quietHours?.end||"07:00"}catch(e){$("settingsStatus").textContent=e.message}
+}
+$("saveSettings").onclick=async()=>{
+const b=$("saveSettings");b.disabled=true;b.textContent="Сохраняем…";$("settingsStatus").textContent="";
+try{await settingsRequest("save",{notifications:{mark:$("settingMarks").checked,dot:$("settingDots").checked,absence:$("settingAbsences").checked},quietHours:{enabled:$("settingQuiet").checked,start:$("quietStart").value,end:$("quietEnd").value,utcOffset:-new Date().getTimezoneOffset()/60},extras:{morningSummary:$("settingMorning").checked,eveningSummary:$("settingEvening").checked,nextLesson:$("settingNextLesson").checked}});$("settingsStatus").textContent="Настройки сохранены"}
+catch(e){$("settingsStatus").textContent=e.message}
+finally{b.disabled=false;b.textContent="Сохранить настройки"}
+};
 const folderNames={Inbox:"Входящие",Sent:"Отправленные",Draft:"Черновики",Deleted:"Удалённые"};
 async function mailRequest(payload,raw=false){
 const response=await fetch("/api/miniapp/mail",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData,...payload})});
@@ -118,7 +163,9 @@ $("mailRecipient").innerHTML='<option value="">Загружаем список�
 try{const result=await mailRequest({action:"recipients",group:Number($("mailGroup").value)});mailRecipients=result.recipients||[];$("mailRecipient").innerHTML='<option value="">Выбери получателя</option>'+mailRecipients.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");}
 catch(e){$("mailRecipient").innerHTML='<option value="">Не удалось загрузить список</option>';alert(e.message)}
 }
-function showComposer(loadDefaultRecipients=true){ $("mailDetail").hidden=true;$("mailCompose").hidden=false;$("mailSubject").value="";$("mailBody").value="";$("mailCompose").scrollIntoView({behavior:"smooth",block:"start"});if(loadDefaultRecipients)loadRecipients();}
+function showComposer(loadDefaultRecipients=true){ $("mailDetail").hidden=true;$("mailCompose").hidden=false;$("mailSubject").value="";$("mailBody").value="";mailSelectedFiles=[];$("mailFiles").value="";renderMailFiles();$("mailCompose").scrollIntoView({behavior:"smooth",block:"start"});if(loadDefaultRecipients)loadRecipients();}
+function renderMailFiles(){$("mailFileList").textContent=mailSelectedFiles.length?mailSelectedFiles.map(f=>f.name+" · "+(f.size/1024).toFixed(0)+" КБ").join("\\n"):"До 5 файлов, не более 5 МБ каждый"}
+$("mailFiles").addEventListener("change",()=>{const files=Array.from($("mailFiles").files||[]);if(files.length>5||files.some(f=>f.size>5*1024*1024)){alert("Можно прикрепить до 5 файлов, каждый размером не более 5 МБ.");$("mailFiles").value="";mailSelectedFiles=[]}else mailSelectedFiles=files;renderMailFiles()});
 async function prepareReply(id){
 try{const result=await mailRequest({action:"reply",messageId:id});showComposer(false);mailRecipients=result.to||[];$("mailRecipient").innerHTML=mailRecipients.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");$("mailSubject").value=result.subject||"Re: ";$("mailBody").value=result.text||"";}
 catch(e){alert(e.message)}
@@ -129,8 +176,12 @@ $("mailGroup").addEventListener("change",loadRecipients);
 $("mailForm").addEventListener("submit",async e=>{
 e.preventDefault();const recipient=$("mailRecipient").value,subject=$("mailSubject").value.trim(),text=$("mailBody").value.trim();
 if(!recipient||!subject||!text){alert("Заполни получателя, тему и текст письма.");return}
-const btn=$("mailSend");btn.disabled=true;btn.textContent="Отправляем…";
-try{await mailRequest({action:"send",to:[recipient],subject,text});alert("Письмо успешно отправлено.");$("mailCompose").hidden=true;mailFolder="Sent";mailPage=1;await loadMail()}
+const btn=$("mailSend");btn.disabled=true;btn.textContent="Подготавливаем…";
+try{
+const attachments=[];
+for(const file of mailSelectedFiles){const buffer=await file.arrayBuffer(),bytes=new Uint8Array(buffer);let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));attachments.push({name:file.name,type:file.type||"application/octet-stream",data:btoa(binary)})}
+btn.textContent="Отправляем…";
+await mailRequest({action:"send",to:[recipient],subject,text,attachments});alert("Письмо успешно отправлено.");$("mailCompose").hidden=true;mailSelectedFiles=[];mailFolder="Sent";mailPage=1;await loadMail()}
 catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Отправить письмо"}
 });
 document.querySelectorAll("[data-folder]").forEach(b=>b.addEventListener("click",()=>{mailFolder=b.dataset.folder;mailPage=1;$("mailDetail").hidden=true;loadMail()}));
@@ -171,7 +222,7 @@ catch(e){const err=document.createElement("div");err.className="error";err.textC
 $("refreshBtn").addEventListener("click",async()=>{const btn=$("refreshBtn");btn.disabled=true;btn.textContent="…";await load();btn.disabled=false;btn.textContent="↻";if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")});
 async function load(){
 if(!tg||!tg.initData){$("homeLessons").innerHTML='<div class="error">Открой приложение через кнопку ISTIS в Telegram, чтобы загрузить личный дневник.</div>';return}
-try{const r=await fetch("/api/miniapp/data",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"Не удалось загрузить дневник");Object.assign(data,j.snapshot||{});const u=j.user||{};$("avatar").textContent=(u.firstName||"I").slice(0,1).toUpperCase();$("profileName").textContent=[u.firstName,u.lastName].filter(Boolean).join(" ")||u.username||"Пользователь";render()}catch(e){$("homeLessons").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
+try{const r=await fetch("/api/miniapp/data",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"Не удалось загрузить дневник");Object.assign(data,j.snapshot||{});const u=j.user||{};$("avatar").textContent=(u.firstName||"I").slice(0,1).toUpperCase();$("profileName").textContent=[u.firstName,u.lastName].filter(Boolean).join(" ")||u.username||"Пользователь";$("profileId").textContent=u.id||"—";$("profileSchool").textContent=u.schoolId?"ID "+u.schoolId:"—";$("profileStatus").textContent=u.monitoringActive?"Активен":(u.hasCredentials?"Приостановлен":"Не подключён");$("profileStatus").style.color=u.monitoringActive?"var(--green)":"var(--gold)";$("profileLastCheck").textContent=u.lastCheckedAt?new Date(u.lastCheckedAt).toLocaleString("ru-RU"):"Пока нет данных";render()}catch(e){$("homeLessons").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
 }
 load();
 })();

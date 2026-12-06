@@ -156,7 +156,7 @@ button:disabled{opacity:.48;cursor:default}
 <body><main class="app">
 <header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник">↻</button><div class="avatar" id="avatar">I</div></div></header>
 <section id="home" class="screen active"><p class="greeting" id="greeting">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</p><h1 class="heading" id="welcome">Добро пожаловать</h1>
-<div class="hero"><div class="hero-label">СЕГОДНЯ · МОЙ ДЕНЬ</div><div class="hero-main" id="nextTitle">Загружаем расписание</div><div class="hero-meta" id="nextMeta">Секунду, получаем данные дневника</div><div class="hero-foot"><span class="pill" id="scheduleCount">Расписание</span><span class="pill" id="taskCount">Задания</span></div></div>
+<div class="hero"><div class="hero-label" id="heroLabel">БЛИЖАЙШАЯ ПАРА</div><div class="hero-main" id="nextTitle">Загружаем расписание</div><div class="hero-meta" id="nextMeta">Секунду, получаем данные дневника</div><div class="hero-foot"><span class="pill" id="scheduleCount">Расписание</span><span class="pill" id="taskCount">Задания</span></div></div>
 <div class="section-head"><div class="section-title">Успеваемость</div><button class="section-link" data-go="grades">Все оценки →</button></div>
 <div class="grid"><div class="stat"><div class="stat-label">Средний балл</div><div class="stat-value" id="average">—</div><div class="stat-note">по оценкам</div></div><div class="stat"><div class="stat-label">Точки</div><div class="stat-value" id="dots">—</div><div class="stat-note">в дневнике</div></div><div class="stat"><div class="stat-label">Пропуски</div><div class="stat-value" id="absences">—</div><div class="stat-note">записей</div></div></div>
 <div class="section-head"><div class="section-title">По предметам</div></div><div class="panel" id="subjectStats"><div class="empty">Статистика появится после загрузки оценок</div></div>
@@ -235,13 +235,16 @@ const gradeCounts={2:0,3:0,4:0,5:0};
 marks.forEach(x=>{const value=Number(x.mark);if(Number.isInteger(value)&&Object.prototype.hasOwnProperty.call(gradeCounts,value))gradeCounts[value]++});
 const gradeCountTotal=Object.values(gradeCounts).reduce((a,b)=>a+b,0);
 $("gradeDistribution").innerHTML=gradeCountTotal?'<div style="display:flex;height:13px;border-radius:9px;overflow:hidden;background:#253349;margin-bottom:15px">'+[2,3,4,5].map(g=>'<div style="width:'+(gradeCounts[g]/gradeCountTotal*100)+'%;background:'+({2:"#d66d7c",3:"#d6a35d",4:"#6598dc",5:"#65c99b"}[g])+'"></div>').join("")+'</div>'+[5,4,3,2].map(g=>'<div style="display:flex;align-items:center;gap:10px;padding:7px 0"><span style="width:22px;font-size:13px;font-weight:800;color:'+({2:"#ff9daa",3:"#e5bd75",4:"#8bbaff",5:"#79ddb0"}[g])+'">'+g+'</span><div style="height:7px;flex:1;background:#253349;border-radius:8px;overflow:hidden"><div style="height:100%;width:'+(gradeCounts[g]/gradeCountTotal*100)+'%;background:'+({2:"#d66d7c",3:"#d6a35d",4:"#6598dc",5:"#65c99b"}[g])+';border-radius:8px"></div></div><span class="muted" style="width:74px;text-align:right">'+gradeCounts[g]+' · '+Math.round(gradeCounts[g]/gradeCountTotal*100)+'%</span></div>').join("")+'<div class="muted" style="margin-top:9px">Учтено оценок: '+gradeCountTotal+' · без учёта точек и других отметок</div>':'<div class="empty">Пока нет обычных оценок от 2 до 5</div>';
-$("taskCount").textContent="Заданий: "+tasks.length;$("scheduleCount").textContent="Дней: "+days.length;
+$("taskCount").textContent="Заданий: "+tasks.length;$("scheduleCount").textContent="Пар: "+lessons.length;
 const lessons=[];days.forEach(day=>(day.lessons||[]).forEach(item=>lessons.push({date:day.date,...item})));
 lessons.sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime));
-const now=new Date(),today=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
-const todayLessons=lessons.filter(x=>x.date===today);
-$("nextTitle").textContent=todayLessons.length?todayLessons[0].subject||"Занятие":"Нет занятий сегодня";
-$("nextMeta").textContent=todayLessons.length?((todayLessons[0].startTime||"")+" · ауд. "+(todayLessons[0].room||"—")):"Посмотри расписание на ближайшие дни";
+const now=new Date(),today=localDateKey(now);
+const parseLessonTime=(date,time)=>{const match=String(time||"").match(/^(\\d{1,2}):(\\d{2})/);if(!match)return null;const value=new Date(date+"T00:00:00");value.setHours(Number(match[1]),Number(match[2]),0,0);return Number.isNaN(value.getTime())?null:value};
+const activeLesson=lessons.find(x=>{if(x.date!==today)return false;const start=parseLessonTime(x.date,x.startTime),end=parseLessonTime(x.date,x.endTime);return start&&end&&start<=now&&end>now});
+const nextLesson=activeLesson||lessons.find(x=>{const start=parseLessonTime(x.date,x.startTime);return start&&start>now});
+$("heroLabel").textContent=activeLesson?"СЕЙЧАС · ИДЁТ ПАРА":"БЛИЖАЙШАЯ ПАРА";
+$("nextTitle").textContent=nextLesson?(nextLesson.subject||"Занятие"):"Ближайших занятий нет";
+$("nextMeta").textContent=nextLesson?((nextLesson.date===today?"Сегодня":dateLabel(nextLesson.date))+" · "+(nextLesson.startTime||"Время не указано")+" · ауд. "+(nextLesson.room||"—")):"В доступном расписании больше нет занятий";
 $("welcome").textContent="Твой учебный день";$("greeting").textContent=new Intl.DateTimeFormat("ru-RU",{weekday:"long",day:"numeric",month:"long"}).format(now).toUpperCase();
 const lessonHtml=lessons.slice(0,4).map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(dateLabel(x.date))+' · '+esc(x.startTime||"")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");
 $("homeLessons").innerHTML=lessonHtml||'<div class="empty">Расписание пока не найдено</div>';

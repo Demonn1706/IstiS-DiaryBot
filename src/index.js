@@ -197,6 +197,8 @@ const USER_COMMANDS = [
   { command: "schedule", description: "Расписание занятий" },
   { command: "homework", description: "Домашние задания" },
   { command: "mail", description: "Почта Сетевого города" },
+  { command: "ai", description: "ИИ-помощник IstiS" },
+  { command: "ai_reset", description: "Очистить диалог с ИИ" },
   { command: "stats", description: "Успеваемость и статистика" },
   { command: "settings", description: "Настройки уведомлений" },
   { command: "remind", description: "Создать напоминание" },
@@ -212,7 +214,7 @@ const USER_COMMANDS = [
 async function configureBotProfile(env) {
   const profileCalls = [
     ["setMyName", { name: "IstiS | Электронный дневник" }],
-    ["setMyDescription", { description: "IstiS — персональный помощник для учебного дневника. Оценки, точки, пропуски, история, расписание, задания, статистика и почта Сетевого города. Вопросы и поддержка: @kodirovchhik" }],
+    ["setMyDescription", { description: "IstiS — учебный дневник и ИИ-помощник. Оценки, расписание, задания, статистика, почта и ответы на вопросы." }],
     ["setMyShortDescription", { short_description: "Оценки, посещаемость и расписание. Поддержка: @kodirovchhik" }]
   ];
   for (const [method, payload] of profileCalls) {

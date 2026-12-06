@@ -188,6 +188,27 @@ export class DiaryState {
       }
     }
 
+    if (path === "/ai-history") {
+      const userId = String(url.searchParams.get("userId") ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const histories = await this.state.storage.get("aiHistories") ?? {};
+      if (request.method === "GET") return Response.json({ messages: histories[userId] ?? [] });
+      if (request.method === "PUT") {
+        const body = await request.json();
+        const messages = Array.isArray(body.messages) ? body.messages
+          .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+          .slice(-12).map(item => ({ role: item.role, content: item.content.slice(0, 4000) })) : [];
+        histories[userId] = messages;
+        await this.state.storage.put("aiHistories", histories);
+        return Response.json({ ok: true });
+      }
+      if (request.method === "DELETE") {
+        delete histories[userId];
+        await this.state.storage.put("aiHistories", histories);
+        return Response.json({ ok: true });
+      }
+    }
+
     if (path === "/preferences") {
       const userId = String(url.searchParams.get("id") ?? "");
       if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });

@@ -1,4 +1,4 @@
-import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage } from "./netcity.js";
+import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
@@ -378,6 +378,41 @@ function buildJournalScreen(snapshot, view = "dates", page = 0, filter = "all", 
   }
 
   return buildJournalScreen(snapshot, "dates", 0, "all");
+}
+
+async function refreshScheduleSnapshot(env, userId) {
+  const snapshot = await loadJournalSnapshot(env, userId);
+  if (!snapshot) return null;
+  try {
+    const live = await fetchCurrentSchedule(env, userId);
+    const updated = {
+      ...snapshot,
+      schedule: live.schedule,
+      assignments: live.assignments,
+      scheduleFetchedAt: Date.now(),
+      scheduleError: null
+    };
+    const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+    await stub.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(userId), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updated)
+    });
+    return updated;
+  } catch (error) {
+    const updated = {
+      ...snapshot,
+      scheduleError: String(error?.message ?? "Не удалось обновить расписание").slice(0, 320),
+      scheduleAttemptedAt: Date.now()
+    };
+    const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+    await stub.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(userId), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updated)
+    });
+    return updated;
+  }
 }
 
 async function loadJournalSnapshot(env, userId) {
@@ -1435,14 +1470,14 @@ async function handleTelegramUpdate(request, env) {
         break;
       }
       case "/schedule": {
-        const snapshot = await loadJournalSnapshot(env, userId);
+        const snapshot = await refreshScheduleSnapshot(env, userId);
         const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
         reply = snapshot ? buildScheduleText(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : "Сначала подключи дневник командой /start.";
         parseMode = "HTML";
         break;
       }
       case "/homework": {
-        const snapshot = await loadJournalSnapshot(env, userId);
+        const snapshot = await refreshScheduleSnapshot(env, userId);
         reply = snapshot ? buildHomeworkText(snapshot) : "Сначала подключи дневник командой /start.";
         parseMode = "HTML";
         break;

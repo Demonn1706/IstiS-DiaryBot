@@ -230,14 +230,31 @@ async function miniAppAI(request, env) {
   if (!prompt) return json({ ok: false, error: "Напиши вопрос." }, 400);
   if (!env.AI?.run) return json({ ok: false, error: "ИИ сейчас не подключён к Worker." }, 503);
   const snapshot = await loadJournalSnapshot(env, userId);
+  const subjectTotals = {};
+  for (const item of snapshot?.marks ?? []) {
+    const value = Number(item.mark);
+    if (!Number.isFinite(value) || value <= 0) continue;
+    const key = String(item.subject ?? "Без предмета");
+    if (!subjectTotals[key]) subjectTotals[key] = { sum: 0, count: 0, recent: [] };
+    subjectTotals[key].sum += value;
+    subjectTotals[key].count++;
+    subjectTotals[key].recent.push({ date: item.date, mark: value });
+  }
+  const subjectStats = Object.entries(subjectTotals).map(([subject, value]) => ({
+    subject, average: Number((value.sum / value.count).toFixed(2)), count: value.count,
+    recent: value.recent.slice(-5)
+  })).sort((a, b) => a.average - b.average);
+  const todayKey = new Date().toISOString().slice(0, 10);
   const compact = snapshot ? {
-    marks: (snapshot.marks ?? []).slice(-60).map(x => ({ date:x.date, subject:x.subject, mark:x.mark, type:x.type })),
-    dots: (snapshot.dots ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, title:x.title })),
-    absences: (snapshot.absences ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, reason:x.reason })),
-    assignments: (snapshot.assignments ?? []).slice(-30).map(x => ({ dueDate:x.dueDate, subject:x.subject, title:x.title, mark:x.mark })),
-    schedule: (snapshot.schedule ?? []).slice(0,14).map(day => ({ date:day.date, lessons:(day.lessons ?? []).map(x => ({ subject:x.subject, startTime:x.startTime, endTime:x.endTime, room:x.room })) }))
+    marks: (snapshot.marks ?? []).slice(-80).map(x => ({ date:x.date, subject:x.subject, mark:x.mark, type:x.type })),
+    subjectStats,
+    dots: (snapshot.dots ?? []).slice(-40).map(x => ({ date:x.date, subject:x.subject, value:x.value, title:x.title })),
+    absences: (snapshot.absences ?? []).slice(-40).map(x => ({ date:x.date, subject:x.subject, value:x.value, reason:x.reason })),
+    assignments: (snapshot.assignments ?? []).slice(-40).map(x => ({ dueDate:x.dueDate, subject:x.subject, title:x.title, mark:x.mark })),
+    upcomingAssignments: (snapshot.assignments ?? []).filter(x => x.dueDate && x.dueDate >= todayKey && x.mark == null).sort((a,b) => String(a.dueDate).localeCompare(String(b.dueDate))).slice(0, 15).map(x => ({ dueDate:x.dueDate, subject:x.subject, title:x.title })),
+    schedule: (snapshot.schedule ?? []).slice(0,21).map(day => ({ date:day.date, lessons:(day.lessons ?? []).map(x => ({ subject:x.subject, startTime:x.startTime, endTime:x.endTime, room:x.room })) }))
   } : null;
-  const system = "Ты — ИИ-помощник IstiS. Отвечай по-русски, прямо и по существу. По умолчанию 1–4 предложения; подробно только по просьбе. Не добавляй шаблонные вступления и заключения. Помогай с учёбой и обычными вопросами. По вопросам дневника используй только переданные данные, не выдумывай записи и отмечай, если данных нет или они могут быть устаревшими. Не утверждай, что изменил NetCity. Данные дневника (JSON): " + JSON.stringify(compact);
+  const system = "Ты — ИИ-помощник IstiS для студента колледжа. Отвечай по-русски, естественно, без канцелярита. Сначала дай прямой ответ; обычно 1–4 предложения, но расчёты и планы раскрывай достаточно, чтобы ими можно было пользоваться. Не начинай с фраз «Конечно» и не заканчивай шаблонным предложением задать ещё вопрос. Для анализа успеваемости опирайся на subjectStats и marks: сравни предметы, выдели сильные и слабые стороны, не делай вывод по одной оценке. При расчётах указывай, какие записи учитываешь, и не смешивай средний балл с точками. Для планирования используй реальные даты заданий и расписания; сначала ближайшие невыполненные задания. Объясняй учебные темы структурно и простыми словами, при необходимости добавляй короткий пример. По вопросам дневника используй только переданные данные, не выдумывай оценки, пропуски или пары; укажи, если данных недостаточно или они могут быть устаревшими. Не утверждай, что изменил NetCity. Данные дневника (JSON): " + JSON.stringify(compact);
   try {
     const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
       messages: [{ role: "system", content: system }, ...history, { role: "user", content: prompt }],

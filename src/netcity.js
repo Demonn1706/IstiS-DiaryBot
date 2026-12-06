@@ -200,7 +200,7 @@ export class DiaryState {
           notifications: { mark: true, dot: true, absence: true, ...(current.notifications ?? {}), ...(value.notifications ?? {}) },
           quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5, ...(current.quietHours ?? {}), ...(value.quietHours ?? {}) },
           subjects: Array.isArray(value.subjects) ? value.subjects.slice(0, 100) : (current.subjects ?? []),
-          extras: { morningSummary: true, eveningSummary: false, nextLesson: true, weakSubjectAlert: true, achievements: true, ...(current.extras ?? {}), ...(value.extras ?? {}) }
+          extras: { morningSummary: true, eveningSummary: false, nextLesson: true, weakSubjectAlert: false, achievements: false, ...(current.extras ?? {}), ...(value.extras ?? {}) }
         };
         await this.state.storage.put("userPreferences", preferences);
         return Response.json({ ok: true, preferences: preferences[userId] });
@@ -1196,7 +1196,7 @@ async function monitorUser(env, user) {
   // Schedule polling is intentionally separate from the 10-minute grade monitor.
   current.scheduleChangePending = Boolean(previous?.scheduleChangePending);
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(user.userId), "GET");
-  const preferences = preferencesResult.preferences ?? defaultUserPreferences();
+  const preferences = { ...(preferencesResult.preferences ?? defaultUserPreferences()), extras: { ...(preferencesResult.preferences?.extras ?? {}), weakSubjectAlert: false, achievements: false } };
   if (!previous) {
     current.pendingNotifications = [];
     await stateRequest(env, user.userId, "PUT", current);
@@ -1315,7 +1315,7 @@ async function monitorLegacyOwner(env) {
   // Schedule polling is intentionally separate from the 10-minute grade monitor.
   current.scheduleChangePending = Boolean(previous?.scheduleChangePending);
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(ownerId), "GET");
-  const preferences = preferencesResult.preferences ?? defaultUserPreferences();
+  const preferences = { ...(preferencesResult.preferences ?? defaultUserPreferences()), extras: { ...(preferencesResult.preferences?.extras ?? {}), weakSubjectAlert: false, achievements: false } };
   if (!previous) {
     current.pendingNotifications = [];
     current.remindedAssignmentIds = [];

@@ -123,6 +123,14 @@ async function miniAppMail(request, env) {
         "x-content-type-options": "nosniff"
       }});
     }
+    if (action === "reply") {
+      const messageId = String(body.messageId || "").slice(0, 100);
+      if (!messageId) return json({ ok: false, error: "Не указан ID письма." }, 400);
+      const draft = await fetchMailReplyDraft(env, userId, messageId);
+      const recipients = Array.isArray(draft?.to) ? draft.to.map(person => ({ id: String(person.id ?? ""), name: String(person.name ?? "") })).filter(person => person.id) : [];
+      if (!recipients.length) return json({ ok: false, error: "NetCity не предоставил адресата для ответа." }, 409);
+      return json({ ok: true, to: recipients, subject: String(draft.subject ?? "Re:").slice(0, 200), text: String(draft.text ?? "").slice(0, 12000) });
+    }
     if (action === "recipients") {
       const group = [1,2,3,4,7].includes(Number(body.group)) ? Number(body.group) : 4;
       const people = await fetchMailRecipients(env, userId, group);

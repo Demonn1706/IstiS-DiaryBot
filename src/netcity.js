@@ -664,13 +664,26 @@ export async function sendMailMessage(env, userId, draft) {
   if (!Array.isArray(draft?.to) || !draft.to.length) throw new Error("Не выбран получатель письма.");
   if (!String(draft.subject ?? "").trim()) throw new Error("Укажи тему письма.");
   if (!String(draft.text ?? "").trim()) throw new Error("Напиши текст письма.");
+  const attachments = Array.isArray(draft.attachments) ? draft.attachments.slice(0, 5) : [];
   return withMailSession(env, userId, async session => {
+    const fileAttachmentGuids = [];
+    for (const file of attachments) {
+      const name = String(file?.name ?? "attachment").replace(/[\\/\\r\\n]/g, "_").slice(0, 180);
+      const bytes = file?.bytes instanceof Uint8Array ? file.bytes : new Uint8Array(file?.bytes ?? []);
+      if (!bytes.length || bytes.length > 5 * 1024 * 1024) throw new Error("Каждое вложение должно быть не пустым и не больше 5 МБ.");
+      const form = new FormData();
+      form.append("file", new Blob([bytes], { type: String(file.contentType || "application/octet-stream") }), name);
+      form.append("description", "");
+      const uploaded = await portalJson(session, "attachments", { method: "POST", formData: form });
+      if (typeof uploaded !== "string" || !uploaded) throw new Error("NetCity не вернул идентификатор загруженного файла.");
+      fileAttachmentGuids.push(uploaded);
+    }
     const result = await portalJson(session, "mail/messages", {
       method: "POST",
       jsonBody: {
         subject: String(draft.subject).slice(0, 200),
         text: String(draft.text).slice(0, 12000),
-        to: draft.to, cc: [], bcc: [], notify: false, draft: false, fileAttachmentGuids: []
+        to: draft.to, cc: [], bcc: [], notify: false, draft: false, fileAttachmentGuids
       }
     });
     if (!result?.messageId) throw new Error("NetCity не подтвердил отправку письма.");

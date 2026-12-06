@@ -24,6 +24,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/miniapp") return new Response(MINI_APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
+    if (request.method === "POST" && url.pathname === "/api/miniapp/mail") return miniAppMail(request, env);
     if (request.method === "GET" && url.pathname === "/connect") return new Response(CONNECT_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/connect") return connectDiary(request, env);
     if (request.method === "GET" && url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "application/javascript; charset=utf-8", "service-worker-allowed": "/", "cache-control": "no-cache" } });
@@ -71,6 +72,76 @@ async function verifyMiniAppInitData(initData, botToken) {
   for (let i = 0; i < calculatedHash.length; i++) diff |= calculatedHash.charCodeAt(i) ^ receivedHash.toLowerCase().charCodeAt(i);
   if (diff !== 0) return null;
   try { return JSON.parse(params.get("user") || "null"); } catch { return null; }
+}
+
+async function miniAppMail(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
+  let user;
+  try { user = await verifyMiniAppInitData(String(body.initData || ""), env.TELEGRAM_BOT_TOKEN); }
+  catch (error) { console.error("Mini App mail auth failed:", error?.message ?? "unknown error"); }
+  if (!user?.id) return json({ ok: false, error: "Не удалось подтвердить Telegram. Открой приложение через кнопку ISTIS в боте." }, 401);
+  const userId = String(user.id);
+  const action = String(body.action || "");
+  try {
+    if (action === "list") {
+      const folders = ["Inbox", "Sent", "Draft", "Deleted"];
+      const folder = folders.includes(body.folder) ? body.folder : "Inbox";
+      const page = Math.max(1, Math.min(100, Number(body.page) || 1));
+      const result = await fetchMailList(env, userId, folder, page, 15);
+      return json({ ok: true, folder, ...result });
+    }
+    if (action === "open") {
+      const messageId = String(body.messageId || "").slice(0, 100);
+      if (!messageId) return json({ ok: false, error: "Не указан ID письма." }, 400);
+      const item = await fetchMailMessage(env, userId, messageId);
+      const safe = {
+        id: String(item?.id ?? messageId),
+        subject: String(item?.subject ?? "Без темы").slice(0, 300),
+        author: String(item?.author?.name ?? item?.authorName ?? "Не указан").slice(0, 200),
+        toNames: String(item?.toNames ?? "—").slice(0, 500),
+        sent: item?.sent ?? null,
+        text: String(item?.text ?? item?.body ?? "").slice(0, 12000),
+        attachments: (item?.fileAttachments ?? []).slice(0, 20).map((file, index) => ({
+          index, name: String(file.name ?? file.fileName ?? file.originalFileName ?? "Файл").slice(0, 180),
+          size: Number(file.size ?? file.fileSize ?? 0)
+        }))
+      };
+      return json({ ok: true, message: safe });
+    }
+    if (action === "attachment") {
+      const messageId = String(body.messageId || "").slice(0, 100);
+      const index = Number(body.index);
+      if (!messageId || !Number.isInteger(index) || index < 0 || index > 19) return json({ ok: false, error: "Некорректное вложение." }, 400);
+      const { item, file } = await fetchMailMessageAttachment(env, userId, messageId, index);
+      const filename = safeAttachmentFilename(item.name || item.fileName || item.originalFileName || file.filename || "attachment");
+      const safeHeaderName = filename.replace(/[\r\n"\\]/g, "_");
+      return new Response(file.bytes, { headers: {
+        "content-type": file.contentType || "application/octet-stream",
+        "content-disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(safeHeaderName),
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff"
+      }});
+    }
+    if (action === "recipients") {
+      const group = [1,2,3,4,7].includes(Number(body.group)) ? Number(body.group) : 4;
+      const people = await fetchMailRecipients(env, userId, group);
+      return json({ ok: true, recipients: (Array.isArray(people) ? people : []).slice(0, 100).map(person => ({
+        id: String(person.id ?? ""), name: String(person.name ?? "Без имени").slice(0, 150)
+      })).filter(person => person.id) });
+    }
+    if (action === "send") {
+      const to = Array.isArray(body.to) ? body.to.map(value => String(value).slice(0, 100)).filter(Boolean).slice(0, 10) : [];
+      const draft = { to, subject: String(body.subject ?? "").slice(0, 200), text: String(body.text ?? "").slice(0, 12000) };
+      if (!to.length || !draft.subject.trim() || !draft.text.trim()) return json({ ok: false, error: "Укажи получателя, тему и текст письма." }, 400);
+      const result = await sendMailMessage(env, userId, draft);
+      return json({ ok: true, messageId: String(result.messageId) });
+    }
+    return json({ ok: false, error: "Неизвестное действие почты." }, 400);
+  } catch (error) {
+    console.error("Mini App mail error:", error?.message ?? "unknown error");
+    return json({ ok: false, error: String(error?.message ?? "Ошибка почты").slice(0, 240) }, 502);
+  }
 }
 
 async function miniAppAI(request, env) {

@@ -173,7 +173,6 @@ async function miniAppStateRequest(env, path, method = "GET", body) {
   if (!response.ok) throw new Error("Не удалось получить состояние дневника.");
   return response.json();
 }
-function miniAppDefaultPreferences() { return { notifications: { mark: true, dot: true, absence: true }, quietHours: { enabled: false, start: "22:00", end: "07:00", utcOffset: 5 }, subjects: [], extras: { morningSummary: true, eveningSummary: false, nextLesson: true } }; }
 async function miniAppSettings(request, env) {
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }

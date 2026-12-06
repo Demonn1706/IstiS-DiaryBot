@@ -1408,7 +1408,7 @@ function isQuietTime(preferences) {
   const now = new Date(Date.now() + offset * 60 * 60 * 1000);
   const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
   const toMinutes = (value, fallback) => {
-    const match = String(value ?? "").match(/^(\\d{1,2}):(\\d{2})$/);
+    const match = String(value ?? "").match(/^(\d{1,2}):(\d{2})$/);
     return match ? Number(match[1]) * 60 + Number(match[2]) : fallback;
   };
   const start = toMinutes(quiet.start, 22 * 60);

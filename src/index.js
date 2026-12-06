@@ -1618,7 +1618,7 @@ async function handleTelegramUpdate(request, env) {
     switch (command) {
       case "/start": {
         await configureBotProfile(env, chatId);
-        replyMarkup = { inline_keyboard: [[{ text: "✦ ОТКРЫТЬ ПРИЛОЖЕНИЕ ISTIS", web_app: { url: MINI_APP_URL } }]] };
+        replyMarkup = { inline_keyboard: [[{ text: "✦ ОТКРЫТЬ ПРИЛОЖЕНИЕ ISTIS", web_app: { url: MINI_APP_URL } }], [{ text: "📢 Канал обновлений ISTIS", url: "https://t.me/ISTISUpdates" }]] };
         const code = base64Url(crypto.getRandomValues(new Uint8Array(18)));
         const saved = await stub.fetch("https://diary-state/connect/token", {
           method: "POST",
@@ -1702,7 +1702,7 @@ async function handleTelegramUpdate(request, env) {
           "АНАЛИТИКА И УПРАВЛЕНИЕ\n/stats — средний балл и посещаемость\n/export — экспорт истории в CSV\n/settings — параметры уведомлений и тихие часы\n\n" +
           "НАПОМИНАНИЯ\n/remind — создать напоминание\n/reminders — список напоминаний\n\n" +
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
-          "Мониторинг проверяет изменения автоматически. Уведомления отправляются только владельцу подключённого дневника.\n\n" +
+          "Мониторинг проверяет изменения автоматически. Уведомления отправляются только владельцу подключённого дневника.\n\n📢 Новости и новые версии: https://t.me/ISTISUpdates\n\n" +
           "ВОПРОСЫ И ПОДДЕРЖКА\n/admin — создать тикет и написать администратору\n/close — закрыть своё обращение\n/contact — контакты поддержки\nTelegram: @kodirovchhik";
         if (isAdmin) reply += "\n/admin — панель администратора\n/tickets — обращения пользователей\n/broadcast — объявление всем активным пользователям\n/postchannel — публикация обновления в @ISTISUpdates";
         break;

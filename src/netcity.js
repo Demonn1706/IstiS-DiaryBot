@@ -410,7 +410,15 @@ async function requestPortal(session, path, options = {}) {
       response.status === 403 ? "портал запретил доступ к этому разделу" :
       response.status === 404 ? "раздел не найден" :
       response.status >= 500 ? "ошибка на стороне портала" : "неожиданный ответ портала";
-    throw new Error("NetCity: " + diagnostic + " (HTTP " + response.status + ", " + path + ", " + contentType.split(";")[0] + ")");
+    // Keep a short, sanitized server response excerpt for diary 403 diagnostics.
+    // Never include request headers, cookies, access tokens, or query parameter values.
+    const bodyHint = response.status === 403 && path === "student/diary"
+      ? text.replace(/<script[\\s\\S]*?<\\/script>/gi, " ")
+          .replace(/<style[\\s\\S]*?<\\/style>/gi, " ")
+          .replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180)
+      : "";
+    const detail = bodyHint ? "; ответ сервера: " + bodyHint : "";
+    throw new Error("NetCity: " + diagnostic + " (HTTP " + response.status + ", " + path + ", " + contentType.split(";")[0] + detail + ")");
   }
 
   return { response, text };

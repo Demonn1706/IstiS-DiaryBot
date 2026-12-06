@@ -1262,7 +1262,7 @@ async function monitorUser(env, user) {
   current.schedule = previous?.schedule ?? [];
   current.assignments = previous?.assignments ?? [];
   current.scheduleFetchedAt = previous?.scheduleFetchedAt ?? null;
-  current.scheduleError = previous?.scheduleError ?? "Обновление расписания временно приостановлено: NetCity отклоняет запрос.";
+  current.scheduleError = previous?.scheduleError ?? null;
 
   // Schedule polling is intentionally separate from the 10-minute grade monitor.
   current.scheduleChangePending = Boolean(previous?.scheduleChangePending);
@@ -1381,7 +1381,7 @@ async function monitorLegacyOwner(env) {
   current.schedule = previous?.schedule ?? [];
   current.assignments = previous?.assignments ?? [];
   current.scheduleFetchedAt = previous?.scheduleFetchedAt ?? null;
-  current.scheduleError = previous?.scheduleError ?? "Обновление расписания временно приостановлено: NetCity отклоняет запрос.";
+  current.scheduleError = previous?.scheduleError ?? null;
 
   // Schedule polling is intentionally separate from the 10-minute grade monitor.
   current.scheduleChangePending = Boolean(previous?.scheduleChangePending);

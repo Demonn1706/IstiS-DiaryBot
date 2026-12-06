@@ -1,4 +1,4 @@
-export const MINI_APP_HTML = String.raw\`<!doctype html>
+export const MINI_APP_HTML = String.raw`<!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#090d16"><title>ISTIS</title>
@@ -69,4 +69,4 @@ try{const r=await fetch("/api/miniapp/data",{method:"POST",headers:{"content-typ
 }
 load();
 })();
-</script></body></html>\`;
+</script></body></html>`;

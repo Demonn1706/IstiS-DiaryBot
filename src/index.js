@@ -1320,7 +1320,8 @@ async function handleBroadcastCallback(callback, env) {
   }
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   const pendingResponse = await stub.fetch("https://diary-state/broadcast-pending");
-  const pending = (await pendingResponse.json()).message;
+  const pendingValue = (await pendingResponse.json()).message;
+  const pending = typeof pendingValue === "string" ? { message: pendingValue, target: "broadcast" } : pendingValue;
   const action = String(callback.data ?? "").split("|")[1];
   if (action === "cancel") {
     await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
@@ -1850,7 +1851,7 @@ async function handleTelegramUpdate(request, env) {
         if (!isAdmin) { reply = "Эта команда доступна только администратору."; break; }
         const text = message.text.trim().replace(/^\/broadcast(?:@\w+)?\s*/i, "").trim();
         if (!text) { reply = "Формат: /broadcast текст объявления\nРассылка уйдёт всем активным пользователям после подтверждения."; break; }
-        await stub.fetch("https://diary-state/broadcast-pending", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text.slice(0, 3000) }) });
+        await stub.fetch("https://diary-state/broadcast-pending", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text.slice(0, 3000), target: "broadcast" }) });
         reply = "📢 <b>Подтвердить рассылку?</b>\n\nПолучателей: активные подключённые пользователи.\n\n" + escapeHtml(text.slice(0, 2500));
         replyMarkup = { inline_keyboard: [[{ text: "✅ Отправить всем", callback_data: "b|confirm" }, { text: "Отмена", callback_data: "b|cancel" }]] };
         parseMode = "HTML";

@@ -1008,6 +1008,38 @@ async function fetchCurrentSnapshot(env, credentials, schoolId, includeSchedule 
   }
 }
 
+export async function fetchCurrentSchedule(env, userId) {
+  const record = await multiStateRequest(env, "/user?id=" + encodeURIComponent(userId), "GET");
+  const user = record?.user;
+  let credentials;
+  let schoolId;
+  if (user?.active && user?.encryptedCredentials) {
+    credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
+    schoolId = user.schoolId;
+  } else if (String(userId) === String(env.TELEGRAM_USER_ID) && env.NETCITY_LOGIN && env.NETCITY_PASSWORD) {
+    credentials = { login: env.NETCITY_LOGIN, password: env.NETCITY_PASSWORD };
+    schoolId = Number(env.NETCITY_SCHOOL_ID || SCHOOL_ID);
+  } else {
+    throw new Error("Активное подключение NetCity не найдено. Подключи дневник командой /start.");
+  }
+
+  const { session, context, reportFilters, diaryInit } = await loginPortal(env, credentials, schoolId);
+  try {
+    return await getStudentDiaryData(session, diaryInit, context, reportFilters);
+  } finally {
+    const logoutBody = new URLSearchParams({ at: session.accessToken, ver: session.version }).toString();
+    try {
+      await requestPortal(session, "../asp/logout.asp", {
+        method: "POST",
+        body: logoutBody,
+        headers: { "Content-Type": "application/x-www-form-urlencoded" }
+      });
+    } catch (error) {
+      console.warn("NetCity schedule logout warning:", error?.message ?? "unknown error");
+    }
+  }
+}
+
 async function multiStateRequest(env, path, method = "GET", body) {
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   const response = await stub.fetch("https://diary-state" + path, {

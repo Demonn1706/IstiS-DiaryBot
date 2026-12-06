@@ -257,13 +257,13 @@ const USER_COMMANDS = [
   { command: "help", description: "Помощь и список команд" }
 ];
 
-async function configureBotProfile(env) {
+async function configureBotProfile(env, chatId = null) {
   const profileCalls = [
     ["setMyName", { name: "IstiS | Электронный дневник" }],
     ["setMyDescription", { description: "IstiS — учебный дневник и ИИ-помощник. Оценки, расписание, задания, статистика, почта и ответы на вопросы." }],
     ["setMyShortDescription", { short_description: "Оценки, посещаемость и расписание. Поддержка: @kodirovchhik" }]
   ];
-  try { await telegram(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "ISTIS", web_app: { url: MINI_APP_URL } } }); }
+  try { await telegram(env, "setChatMenuButton", { ...(chatId ? { chat_id: Number(chatId) } : {}), menu_button: { type: "web_app", text: "ISTIS", web_app: { url: MINI_APP_URL } } }); }
   catch (error) { console.warn("Mini App menu button update failed:", error?.message ?? "unknown error"); }
   for (const [method, payload] of profileCalls) {
     try { await telegram(env, method, payload); }
@@ -1393,7 +1393,8 @@ async function handleTelegramUpdate(request, env) {
   try {
     switch (command) {
       case "/start": {
-        await configureBotProfile(env);
+        await configureBotProfile(env, chatId);
+        replyMarkup = { inline_keyboard: [[{ text: "✦ ОТКРЫТЬ ПРИЛОЖЕНИЕ ISTIS", web_app: { url: MINI_APP_URL } }]] };
         const code = base64Url(crypto.getRandomValues(new Uint8Array(18)));
         const saved = await stub.fetch("https://diary-state/connect/token", {
           method: "POST",

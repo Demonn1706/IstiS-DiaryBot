@@ -2109,7 +2109,11 @@ async function connectDiary(request, env) {
     } catch (error) { console.warn("User confirmation failed:", error?.message ?? "unknown error"); }
     return json({ ok: true });
   } catch (error) {
-    const reason = String(error?.message ?? "Неизвестная ошибка").replace(/[<>]/g, "").slice(0, 220);
+    let reason = String(error?.message ?? "Неизвестная ошибка").replace(/[<>]/g, "");
+    // A portal error page must never cause submitted credentials to enter logs or diagnostics.
+    if (login) reason = reason.split(login).join("[логин]");
+    if (password) reason = reason.split(password).join("[пароль]");
+    reason = reason.slice(0, 220);
     console.error("Diary connection failed:", reason);
     try {
       const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
@@ -2123,9 +2127,11 @@ async function connectDiary(request, env) {
     }
     const friendly = /HTTP 520|HTTP 502|HTTP 503|HTTP 504/.test(reason)
       ? "NetCity временно не отвечает (ошибка шлюза). ISTIS автоматически повторил запрос несколько раз, но портал продолжил возвращать ошибку. Данные не сохранены. Подожди 2–5 минут и повтори подключение; если ссылка /start уже истекла, запроси новую."
-      : /HTTP 401|HTTP 403/.test(reason)
-        ? reason + ". Если в Safari дневник открывается, попробуйте выйти из NetCity и войти снова, затем повторить подключение."
-        : reason;
+      : /HTTP 409/.test(reason)
+        ? reason + ". NetCity отклонил запрос авторизации с конфликтом. Проверь, что вход в дневник работает напрямую, выйди из активной сессии NetCity и попробуй снова. Если ошибка повторится, сохрани этот текст для диагностики."
+        : /HTTP 401|HTTP 403/.test(reason)
+          ? reason + ". Если в Safari дневник открывается, попробуй выйти из NetCity и войти снова, затем повторить подключение."
+          : reason;
     return json({ ok: false, error: "Не удалось подключить дневник: " + friendly }, 502);
   }
 }

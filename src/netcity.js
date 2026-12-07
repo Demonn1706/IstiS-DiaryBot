@@ -170,6 +170,20 @@ export class DiaryState {
         const notifications = await this.state.storage.get("userNotifications") ?? {};
         delete notifications[userId];
         await this.state.storage.put("userNotifications", notifications);
+        const absenceStates = await this.state.storage.get("absenceNotificationStates") ?? {};
+        delete absenceStates[userId];
+        await this.state.storage.put("absenceNotificationStates", absenceStates);
+        const mailDrafts = await this.state.storage.get("mailDrafts") ?? {};
+        delete mailDrafts[userId];
+        await this.state.storage.put("mailDrafts", mailDrafts);
+        const aiHistories = await this.state.storage.get("aiHistories") ?? {};
+        delete aiHistories[userId];
+        await this.state.storage.put("aiHistories", aiHistories);
+        const connectCodes = await this.state.storage.get("connectCodes") ?? {};
+        for (const [code, value] of Object.entries(connectCodes)) {
+          if (String(value?.user?.userId ?? "") === userId) delete connectCodes[code];
+        }
+        await this.state.storage.put("connectCodes", connectCodes);
         if (existed) {
           const events = await this.state.storage.get("adminEvents") ?? [];
           events.push({ type: "deleted", userId, username: users[userId]?.username, at: Date.now() });

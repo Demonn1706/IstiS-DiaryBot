@@ -1293,7 +1293,7 @@ export function isRecentDiaryEvent(event, now = Date.now()) {
   const kind = String(event?.kind ?? "");
   if (!["mark", "dot", "absence"].includes(kind)) return true;
   const date = String(event?.item?.date ?? "");
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const cutoff = new Date(now - DIARY_NOTIFICATION_HISTORY_DAYS * 86400000).toISOString().slice(0, 10);
   return date >= cutoff;
 }

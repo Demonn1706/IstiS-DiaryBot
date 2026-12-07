@@ -1456,6 +1456,7 @@ async function monitorUser(env, user) {
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(user.userId), "GET");
   const preferences = { ...(preferencesResult.preferences ?? defaultUserPreferences()), extras: { ...(preferencesResult.preferences?.extras ?? {}), weakSubjectAlert: false, achievements: false } };
   if (!previous) {
+    current.notificationBaselineVersion = 2;
     current.pendingNotifications = [];
     await stateRequest(env, user.userId, "PUT", current);
     await sendTelegramText(env, user.chatId,
@@ -1467,6 +1468,18 @@ async function monitorUser(env, user) {
     await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: null, lastEventCount: 0 });
     return { initialized: true, userId: user.userId };
   }
+  // One-time rebaseline: older snapshots may use outdated event identities.
+  // Treat the current diary as known history and discard any queued legacy events.
+  if (Number(previous.notificationBaselineVersion ?? 0) < 2) {
+    current.notificationBaselineVersion = 2;
+    current.pendingNotifications = [];
+    current.remindedAssignmentIds = previous.remindedAssignmentIds ?? [];
+    current.smartState = previous.smartState ?? {};
+    await stateRequest(env, user.userId, "PUT", current);
+    await updateMonitorStatus(env, user.userId, { lastCheckedAt: Date.now(), lastError: null, lastEventCount: 0 });
+    return { rebaselined: true, userId: user.userId };
+  }
+  current.notificationBaselineVersion = 2;
   const events = [
     ...diffItems(previous.marks, current.marks).map(item => ({ kind: "mark", item })),
     ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
@@ -1614,12 +1627,23 @@ async function monitorLegacyOwner(env) {
   const preferencesResult = await multiStateRequest(env, "/preferences?id=" + encodeURIComponent(ownerId), "GET");
   const preferences = { ...(preferencesResult.preferences ?? defaultUserPreferences()), extras: { ...(preferencesResult.preferences?.extras ?? {}), weakSubjectAlert: false, achievements: false } };
   if (!previous) {
+    current.notificationBaselineVersion = 2;
     current.pendingNotifications = [];
     current.remindedAssignmentIds = [];
     await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
     await sendTelegramText(env, ownerId, "Мониторинг твоего дневника продолжает работать. Начальное состояние сохранено.");
     return { initialized: true, legacyOwner: true };
   }
+  // Match the multi-user monitor: silently absorb old diary history once.
+  if (Number(previous.notificationBaselineVersion ?? 0) < 2) {
+    current.notificationBaselineVersion = 2;
+    current.pendingNotifications = [];
+    current.remindedAssignmentIds = previous.remindedAssignmentIds ?? [];
+    current.smartState = previous.smartState ?? {};
+    await stub.fetch("https://diary-state/snapshot", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(current) });
+    return { rebaselined: true, legacyOwner: true };
+  }
+  current.notificationBaselineVersion = 2;
   const events = [
     ...diffItems(previous.marks, current.marks).map(item => ({ kind: "mark", item })),
     ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),

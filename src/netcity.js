@@ -1708,9 +1708,9 @@ export async function runDiaryMonitor(env, scheduledTime = Date.now()) {
   const minuteSlot = Math.floor(now / 60000);
   // Do not log in to NetCity every minute for the same account.
   // The documented user-facing monitoring interval is 10 minutes.
-  const selected = users.find(user =>
-    !Number(user.lastCheckedAt) || now - Number(user.lastCheckedAt) >= 10 * 60 * 1000
-  ) ?? null;
+  const selected = users
+    .filter(user => !Number(user.lastCheckedAt) || now - Number(user.lastCheckedAt) >= 10 * 60 * 1000)
+    .sort((a, b) => Number(a.lastCheckedAt || 0) - Number(b.lastCheckedAt || 0))[0] ?? null;
   const results = [];
   if (selected) {
     const statusBefore = await multiStateRequest(env, "/user?id=" + encodeURIComponent(selected.userId), "GET").catch(() => ({}));

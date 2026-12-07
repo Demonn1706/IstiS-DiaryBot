@@ -1,4 +1,5 @@
 name: Deploy Cloudflare Worker
+# Deploys the latest main branch after application optimizations.
 
 on:
   push:

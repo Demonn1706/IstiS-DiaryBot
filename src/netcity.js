@@ -578,13 +578,25 @@ async function requestPortal(session, path, options = {}) {
       response.status === 403 ? "портал запретил доступ к этому разделу" :
       response.status === 404 ? "раздел не найден" :
       response.status >= 500 ? "ошибка на стороне портала" : "неожиданный ответ портала";
-    // Keep a short, sanitized server response excerpt for diary 403 diagnostics.
-    // Never include request headers, cookies, access tokens, or query parameter values.
-    const bodyHint = response.status === 403 && path === "student/diary"
-      ? text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180)
-      : "";
+    // Keep only safe, short server diagnostics for known failure points.
+    // Never include request headers, cookies, access tokens, or raw request bodies.
+    let bodyHint = "";
+    if (response.status === 403 && path === "student/diary") {
+      bodyHint = text.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
+    } else if (response.status === 409 && path === "login") {
+      try {
+        const payload = JSON.parse(text);
+        const message = payload?.message ?? payload?.error ?? payload?.errorMessage ?? payload?.description;
+        if (typeof message === "string") bodyHint = message.replace(/<[^>]*>/g, " ").replace(/[\r\n\t]+/g, " ").trim().slice(0, 180);
+      } catch {
+        if (!text.trim().startsWith("{") && !text.trim().startsWith("<")) {
+          bodyHint = text.replace(/[\r\n\t]+/g, " ").trim().slice(0, 120);
+        }
+      }
+    }
     const detail = bodyHint ? "; ответ сервера: " + bodyHint : "";
-    throw new Error("NetCity: " + diagnostic + " (HTTP " + response.status + ", " + path + ", " + contentType.split(";")[0] + detail + ")");
+    const conflict = response.status === 409 && path === "login" ? "конфликт авторизации" : diagnostic;
+    throw new Error("NetCity: " + conflict + " (HTTP " + response.status + ", " + path + ", " + contentType.split(";")[0] + detail + ")");
   }
 
   return { response, text };

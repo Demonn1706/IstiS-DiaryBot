@@ -26,6 +26,7 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/mail") return miniAppMail(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/settings") return miniAppSettings(request, env);
+    if (request.method === "POST" && url.pathname === "/api/miniapp/notifications") return miniAppNotifications(request, env);
     if (request.method === "GET" && url.pathname === "/connect") return new Response(CONNECT_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/connect") return connectDiary(request, env);
     if (request.method === "GET" && url.pathname === "/sw.js") return new Response(SERVICE_WORKER, { headers: { "content-type": "application/javascript; charset=utf-8", "service-worker-allowed": "/", "cache-control": "no-cache" } });
@@ -205,6 +206,33 @@ async function miniAppSettings(request, env) {
     return json({ ok: false, error: String(error?.message ?? "Ошибка настроек").slice(0, 180) }, 502);
   }
 }
+async function miniAppNotifications(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
+  let user;
+  try { user = await verifyMiniAppInitData(String(body.initData || ""), env.TELEGRAM_BOT_TOKEN); }
+  catch (error) { console.error("Mini App notifications auth failed:", error?.message ?? "unknown error"); }
+  if (!user?.id) return json({ ok: false, error: "Не удалось подтвердить Telegram." }, 401);
+  if (!env.DIARY_STATE) return json({ ok: false, error: "Хранилище уведомлений недоступно." }, 503);
+  const userId = String(user.id);
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  try {
+    if (body.action === "read-all") {
+      const response = await stub.fetch("https://diary-state/notifications/read-all", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId })
+      });
+      if (!response.ok) throw new Error("Не удалось отметить уведомления прочитанными.");
+      return json({ ok: true, ...(await response.json()) });
+    }
+    const response = await stub.fetch("https://diary-state/notifications?userId=" + encodeURIComponent(userId));
+    if (!response.ok) throw new Error("Не удалось загрузить уведомления.");
+    return json({ ok: true, ...(await response.json()) });
+  } catch (error) {
+    console.error("Mini App notifications error:", error?.message ?? "unknown error");
+    return json({ ok: false, error: String(error?.message ?? "Ошибка уведомлений").slice(0, 180) }, 502);
+  }
+}
+
 async function miniAppAI(request, env) {
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }

@@ -279,8 +279,22 @@ async function miniAppData(request, env) {
   try { user = await verifyMiniAppInitData(String(body.initData || ""), env.TELEGRAM_BOT_TOKEN); }
   catch (error) { console.error("Mini App auth failed:", error?.message ?? "unknown error"); }
   if (!user?.id) return json({ ok: false, error: "Не удалось подтвердить Telegram. Закрой приложение и открой его через кнопку ISTIS в боте." }, 401);
-  const snapshot = await loadJournalSnapshot(env, String(user.id));
+  let snapshot = await loadJournalSnapshot(env, String(user.id));
   if (!snapshot) return json({ ok: false, error: "Дневник ещё не подключён или данные пока не загружены. Отправь /start в боте." }, 404);
+  // Refresh the timetable when the saved copy is missing or older than one hour.
+  // Keep the last known schedule if NetCity is temporarily unavailable.
+  const scheduleAge = Date.now() - Number(snapshot.scheduleFetchedAt || 0);
+  if (!Array.isArray(snapshot.schedule) || !snapshot.schedule.length || !snapshot.scheduleFetchedAt || scheduleAge > 60 * 60 * 1000) {
+    try {
+      const live = await fetchCurrentSchedule(env, String(user.id));
+      snapshot = { ...snapshot, schedule: live.schedule, assignments: live.assignments, scheduleFetchedAt: Date.now(), scheduleError: null };
+      const state = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+      await state.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(String(user.id)), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(snapshot) });
+    } catch (error) {
+      snapshot = { ...snapshot, scheduleError: String(error?.message ?? "Не удалось обновить расписание").slice(0, 320) };
+      console.warn("Mini App schedule refresh failed:", snapshot.scheduleError);
+    }
+  }
   const safeSnapshot = {
     marks: (snapshot.marks ?? []).slice(-100),
     dots: (snapshot.dots ?? []).slice(-100),
@@ -635,7 +649,7 @@ function buildJournalScreen(snapshot, view = "dates", page = 0, filter = "all", 
   return buildJournalScreen(snapshot, "dates", 0, "all");
 }
 
-async function refreshScheduleSnapshot(env, userId, ctx) {
+async function refreshScheduleSnapshot(env, userId) {
   const snapshot = await loadJournalSnapshot(env, userId);
   if (!snapshot) return null;
   // Return the last saved timetable immediately; refresh NetCity in the background
@@ -1038,7 +1052,7 @@ async function handleMenuCallback(callback, env, ctx) {
       });
       ctx.waitUntil((async () => {
         try {
-          const snapshot = await refreshScheduleSnapshot(env, userId, ctx);
+          const snapshot = await refreshScheduleSnapshot(env, userId);
           const screen = {
             text: snapshot ? buildScheduleText(snapshot, "week") : "Сначала подключи дневник командой /start.",
             reply_markup: { inline_keyboard: [[{ text: "🗂 Планировщик", callback_data: "m|plan" }, { text: "⌂ Главный экран", callback_data: "m|home" }]] }
@@ -1063,7 +1077,7 @@ async function handleMenuCallback(callback, env, ctx) {
       return;
     }
     const needsSnapshot = ["home","today","tomorrow","schedule","homework","journal","stats","settings","plan"].includes(action);
-    const snapshotPromise = needsSnapshot ? (action === "schedule" ? refreshScheduleSnapshot(env,userId,ctx) : loadJournalSnapshot(env,userId)) : Promise.resolve(null);
+    const snapshotPromise = needsSnapshot ? (action === "schedule" ? refreshScheduleSnapshot(env,userId) : loadJournalSnapshot(env,userId)) : Promise.resolve(null);
     let screen;
     if (action==="home") { const snapshot=await snapshotPromise; screen = buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID)); }
     else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
@@ -1102,7 +1116,13 @@ function buildScheduleText(snapshot, mode = "week") {
   const todayKey = today.getUTCFullYear() + "-" + String(today.getUTCMonth()+1).padStart(2,"0") + "-" + String(today.getUTCDate()).padStart(2,"0");
   const tomorrowDate = new Date(today); tomorrowDate.setUTCDate(tomorrowDate.getUTCDate()+1);
   const tomorrowKey = tomorrowDate.getUTCFullYear() + "-" + String(tomorrowDate.getUTCMonth()+1).padStart(2,"0") + "-" + String(tomorrowDate.getUTCDate()).padStart(2,"0");
-  const filtered = schedule.filter(day => mode === "today" ? day.date === todayKey : mode === "tomorrow" ? day.date === tomorrowKey : day.date >= todayKey);
+  const weekStart = new Date(todayKey + "T00:00:00Z");
+   weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+   const weekEnd = new Date(weekStart);
+   weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
+   const weekStartKey = weekStart.toISOString().slice(0, 10);
+   const weekEndKey = weekEnd.toISOString().slice(0, 10);
+   const filtered = schedule.filter(day => mode === "today" ? day.date === todayKey : mode === "tomorrow" ? day.date === tomorrowKey : day.date >= weekStartKey && day.date <= weekEndKey);
   const lines = ["📅 <b>Расписание IstiS</b>",""];
   if (snapshot?.scheduleError) {
     lines.push("⚠️ <i>Показаны сохранённые данные: актуальное расписание не обновилось.</i>");
@@ -1861,7 +1881,7 @@ async function handleTelegramUpdate(request, env, ctx) {
         break;
       }
       case "/schedule": {
-        const snapshot = await refreshScheduleSnapshot(env, userId, ctx);
+        const snapshot = await refreshScheduleSnapshot(env, userId);
         const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
         reply = snapshot ? buildScheduleText(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : "Сначала подключи дневник командой /start.";
         parseMode = "HTML";

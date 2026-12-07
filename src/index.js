@@ -22,7 +22,7 @@ export default {
     }
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "GET" && url.pathname === "/miniapp") return new Response(MINI_APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-    if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env);
+    if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env, ctx);
     if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/mail") return miniAppMail(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/settings") return miniAppSettings(request, env);
@@ -300,7 +300,7 @@ async function miniAppAI(request, env) {
   }
 }
 
-async function miniAppData(request, env) {
+async function miniAppData(request, env, ctx = null) {
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
   let user;
@@ -314,10 +314,10 @@ async function miniAppData(request, env) {
   const scheduleAge = Date.now() - Number(snapshot.scheduleFetchedAt || 0);
   if (!Array.isArray(snapshot.schedule) || !snapshot.schedule.length || !snapshot.scheduleFetchedAt || scheduleAge > 60 * 60 * 1000) {
     try {
-      const live = await fetchCurrentSchedule(env, String(user.id));
-      snapshot = { ...snapshot, schedule: live.schedule, assignments: live.assignments, scheduleFetchedAt: Date.now(), scheduleError: null };
-      const state = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
-      await state.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(String(user.id)), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(snapshot) });
+      const hasCachedSchedule = Array.isArray(snapshot.schedule) && snapshot.schedule.length > 0;
+      // Serve the last known timetable immediately; refresh stale data in the background.
+      // On first connection, fetch synchronously because there is no useful cache to show.
+      snapshot = await refreshScheduleSnapshot(env, String(user.id), hasCachedSchedule ? ctx : null) ?? snapshot;
     } catch (error) {
       snapshot = { ...snapshot, scheduleError: String(error?.message ?? "Не удалось обновить расписание").slice(0, 320) };
       console.warn("Mini App schedule refresh failed:", snapshot.scheduleError);
@@ -331,8 +331,10 @@ async function miniAppData(request, env) {
     schedule: (snapshot.schedule ?? []).slice(0, 21),
     updatedAt: snapshot.updatedAt ?? snapshot.lastUpdatedAt ?? null
   };
-  const record = await miniAppStateRequest(env, "/user?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}));
-  const preferences = await miniAppStateRequest(env, "/preferences?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}));
+  const [record, preferences] = await Promise.all([
+    miniAppStateRequest(env, "/user?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({})),
+    miniAppStateRequest(env, "/preferences?id=" + encodeURIComponent(String(user.id)), "GET").catch(() => ({}))
+  ]);
   const account = record.user ?? {};
   return json({ ok: true,
     user: { id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "", schoolId: account.schoolId ?? null, connectedAt: account.createdAt ?? null, updatedAt: account.updatedAt ?? null, monitoringActive: Boolean(account.active), lastSuccessAt: account.lastSuccessAt ?? null, lastCheckedAt: account.lastCheckedAt ?? null, hasCredentials: Boolean(account.encryptedCredentials) },
@@ -686,11 +688,13 @@ async function refreshScheduleSnapshot(env, userId, ctx = null) {
     ctx.waitUntil((async () => {
       try {
         const live = await fetchCurrentSchedule(env, userId);
-        const updated = { ...snapshot, schedule: live.schedule, assignments: live.assignments, scheduleFetchedAt: Date.now(), scheduleError: null };
+        const latest = await loadJournalSnapshot(env, userId) ?? snapshot;
+        const updated = { ...latest, schedule: live.schedule, assignments: live.assignments, scheduleFetchedAt: Date.now(), scheduleError: null };
         const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
         await stub.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(userId), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
       } catch (error) {
-        const updated = { ...snapshot, scheduleError: String(error?.message ?? "Не удалось обновить расписание").slice(0, 320), scheduleAttemptedAt: Date.now() };
+        const latest = await loadJournalSnapshot(env, userId) ?? snapshot;
+        const updated = { ...latest, scheduleError: String(error?.message ?? "Не удалось обновить расписание").slice(0, 320), scheduleAttemptedAt: Date.now() };
         const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
         await stub.fetch("https://diary-state/user-snapshot?id=" + encodeURIComponent(userId), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(updated) });
         console.warn("Background schedule refresh failed:", updated.scheduleError);

@@ -514,15 +514,33 @@ async function requestPortal(session, path, options = {}) {
     requestBody = formData;
   }
 
-  const response = await fetch(url, {
-    method,
-    headers,
-    body: method === "GET" || method === "HEAD" ? undefined : requestBody,
-    // NetCity redirects attachment URLs (HTTP 301); follow them to retrieve the actual file.
-    redirect: "follow"
-  });
-
-  absorbCookies(session, response.headers);
+  // NetCity occasionally returns transient edge/origin errors (520/502/503/504).
+  // Retry a small, bounded number of times before reporting the portal outage.
+  let response;
+  let lastNetworkError;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      response = await fetch(url, {
+        method,
+        headers,
+        body: method === "GET" || method === "HEAD" ? undefined : requestBody,
+        // NetCity redirects attachment URLs (HTTP 301); follow them to retrieve the actual file.
+        redirect: "follow"
+      });
+      absorbCookies(session, response.headers);
+      const transientStatus = [502, 503, 504, 520].includes(response.status);
+      if (!transientStatus || attempt === 2) break;
+    } catch (error) {
+      lastNetworkError = error;
+      if (attempt === 2) {
+        throw new Error("NetCity: временная ошибка соединения с порталом (" + String(error?.message ?? "network error").slice(0, 100) + ")");
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 350 : 900));
+  }
+  if (!response) {
+    throw new Error("NetCity: портал не ответил" + (lastNetworkError ? " (" + String(lastNetworkError.message ?? "").slice(0, 100) + ")" : ""));
+  }
 
   // NetSchool may return an HTML security-warning page instead of diary JSON.
   // Its own client acknowledges this page with WarnType=2 and retries the request.

@@ -25,6 +25,9 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Validate source and embedded browser scripts
+        run: npm run check
+
       # Re-deploy after Worker secrets are updated in Cloudflare.
       - name: Deploy Worker
         run: npx wrangler deploy

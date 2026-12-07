@@ -2102,7 +2102,7 @@ async function connectDiary(request, env) {
     try {
       await telegram(env, "sendMessage", {
         chat_id: user.chatId,
-        text: "✅ Дневник успешно подключён! Проверка оценок, точек и пропусков будет выполняться каждые 10 минут. Команды: /status, /delete, /help."
+        text: "✅ Дневник успешно подключён! Проверки выполняются по очереди; интервал зависит от числа активных аккаунтов и отклика NetCity. Команды: /status, /delete, /help."
       });
     } catch (error) { console.warn("User confirmation failed:", error?.message ?? "unknown error"); }
     return json({ ok: true });

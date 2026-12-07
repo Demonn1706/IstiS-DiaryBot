@@ -176,6 +176,32 @@ export class DiaryState {
       }
     }
 
+    if (path === "/absence-notifications" && request.method === "POST") {
+      const body = await request.json();
+      const userId = String(body.userId ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const states = await this.state.storage.get("absenceNotificationStates") ?? {};
+      const current = states[userId] ?? { initialized: false, keys: [] };
+      const baselineKeys = Array.isArray(body.baselineKeys) ? body.baselineKeys.map(String).filter(Boolean) : [];
+      const incomingKeys = Array.isArray(body.keys) ? body.keys.map(String).filter(Boolean) : [];
+      if (!current.initialized) {
+        states[userId] = { initialized: true, keys: [...new Set([...current.keys, ...baselineKeys, ...incomingKeys])].slice(-5000) };
+        await this.state.storage.put("absenceNotificationStates", states);
+        return Response.json({ initialized: true, allowedKeys: [] });
+      }
+      const allowedKeys = [];
+      const known = new Set(current.keys);
+      for (const key of incomingKeys) {
+        if (!known.has(key)) {
+          known.add(key);
+          allowedKeys.push(key);
+        }
+      }
+      states[userId] = { initialized: true, keys: [...known].slice(-5000) };
+      await this.state.storage.put("absenceNotificationStates", states);
+      return Response.json({ initialized: false, allowedKeys });
+    }
+
     if (path === "/user-snapshot") {
       const userId = String(url.searchParams.get("id") ?? "");
       if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
@@ -1361,12 +1387,44 @@ async function monitorUser(env, user) {
     .map(item => ({ kind: "homework", item }));
   current.remindedAssignmentIds = [...alreadyReminded, ...homeworkReminders.map(event => String(event.item.id))].slice(-1000);
   const eligible = filterEventsByPreferences([...events, ...homeworkReminders], preferences);
-  const pending = [...(previous.pendingNotifications ?? []), ...eligible].slice(-100);
+  const pendingMap = new Map();
+  for (const event of [...(previous.pendingNotifications ?? []), ...eligible]) {
+    const identity = event.kind + "|" + String(event.item?.key ?? event.item?.id ?? JSON.stringify(event.item));
+    pendingMap.set(identity, event);
+  }
+  const pending = [...pendingMap.values()].slice(-100);
   if (isQuietTime(preferences)) {
     current.pendingNotifications = pending;
   } else {
     current.pendingNotifications = [];
-    await sendDiaryNotifications(env, user.chatId, pending);
+    const absenceEvents = pending.filter(event => event.kind === "absence");
+    let deliverablePending = pending;
+    if (absenceEvents.length) {
+      const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+      const response = await stub.fetch("https://diary-state/absence-notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: String(user.userId),
+          baselineKeys: (current.absences ?? []).map(item => String(item.key ?? [item.subject, item.date, item.type].join("|"))),
+          keys: absenceEvents.map(event => String(event.item.key ?? [event.item.subject, event.item.date, event.item.type].join("|")))
+        })
+      });
+      if (!response.ok) throw new Error("Не удалось проверить историю уведомлений о пропусках");
+      const claim = await response.json();
+      const allowed = new Set(claim.allowedKeys ?? []);
+      deliverablePending = pending.filter(event => event.kind !== "absence" || allowed.has(String(event.item.key ?? [event.item.subject, event.item.date, event.item.type].join("|"))));
+    } else {
+      // Initialize the ledger before the first future absence is discovered.
+      const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+      const response = await stub.fetch("https://diary-state/absence-notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: String(user.userId), baselineKeys: (current.absences ?? []).map(item => String(item.key ?? [item.subject, item.date, item.type].join("|"))), keys: [] })
+      });
+      if (!response.ok) throw new Error("Не удалось инициализировать историю уведомлений о пропусках");
+    }
+    await sendDiaryNotifications(env, user.chatId, deliverablePending);
   }
   if (!isQuietTime(preferences)) {
     if (current.scheduleChangePending) {

@@ -2188,9 +2188,9 @@ async function runMailSmokeTest(env) {
     const users = (await usersResponse.json()).users ?? [];
     const selected = users.find(user => String(user.userId) === String(env.TELEGRAM_USER_ID)) ?? null;
     if (!selected) {
-      const status = { completed: true, ok: false, skipped: true, reason: "Нет активных подключённых аккаунтов", checkedAt: Date.now() };
+      const status = { completed: true, ok: false, skipped: true, reason: "Собственный аккаунт владельца не подключён", checkedAt: Date.now() };
       await stub.fetch("https://diary-state/mail-smoke-status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(status) });
-      try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "✉️ IstiS: автоматическая проверка почты пока пропущена — нет активного подключённого аккаунта NetCity." }); } catch {}
+      try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "✉️ IstiS: автоматическая проверка почты пропущена — собственный аккаунт владельца не подключён." }); } catch {}
       return true;
     }
 

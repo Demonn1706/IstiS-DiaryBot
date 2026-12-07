@@ -1394,7 +1394,7 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
     }).filter(Boolean).filter(item=>item.start-clock.minutes>=0&&item.start-clock.minutes<=15&&!state.nextLessonKeys.includes(item.key)).sort((a,b)=>a.start-b.start)[0];
     if(upcoming) {
       const lesson=upcoming.lesson;
-      const msg="🔔 <b>Скоро следующая пара</b>\n\n"+lesson.startTime+" · "+lesson.subject+(lesson.room?" · ауд. "+lesson.room:"")+"\nНачало через "+(upcoming.start-clock.minutes)+" мин.";
+      const msg="🔔 <b>НАПОМИНАНИЕ О ЗАНЯТИИ</b>\n━━━━━━━━━━━━━━━━━━\n\nСледующее занятие начнётся через <b>"+(upcoming.start-clock.minutes)+" минут</b>.\n\n<b>Время:</b> "+lesson.startTime+"\n<b>Дисциплина:</b> "+lesson.subject+(lesson.room?"\n<b>Аудитория:</b> "+lesson.room:"")+"\n\n<i>Желаем продуктивного учебного дня!</i>\n<b>ISTIS · Учебный помощник</b>";
       if(await send(msg)) state.nextLessonKeys=[...state.nextLessonKeys,upcoming.key].slice(-200);
     }
   }

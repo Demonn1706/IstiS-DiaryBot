@@ -1187,11 +1187,13 @@ function formatDate(value) {
   return day + "." + month + "." + year;
 }
 
-async function sendTelegramText(env, chatId, text) {
+async function sendTelegramText(env, chatId, text, parseMode = null) {
+  const payload = { chat_id: chatId, text };
+  if (parseMode) payload.parse_mode = parseMode;
   const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text })
+    body: JSON.stringify(payload)
   });
   const result = await response.json();
   if (!response.ok || !result.ok) throw new Error("Не удалось отправить уведомление в Telegram");
@@ -1259,10 +1261,11 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
   state.nextLessonKeys ??= [];
   state.achievementKeys ??= [];
   state.weakAlertAt ??= {};
-  const send = async message => {
-    try { await sendTelegramText(env, chatId, message); return true; }
+  const send = async (message, parseMode = null) => {
+    try { await sendTelegramText(env, chatId, message, parseMode); return true; }
     catch (error) { console.warn("Smart notification failed:", error?.message ?? "unknown error"); return false; }
   };
+  const html = value => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const lessonsToday = (current.schedule ?? []).find(day=>day.date===date)?.lessons ?? [];
   const tomorrowDate = new Date(clock.local); tomorrowDate.setUTCDate(tomorrowDate.getUTCDate()+1);
   const tomorrow = tomorrowDate.getUTCFullYear()+"-"+String(tomorrowDate.getUTCMonth()+1).padStart(2,"0")+"-"+String(tomorrowDate.getUTCDate()).padStart(2,"0");
@@ -1270,17 +1273,24 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
   const dateLabel = value => { const [y,m,d]=value.split("-"); return d+"."+m; };
 
   if (extras.morningSummary && clock.minutes >= 420 && clock.minutes < 440 && state.digestDates.morning !== date) {
-    const lines = ["☀️ <b>Доброе утро! Твой учебный день</b>",""];
+    const lines = ["☀️ <b>Доброе утро!</b>", "", "Твоё расписание на сегодня:", ""];
     if (lessonsToday.length) {
-      lines.push("<b>Сегодня пары:</b>");
-      for (const lesson of lessonsToday) lines.push((lesson.startTime || (lesson.number ? "Пара "+lesson.number : "Время не указано"))+" · "+lesson.subject+(lesson.room ? " · ауд. "+lesson.room : ""));
+      lines.push("📚 <b>Сегодня пары:</b>", "");
+      for (const lesson of lessonsToday) {
+        const time = lesson.startTime || (lesson.number ? "Пара " + lesson.number : "Время не указано");
+        lines.push("🕒 <b>" + html(time) + " — " + html(lesson.subject) + "</b>");
+        if (lesson.room) lines.push("📍 Ауд. " + html(lesson.room));
+        lines.push("");
+      }
+      if (lines[lines.length - 1] === "") lines.pop();
     } else lines.push("На сегодня в сохранённом расписании пар нет.");
     const dueToday = tasks.filter(item=>item.dueDate===date);
     const dueTomorrow = tasks.filter(item=>item.dueDate===tomorrow);
-    if (dueToday.length) lines.push("","📘 Заданий на сегодня: "+dueToday.length);
-    if (dueTomorrow.length) lines.push("Заданий на завтра: "+dueTomorrow.length);
+    if (dueToday.length) lines.push("", "📘 Заданий на сегодня: " + dueToday.length);
+    if (dueTomorrow.length) lines.push("Заданий на завтра: " + dueTomorrow.length);
     if (!current.schedule?.length && !current.assignments?.length) lines.push("Расписание и задания пока недоступны в NetCity.");
-    if (await send(lines.join("\n"))) state.digestDates.morning = date;
+    lines.push("", "Хорошего учебного дня! 💪");
+    if (await send(lines.join("\n"), "HTML")) state.digestDates.morning = date;
   }
 
   if (extras.eveningSummary && clock.minutes >= 1140 && clock.minutes < 1160 && state.digestDates.evening !== date) {

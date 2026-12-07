@@ -82,7 +82,7 @@ The browser sends credentials to the Worker over HTTPS. The Worker validates the
 
 Timetable and assignment data are read from NetCity's student diary API and refreshed about once an hour. If the portal does not return those data for an account, the bot reports that rather than inventing lessons. Homework due tomorrow is sent as a reminder once, with the homework reminder toggle available in `/settings`.
 
-User deletion also clears the saved report snapshot, preferences, and personal reminders.
+User deletion also clears the saved report snapshot, preferences, personal reminders, notification history, AI chat history, unsent mail drafts, attendance-notification deduplication data, and unused connection codes.
 
 
 ## NetCity internal mail

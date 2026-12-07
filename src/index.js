@@ -311,8 +311,10 @@ async function miniAppData(request, env, ctx = null) {
   if (!snapshot) return json({ ok: false, error: "Дневник ещё не подключён или данные пока не загружены. Отправь /start в боте." }, 404);
   // Refresh the timetable when the saved copy is missing or older than one hour.
   // Keep the last known schedule if NetCity is temporarily unavailable.
-  const scheduleAge = Date.now() - Number(snapshot.scheduleFetchedAt || 0);
-  if (!Array.isArray(snapshot.schedule) || !snapshot.schedule.length || !snapshot.scheduleFetchedAt || scheduleAge > 60 * 60 * 1000) {
+  const now = Date.now();
+  const scheduleAge = now - Number(snapshot.scheduleFetchedAt || 0);
+  const scheduleRetryDue = !snapshot.scheduleAttemptedAt || now - Number(snapshot.scheduleAttemptedAt) > 10 * 60 * 1000;
+  if (scheduleRetryDue && (!Array.isArray(snapshot.schedule) || !snapshot.schedule.length || !snapshot.scheduleFetchedAt || scheduleAge > 60 * 60 * 1000)) {
     try {
       // Return the saved snapshot immediately; refresh the timetable in the background.
       // On a first connection the schedule appears after the background refresh completes.

@@ -1,6 +1,6 @@
 export const MINI_APP_HTML = String.raw`<!doctype html>
 <html lang="ru"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090d16"><title>ISTIS</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -148,6 +148,18 @@ body{background-color:var(--bg);background-image:radial-gradient(ellipse at 92% 
 .switch{box-shadow:inset 0 1px 2px rgba(0,0,0,.18)}
 .profile-value{font-variant-numeric:tabular-nums}
 button:disabled{opacity:.48;cursor:default}
+
+/* Final polish: consistent feedback, readable controls and safe-area spacing */
+:focus-visible{outline:2px solid #8bb8ff;outline-offset:3px}
+button:disabled{transform:none!important;filter:saturate(.55)}
+input,select,textarea{accent-color:#78aaff}
+.toast{position:fixed;z-index:30;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:520px;margin:0 auto;padding:13px 15px;border:1px solid rgba(151,190,255,.2);border-radius:15px;background:rgba(22,34,52,.97);color:#eaf2ff;font-size:12px;line-height:1.45;box-shadow:0 12px 34px rgba(0,0,0,.38);opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.success{border-color:rgba(105,214,165,.35);background:rgba(20,54,47,.97)}
+.toast.error{border-color:rgba(255,127,142,.35);background:rgba(66,35,43,.97)}
+.toast.info{border-color:rgba(121,169,255,.3)}
+@media(max-width:370px){.toast{left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));font-size:11px}}
+
 @media(min-width:600px){.app{padding-left:28px;padding-right:28px}.hero{padding:26px}.panel{padding:19px}.quick-card{min-height:78px}}
 @media(max-width:370px){.app{padding-left:13px;padding-right:13px}.tab{font-size:8px}.tab .ico{font-size:17px}.grid{gap:6px}.stat{padding:12px 9px}.stat-value{font-size:22px}}
 
@@ -195,6 +207,7 @@ button:disabled{opacity:.48;cursor:default}
 <section id="tasks" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Задания</h1><div class="panel" id="taskList"><div class="loader"></div></div></section>
 <section id="mail" class="screen"><button class="back" data-go="home">← Главная</button><div class="row"><h1 class="heading" style="margin-bottom:10px">Почта</h1><button class="refresh-btn" id="mailRefresh" aria-label="Обновить почту">↻</button></div><div class="panel"><div class="mail-folders"><button class="mail-folder active" data-folder="Inbox">Входящие</button><button class="mail-folder" data-folder="Sent">Отправленные</button><button class="mail-folder" data-folder="Draft">Черновики</button><button class="mail-folder" data-folder="Deleted">Удалённые</button></div><div id="mailList"><div class="loader"></div></div><div class="row"><button class="section-link" id="mailPrev">← Новее</button><span class="muted" id="mailPage">Страница 1</span><button class="section-link" id="mailNext">Старее →</button></div></div><div id="mailDetail" class="panel" hidden></div><div id="mailCompose" class="panel" hidden><div class="row"><div class="row-title">Новое письмо</div><button class="tool-btn" id="closeCompose">Закрыть</button></div><form id="mailForm" class="mail-form"><label class="muted">Группа получателей</label><select class="mail-field" id="mailGroup"><option value="4">Преподаватели</option><option value="1">Администрация</option><option value="2">Завучи</option><option value="3">Классные руководители</option><option value="7">Одногруппники</option></select><label class="muted">Получатель</label><select class="mail-field" id="mailRecipient"><option value="">Выбери получателя</option></select><label class="muted">Тема письма</label><input class="mail-field" id="mailSubject" maxlength="200" placeholder="Тема"><label class="muted">Текст сообщения</label><textarea class="mail-field textarea" id="mailBody" maxlength="12000" placeholder="Напиши сообщение…"></textarea><label class="file-pick">＋ Прикрепить фото или документ<input id="mailFiles" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"></label><div class="file-list" id="mailFileList">До 5 файлов, не более 5 МБ каждый</div><button class="mail-action" id="mailSend" type="submit">Отправить письмо</button></form></div><div class="mail-toolbar"><button class="mail-action" id="newMail">＋ Новое письмо</button></div></section><section id="ai" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">ИИ-помощник</h1><div class="panel"><div class="muted">ИИ-ПОМОЩНИК ISTIS</div><p style="font-size:14px;line-height:1.5;margin:9px 0 0;color:#dce7f7">Спроси об оценках, расписании, пропусках или любой учебной теме. ИИ учитывает сохранённые данные твоего дневника.</p><div class="mail-toolbar"><button class="mail-action secondary ai-prompt" data-prompt="Проанализируй мою успеваемость по предметам.">Анализ оценок</button><button class="mail-action secondary ai-prompt" data-prompt="Какие задания мне нужно выполнить в первую очередь?">Мои задания</button><button class="mail-action secondary ai-prompt" data-prompt="Составь план подготовки к учёбе на неделю по моему расписанию.">План на неделю</button></div></div><div class="panel"><div id="chatLog" class="chat-log"><div class="empty">Загружаем историю диалога…</div></div><form id="chatForm" class="chat-form"><textarea id="chatInput" class="chat-input" rows="1" maxlength="2500" placeholder="Напиши сообщение…"></textarea><button class="chat-send" id="chatSend" type="submit" aria-label="Отправить">↑</button></form><div class="chat-tools"><span class="chat-hint">Ответы ИИ могут содержать ошибки</span><button class="tool-btn" id="clearChat">Очистить диалог</button></div></div></section>
 <section id="profile" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Профиль</h1><div class="panel"><div class="row"><span class="muted">Аккаунт Telegram</span><strong class="profile-value" id="profileName">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">ID аккаунта</span><strong class="profile-value" id="profileId">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Школа / организация</span><strong class="profile-value" id="profileSchool">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Мониторинг</span><strong class="profile-value" id="profileStatus" style="color:var(--green)">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Последняя проверка</span><strong class="profile-value" id="profileLastCheck">—</strong></div></div><div class="panel"><div class="row-title">Настройки уведомлений</div><div class="settings-list"><label class="setting-row">Новые оценки<input class="switch" type="checkbox" id="settingMarks" checked></label><label class="setting-row">Новые точки<input class="switch" type="checkbox" id="settingDots" checked></label><label class="setting-row">Пропуски<input class="switch" type="checkbox" id="settingAbsences" checked></label><label class="setting-row">Утренний обзор<input class="switch" type="checkbox" id="settingMorning" checked></label><label class="setting-row">Вечерний обзор<input class="switch" type="checkbox" id="settingEvening"></label><label class="setting-row">Напоминание о следующей паре<input class="switch" type="checkbox" id="settingNextLesson" checked></label><label class="setting-row">Тихие часы<input class="switch" type="checkbox" id="settingQuiet"></label></div><div class="row" style="margin-top:12px"><span class="muted">Начало тихих часов</span><input class="mail-field" style="width:115px" id="quietStart" type="time" value="22:00"></div><div class="row" style="margin-top:8px"><span class="muted">Окончание</span><input class="mail-field" style="width:115px" id="quietEnd" type="time" value="07:00"></div><button class="mail-action" style="width:100%;margin-top:14px" id="saveSettings">Сохранить настройки</button><div class="save-status" id="settingsStatus"></div></div><div class="panel"><div class="row-title">IstiS · Digital student service</div><p class="muted" style="line-height:1.5;margin:7px 0 0">Твой учебный кабинет в Telegram.</p></div></section>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 </main>
 <nav class="tabs"><div class="tabbar"><button class="tab active" data-tab="home"><span class="ico">⌂</span>Главная</button><button class="tab" data-tab="calendar"><span class="ico">▦</span>Календарь</button><button class="tab" data-tab="grades"><span class="ico">✧</span>Оценки</button><button class="tab" data-tab="tasks"><span class="ico">✓</span>Задания</button><button class="tab" data-tab="mail"><span class="ico">✉</span>Почта</button><button class="tab" data-tab="notifications"><span class="ico">◉</span>Уведомления</button><button class="tab" data-tab="profile"><span class="ico">◉</span>Профиль</button></div></nav>
 <script>
@@ -207,6 +220,13 @@ const viewLoadedAt={ai:0,mail:0,notifications:0,profile:0};
 const VIEW_CACHE_MS={ai:60000,mail:60000,notifications:30000,profile:30000};
 function viewNeedsRefresh(name){return Date.now()-(viewLoadedAt[name]||0)>VIEW_CACHE_MS[name]}
 const $=id=>document.getElementById(id);
+let toastTimer=null;
+function showToast(message,type="info"){
+ const el=$("toast");if(!el)return;
+ el.textContent=String(message??"");el.className="toast "+(type==="success"?"success":type==="error"?"error":"info")+" show";
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3200);
+}
+
 function dateLabel(value){if(!value)return "";const p=String(value).split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:String(value)}
 function localDateKey(value=new Date()){return value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")}
 function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -378,33 +398,33 @@ $("replyMail").onclick=()=>prepareReply(id);
 async function downloadMailAttachment(messageId,index,name,button){
 button.disabled=true;button.textContent="Загрузка…";
 try{const blob=await mailRequest({action:"attachment",messageId,index},true);const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name||"attachment";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);button.textContent="Готово"}
-catch(e){button.textContent="Повторить";alert(e.message)}finally{button.disabled=false}
+catch(e){button.textContent="Повторить";showToast(e.message,"error")}finally{button.disabled=false}
 }
 async function loadRecipients(){
 $("mailRecipient").innerHTML='<option value="">Загружаем список…</option>';
 try{const result=await mailRequest({action:"recipients",group:Number($("mailGroup").value)});mailRecipients=result.recipients||[];$("mailRecipient").innerHTML='<option value="">Выбери получателя</option>'+mailRecipients.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");}
-catch(e){$("mailRecipient").innerHTML='<option value="">Не удалось загрузить список</option>';alert(e.message)}
+catch(e){$("mailRecipient").innerHTML='<option value="">Не удалось загрузить список</option>';showToast(e.message,"error")}
 }
 function showComposer(loadDefaultRecipients=true){ $("mailDetail").hidden=true;$("mailCompose").hidden=false;$("mailSubject").value="";$("mailBody").value="";mailSelectedFiles=[];$("mailFiles").value="";renderMailFiles();$("mailCompose").scrollIntoView({behavior:"smooth",block:"start"});if(loadDefaultRecipients)loadRecipients();}
 function renderMailFiles(){$("mailFileList").textContent=mailSelectedFiles.length?mailSelectedFiles.map(f=>f.name+" · "+(f.size/1024).toFixed(0)+" КБ").join("\n"):"До 5 файлов, не более 5 МБ каждый"}
-$("mailFiles").addEventListener("change",()=>{const files=Array.from($("mailFiles").files||[]);if(files.length>5||files.some(f=>f.size>5*1024*1024)){alert("Можно прикрепить до 5 файлов, каждый размером не более 5 МБ.");$("mailFiles").value="";mailSelectedFiles=[]}else mailSelectedFiles=files;renderMailFiles()});
+$("mailFiles").addEventListener("change",()=>{const files=Array.from($("mailFiles").files||[]);if(files.length>5||files.some(f=>f.size>5*1024*1024)){showToast("Можно прикрепить до 5 файлов, каждый размером не более 5 МБ.","error");$("mailFiles").value="";mailSelectedFiles=[]}else mailSelectedFiles=files;renderMailFiles()});
 async function prepareReply(id){
 try{const result=await mailRequest({action:"reply",messageId:id});showComposer(false);mailRecipients=result.to||[];$("mailRecipient").innerHTML=mailRecipients.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join("");$("mailSubject").value=result.subject||"Re: ";$("mailBody").value=result.text||"";}
-catch(e){alert(e.message)}
+catch(e){showToast(e.message,"error")}
 }
 $("newMail").onclick=showComposer;
 $("closeCompose").onclick=()=>{$("mailCompose").hidden=true};
 $("mailGroup").addEventListener("change",loadRecipients);
 $("mailForm").addEventListener("submit",async e=>{
 e.preventDefault();const recipient=$("mailRecipient").value,subject=$("mailSubject").value.trim(),text=$("mailBody").value.trim();
-if(!recipient||!subject||!text){alert("Заполни получателя, тему и текст письма.");return}
+if(!recipient||!subject||!text){showToast("Заполни получателя, тему и текст письма.","error");return}
 const btn=$("mailSend");btn.disabled=true;btn.textContent="Подготавливаем…";
 try{
 const attachments=[];
 for(const file of mailSelectedFiles){const buffer=await file.arrayBuffer(),bytes=new Uint8Array(buffer);let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));attachments.push({name:file.name,type:file.type||"application/octet-stream",data:btoa(binary)})}
 btn.textContent="Отправляем…";
-await mailRequest({action:"send",to:[recipient],subject,text,attachments});alert("Письмо успешно отправлено.");$("mailCompose").hidden=true;mailSelectedFiles=[];mailFolder="Sent";mailPage=1;await loadMail()}
-catch(err){alert(err.message)}finally{btn.disabled=false;btn.textContent="Отправить письмо"}
+await mailRequest({action:"send",to:[recipient],subject,text,attachments});showToast("Письмо успешно отправлено.","success");$("mailCompose").hidden=true;mailSelectedFiles=[];mailFolder="Sent";mailPage=1;await loadMail()}
+catch(err){showToast(err.message,"error")}finally{btn.disabled=false;btn.textContent="Отправить письмо"}
 });
 document.querySelectorAll("[data-folder]").forEach(b=>b.addEventListener("click",()=>{mailFolder=b.dataset.folder;mailPage=1;$("mailDetail").hidden=true;loadMail()}));
 $("mailPrev").onclick=()=>{if(mailPage>1){mailPage--;loadMail()}};

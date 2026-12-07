@@ -317,7 +317,7 @@ async function miniAppData(request, env, ctx = null) {
       const hasCachedSchedule = Array.isArray(snapshot.schedule) && snapshot.schedule.length > 0;
       // Serve the last known timetable immediately; refresh stale data in the background.
       // On first connection, fetch synchronously because there is no useful cache to show.
-      snapshot = await refreshScheduleSnapshot(env, String(user.id), hasCachedSchedule ? ctx : null) ?? snapshot;
+      snapshot = await refreshScheduleSnapshot(env, String(user.id), ctx) ?? snapshot;
     } catch (error) {
       snapshot = { ...snapshot, scheduleError: String(error?.message ?? "Не удалось обновить расписание").slice(0, 320) };
       console.warn("Mini App schedule refresh failed:", snapshot.scheduleError);

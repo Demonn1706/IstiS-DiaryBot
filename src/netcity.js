@@ -180,26 +180,29 @@ export class DiaryState {
       const body = await request.json();
       const userId = String(body.userId ?? "");
       if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
-      const states = await this.state.storage.get("absenceNotificationStates") ?? {};
-      const current = states[userId] ?? { initialized: false, keys: [] };
       const baselineKeys = Array.isArray(body.baselineKeys) ? body.baselineKeys.map(String).filter(Boolean) : [];
       const incomingKeys = Array.isArray(body.keys) ? body.keys.map(String).filter(Boolean) : [];
-      if (!current.initialized) {
-        states[userId] = { initialized: true, keys: [...new Set([...current.keys, ...baselineKeys, ...incomingKeys])].slice(-5000) };
-        await this.state.storage.put("absenceNotificationStates", states);
-        return Response.json({ initialized: true, allowedKeys: [] });
-      }
-      const allowedKeys = [];
-      const known = new Set(current.keys);
-      for (const key of incomingKeys) {
-        if (!known.has(key)) {
-          known.add(key);
-          allowedKeys.push(key);
+      const result = await this.state.storage.transaction(async txn => {
+        const states = await txn.get("absenceNotificationStates") ?? {};
+        const current = states[userId] ?? { initialized: false, keys: [] };
+        if (!current.initialized) {
+          states[userId] = { initialized: true, keys: [...new Set([...current.keys, ...baselineKeys, ...incomingKeys])].slice(-5000) };
+          await txn.put("absenceNotificationStates", states);
+          return { initialized: true, allowedKeys: [] };
         }
-      }
-      states[userId] = { initialized: true, keys: [...known].slice(-5000) };
-      await this.state.storage.put("absenceNotificationStates", states);
-      return Response.json({ initialized: false, allowedKeys });
+        const allowedKeys = [];
+        const known = new Set(current.keys);
+        for (const key of incomingKeys) {
+          if (!known.has(key)) {
+            known.add(key);
+            allowedKeys.push(key);
+          }
+        }
+        states[userId] = { initialized: true, keys: [...known].slice(-5000) };
+        await txn.put("absenceNotificationStates", states);
+        return { initialized: false, allowedKeys };
+      });
+      return Response.json(result);
     }
 
     if (path === "/user-snapshot") {

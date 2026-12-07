@@ -1298,6 +1298,12 @@ export function isRecentDiaryEvent(event, now = Date.now()) {
   return date >= cutoff;
 }
 
+// Array.filter passes (value, index, array). Wrap the predicate so an index
+// can never be mistaken for the current timestamp by isRecentDiaryEvent.
+export function filterRecentDiaryEvents(events, now = Date.now()) {
+  return (Array.isArray(events) ? events : []).filter(event => isRecentDiaryEvent(event, now));
+}
+
 function formatDate(value) {
   const [year, month, day] = value.split("-");
   return day + "." + month + "." + year;
@@ -1542,7 +1548,7 @@ async function monitorUser(env, user) {
     ...diffItems(previous.marks, current.marks).map(item => ({ kind: "mark", item })),
     ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
     ...diffItems(previous.absences, current.absences).map(item => ({ kind: "absence", item }))
-  ].filter(isRecentDiaryEvent);
+  ].filter(event => isRecentDiaryEvent(event));
   const offset = Math.max(-12, Math.min(14, Number(preferences.quietHours?.utcOffset ?? 5)));
   const shifted = new Date(Date.now() + offset * 60 * 60 * 1000);
   const tomorrow = new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1));
@@ -1554,7 +1560,7 @@ async function monitorUser(env, user) {
   current.remindedAssignmentIds = [...alreadyReminded, ...homeworkReminders.map(event => String(event.item.id))].slice(-1000);
   const eligible = filterEventsByPreferences([...events, ...homeworkReminders], preferences);
   const pendingMap = new Map();
-  for (const event of [...(previous.pendingNotifications ?? []).filter(isRecentDiaryEvent), ...eligible]) {
+  for (const event of [...(previous.pendingNotifications ?? []).filter(event => isRecentDiaryEvent(event)), ...eligible]) {
     const identity = event.kind + "|" + String(event.item?.key ?? event.item?.id ?? JSON.stringify(event.item));
     pendingMap.set(identity, event);
   }
@@ -1706,7 +1712,7 @@ async function monitorLegacyOwner(env) {
     ...diffItems(previous.marks, current.marks).map(item => ({ kind: "mark", item })),
     ...diffItems(previous.dots, current.dots).map(item => ({ kind: "dot", item })),
     ...diffItems(previous.absences, current.absences).map(item => ({ kind: "absence", item }))
-  ].filter(isRecentDiaryEvent);
+  ].filter(event => isRecentDiaryEvent(event));
   const offset = Math.max(-12, Math.min(14, Number(preferences.quietHours?.utcOffset ?? 5)));
   const shifted = new Date(Date.now() + offset * 60 * 60 * 1000);
   const tomorrow = new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate() + 1));
@@ -1717,7 +1723,7 @@ async function monitorLegacyOwner(env) {
     .map(item => ({ kind: "homework", item }));
   current.remindedAssignmentIds = [...alreadyReminded, ...homeworkReminders.map(event => String(event.item.id))].slice(-1000);
   const eligible = filterEventsByPreferences([...events, ...homeworkReminders], preferences);
-  const pending = [...(previous.pendingNotifications ?? []).filter(isRecentDiaryEvent), ...eligible].slice(-100);
+  const pending = [...(previous.pendingNotifications ?? []).filter(event => isRecentDiaryEvent(event)), ...eligible].slice(-100);
   if (isQuietTime(preferences)) current.pendingNotifications = pending;
   else {
     current.pendingNotifications = [];

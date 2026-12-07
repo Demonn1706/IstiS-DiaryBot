@@ -193,7 +193,7 @@ async function miniAppSettings(request, env) {
       const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value ?? ""));
       const preferences = {
         notifications: { mark: input.notifications?.mark !== false, dot: input.notifications?.dot !== false, absence: input.notifications?.absence !== false },
-        quietHours: { enabled: Boolean(input.quietHours?.enabled), start: validTime(input.quietHours?.start) ? input.quietHours.start : "22:00", end: validTime(input.quietHours?.end) ? input.quietHours.end : "07:00", utcOffset: Math.max(-12, Math.min(14, Number(input.quietHours?.utcOffset ?? 5))) },
+        quietHours: { enabled: Boolean(input.quietHours?.enabled), start: validTime(input.quietHours?.start) ? input.quietHours.start : "22:00", end: validTime(input.quietHours?.end) ? input.quietHours.end : "07:00", utcOffset: Math.max(-12, Math.min(14, Number(input.quietHours?.utcOffset ?? current.quietHours?.utcOffset ?? 5))) },
         subjects: Array.isArray(current.subjects) ? current.subjects : [],
         extras: { ...(current.extras ?? {}), morningSummary: input.extras?.morningSummary !== false, eveningSummary: Boolean(input.extras?.eveningSummary), nextLesson: input.extras?.nextLesson !== false }
       };

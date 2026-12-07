@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 
-const moduleFiles = ["src/index.js", "src/netcity.js", "src/push.js"];
+const moduleFiles = ["src/index.js", "src/netcity.js", "src/miniapp.js", "src/push.js"];
 for (const file of moduleFiles) {
   const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
   if (result.status !== 0) {

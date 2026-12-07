@@ -1398,7 +1398,8 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
   state.nextLessonKeys ??= [];
   state.achievementKeys ??= [];
   state.weakAlertAt ??= {};
-  const send = async (message, parseMode = null) => {
+  // Smart notifications contain Telegram HTML markup; always render it.
+  const send = async (message, parseMode = "HTML") => {
     try { await sendTelegramText(env, chatId, message, parseMode); return true; }
     catch (error) { console.warn("Smart notification failed:", error?.message ?? "unknown error"); return false; }
   };
@@ -1449,7 +1450,9 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
     }).filter(Boolean).filter(item=>item.start-clock.minutes>=0&&item.start-clock.minutes<=15&&!state.nextLessonKeys.includes(item.key)).sort((a,b)=>a.start-b.start)[0];
     if(upcoming) {
       const lesson=upcoming.lesson;
-      const msg="🔔 <b>НАПОМИНАНИЕ О ЗАНЯТИИ</b>\n━━━━━━━━━━━━━━━━━━\n\nСледующее занятие начнётся через <b>"+(upcoming.start-clock.minutes)+" минут</b>.\n\n<b>Время:</b> "+html(lesson.startTime)+"\n<b>Дисциплина:</b> "+html(lesson.subject || "Занятие")+(lesson.room?"\n<b>Аудитория:</b> "+html(lesson.room):"")+"\n\n<i>Желаем продуктивного учебного дня!</i>\n<b>ISTIS · Учебный помощник</b>";
+      const minutesLeft=upcoming.start-clock.minutes;
+      const minuteWord=minutesLeft%10===1&&minutesLeft%100!==11?"минуту":minutesLeft%10>=2&&minutesLeft%10<=4&&(minutesLeft%100<12||minutesLeft%100>14)?"минуты":"минут";
+      const msg="🔔 <b>НАПОМИНАНИЕ О ЗАНЯТИИ</b>\n━━━━━━━━━━━━━━━━━━\n\nСледующее занятие начнётся через <b>"+minutesLeft+" "+minuteWord+"</b>.\n\n<b>Время:</b> "+html(lesson.startTime)+"\n<b>Дисциплина:</b> "+html(lesson.subject || "Занятие")+(lesson.room?"\n<b>Аудитория:</b> "+html(lesson.room):"")+"\n\n<i>Желаем продуктивного учебного дня!</i>\n<b>ISTIS · Учебный помощник</b>";
       if(await send(msg)) state.nextLessonKeys=[...state.nextLessonKeys,upcoming.key].slice(-200);
     }
   }

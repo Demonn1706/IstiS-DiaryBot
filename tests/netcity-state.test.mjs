@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DiaryState, isRecentDiaryEvent } from "../src/netcity.js";
+import { DiaryState, isRecentDiaryEvent, filterRecentDiaryEvents } from "../src/netcity.js";
 
 class MemoryStorage {
   constructor(seed = {}) { this.data = structuredClone(seed); }
@@ -30,6 +30,18 @@ test("historical grades and dots are suppressed while recent events remain eligi
   assert.equal(isRecentDiaryEvent({ kind: "absence", item: { date: "2026-12-07" } }, now), true);
   assert.equal(isRecentDiaryEvent({ kind: "mark", item: {} }, now), false);
   assert.equal(isRecentDiaryEvent({ kind: "homework", item: {} }, now), true);
+});
+
+test("recent-event filter is safe as an Array.filter callback and suppresses old history", () => {
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  const events = [
+    { kind: "mark", item: { date: "2026-10-09" } },
+    { kind: "dot", item: { date: "2026-11-27" } },
+    { kind: "mark", item: { date: "2026-12-04" } },
+    { kind: "mark", item: { date: "2026-12-07" } }
+  ];
+  const filtered = filterRecentDiaryEvents(events, now);
+  assert.deepEqual(filtered.map(event => event.item.date), ["2026-12-04", "2026-12-07"]);
 });
 
 test("notification ledger deduplicates events and isolates users", async () => {

@@ -9,7 +9,7 @@ Telegram bot for private notifications from the SUSU / NetCity electronic diary.
 - Users enter their own NetCity credentials on the Worker domain; credentials are never requested in Telegram.
 - The Worker validates the login, encrypts the credentials with AES-GCM using key material derived from the Cloudflare `WEBHOOK_SECRET`, and stores the ciphertext in the SQLite-backed Durable Object.
 - Each Telegram user has an isolated credential record and report snapshot.
-- The scheduled monitor checks each active user's diary every 10 minutes and sends changes only to that user's Telegram chat.
+- The scheduled monitor checks active users in a queue and sends changes only to the matching Telegram chat. The actual interval depends on the number of active accounts and NetCity response times.
 - The bot owner receives an administrator notification when a diary is connected or deleted.
 - `/admin` shows active connections; `/status` shows the current user's status; `/delete` removes the user's credentials and snapshot.
 - No credentials or student reports are written to GitHub.
@@ -49,7 +49,7 @@ Do not rotate `WEBHOOK_SECRET` without first migrating/re-encrypting stored cred
 
 ## Monitoring behavior
 
-- Each active account is checked every 10 minutes.
+- Active accounts are checked in a queue; the actual interval depends on the number of active accounts and NetCity response times.
 - The first successful report saves a baseline; old marks are not sent as new notifications.
 - Later checks notify about new marks, dot marks, and attendance codes.
 - Invalid credentials or portal errors are reported only to the affected user.

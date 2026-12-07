@@ -1394,7 +1394,7 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
     }).filter(Boolean).filter(item=>item.start-clock.minutes>=0&&item.start-clock.minutes<=15&&!state.nextLessonKeys.includes(item.key)).sort((a,b)=>a.start-b.start)[0];
     if(upcoming) {
       const lesson=upcoming.lesson;
-      const msg="🔔 <b>НАПОМИНАНИЕ О ЗАНЯТИИ</b>\n━━━━━━━━━━━━━━━━━━\n\nСледующее занятие начнётся через <b>"+(upcoming.start-clock.minutes)+" минут</b>.\n\n<b>Время:</b> "+lesson.startTime+"\n<b>Дисциплина:</b> "+lesson.subject+(lesson.room?"\n<b>Аудитория:</b> "+lesson.room:"")+"\n\n<i>Желаем продуктивного учебного дня!</i>\n<b>ISTIS · Учебный помощник</b>";
+      const msg="🔔 <b>НАПОМИНАНИЕ О ЗАНЯТИИ</b>\n━━━━━━━━━━━━━━━━━━\n\nСледующее занятие начнётся через <b>"+(upcoming.start-clock.minutes)+" минут</b>.\n\n<b>Время:</b> "+html(lesson.startTime)+"\n<b>Дисциплина:</b> "+html(lesson.subject || "Занятие")+(lesson.room?"\n<b>Аудитория:</b> "+html(lesson.room):"")+"\n\n<i>Желаем продуктивного учебного дня!</i>\n<b>ISTIS · Учебный помощник</b>";
       if(await send(msg)) state.nextLessonKeys=[...state.nextLessonKeys,upcoming.key].slice(-200);
     }
   }
@@ -1406,7 +1406,7 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
       const average=numericAverage(recent);
       const last=Number(state.weakAlertAt[subject]??0);
       if(average!==null&&recent.length>=3&&average<3.5&&Date.now()-last>7*24*60*60*1000) {
-        const msg="📉 <b>Обрати внимание на предмет</b>\n\n"+subject+"\nСредний балл последних "+recent.length+" оценок: "+average.toFixed(2)+". Возможно, стоит уделить предмету больше внимания.";
+        const msg="📉 <b>Обрати внимание на предмет</b>\n\n"+html(subject)+"\nСредний балл последних "+recent.length+" оценок: "+average.toFixed(2)+". Возможно, стоит уделить предмету больше внимания.";
         if(await send(msg)) state.weakAlertAt[subject]=Date.now();
       }
     }

@@ -15,7 +15,7 @@ for (const file of moduleFiles) {
 
 for (const file of ["src/index.js", "src/miniapp.js"]) {
   const source = readFileSync(file, "utf8");
-  const scripts = [...source.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts = [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length > 0, `No embedded browser script found in ${file}`);
   scripts.forEach((match, index) => {
     new vm.Script(match[1], { filename: `${file}#inline-${index + 1}` });

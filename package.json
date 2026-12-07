@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
-    "dev": "wrangler dev"
+    "dev": "wrangler dev",
+    "check": "node scripts/check.mjs"
   },
   "dependencies": {
     "iconv-lite": "^0.6.3",

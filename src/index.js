@@ -1443,8 +1443,16 @@ async function handleBroadcastCallback(callback, env) {
   const users = (await usersResponse.json()).users ?? [];
   const recipients = users.filter(user => user.active && user.hasCredentials);
   let sent = 0, failed = 0;
+  const broadcastPayload = {
+    text: "📢 Объявление IstiS\n\n" + pending.message
+  };
+  if (pending.button?.text && pending.button?.url) {
+    broadcastPayload.reply_markup = {
+      inline_keyboard: [[{ text: pending.button.text, url: pending.button.url }]]
+    };
+  }
   for (const user of recipients) {
-    try { await telegram(env, "sendMessage", { chat_id: user.chatId, text: "📢 Объявление IstiS\n\n" + pending.message }); sent++; }
+    try { await telegram(env, "sendMessage", { chat_id: user.chatId, ...broadcastPayload }); sent++; }
     catch { failed++; }
   }
   await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
@@ -1942,10 +1950,32 @@ async function handleTelegramUpdate(request, env, ctx) {
       }
       case "/broadcast": {
         if (!isAdmin) { reply = "Эта команда доступна только администратору."; break; }
-        const text = message.text.trim().replace(/^\/broadcast(?:@\w+)?\s*/i, "").trim();
-        if (!text) { reply = "Формат: /broadcast текст объявления\nРассылка уйдёт всем активным пользователям после подтверждения."; break; }
-        await stub.fetch("https://diary-state/broadcast-pending", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: text.slice(0, 3000), target: "broadcast" }) });
+        const raw = message.text.trim().replace(/^\/broadcast(?:@\w+)?\s*/i, "").trim();
+        if (!raw) {
+          reply = "Формат:\n/broadcast текст объявления\nКНОПКА: Открыть ISTIS\nССЫЛКА: https://t.me/IstiS_DiaryBot\n\nКнопка необязательна. Рассылка уйдёт активным пользователям только после подтверждения.";
+          break;
+        }
+        const buttonTextMatch = raw.match(/^([\s\S]*?)\nКНОПКА:\s*(.+?)\s*\nССЫЛКА:\s*(https:\/\/\S+)\s*$/i);
+        let text = raw;
+        let button = null;
+        if (buttonTextMatch) {
+          text = buttonTextMatch[1].trim();
+          const buttonLabel = buttonTextMatch[2].trim().slice(0, 50);
+          const buttonUrl = buttonTextMatch[3].trim();
+          try {
+            const parsedUrl = new URL(buttonUrl);
+            if (parsedUrl.protocol !== "https:") throw new Error("Only HTTPS links are allowed");
+            button = { text: buttonLabel, url: parsedUrl.toString() };
+          } catch {
+            reply = "❌ Ссылка кнопки некорректна. Используй полный адрес, начинающийся с https://";
+            break;
+          }
+        }
+        if (!text) { reply = "Добавь текст объявления перед настройками кнопки."; break; }
+        const pending = { message: text.slice(0, 3000), target: "broadcast", ...(button ? { button } : {}) };
+        await stub.fetch("https://diary-state/broadcast-pending", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pending) });
         reply = "📢 <b>Подтвердить рассылку?</b>\n\nПолучателей: активные подключённые пользователи.\n\n" + escapeHtml(text.slice(0, 2500));
+        if (button) reply += "\n\n🔗 Кнопка: " + escapeHtml(button.text) + "\n" + escapeHtml(button.url);
         replyMarkup = { inline_keyboard: [[{ text: "✅ Отправить всем", callback_data: "b|confirm" }, { text: "Отмена", callback_data: "b|cancel" }]] };
         parseMode = "HTML";
         break;

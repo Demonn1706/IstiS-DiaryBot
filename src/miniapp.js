@@ -280,7 +280,7 @@ $("dotList").innerHTML=dots.slice().reverse().slice(0,25).map(x=>'<div class="it
 $("taskList").innerHTML=tasks.map(x=>'<div class="item"><div class="quick-icon">✓</div><div class="item-main"><div class="item-subject">'+esc(x.title||"Задание")+'</div><div class="item-date">'+esc(x.subject||"")+' · '+esc(dateLabel(x.dueDate))+'</div></div></div>').join("")||'<div class="empty">Нет сохранённых заданий</div>';renderCalendar();renderNotifications();
 }
 let mailFolder="Inbox",mailPage=1,mailBusy=false,mailRecipients=[],mailCurrentId=null,mailSelectedFiles=[],mailActivity=[];
-let notificationEvents=[],notificationsBusy=false;
+let notificationEvents=[],notificationsBusy=false,quietUtcOffset=5;
 let calendarCursor=new Date();calendarCursor.setDate(1);
 let selectedCalendarDate=localDateKey();
 function renderCalendar(){
@@ -327,11 +327,11 @@ const result=await response.json();if(!response.ok||!result.ok)throw new Error(r
 }
 async function loadSettings(){
 if(!tg?.initData)return;
-try{const result=await settingsRequest("get"),p=result.preferences||{};viewLoadedAt.profile=Date.now();$("settingMarks").checked=p.notifications?.mark!==false;$("settingDots").checked=p.notifications?.dot!==false;$("settingAbsences").checked=p.notifications?.absence!==false;$("settingMorning").checked=p.extras?.morningSummary!==false;$("settingEvening").checked=Boolean(p.extras?.eveningSummary);$("settingNextLesson").checked=p.extras?.nextLesson!==false;$("settingQuiet").checked=Boolean(p.quietHours?.enabled);$("quietStart").value=p.quietHours?.start||"22:00";$("quietEnd").value=p.quietHours?.end||"07:00"}catch(e){$("settingsStatus").textContent=e.message}
+try{const result=await settingsRequest("get"),p=result.preferences||{};quietUtcOffset=Math.max(-12,Math.min(14,Number(p.quietHours?.utcOffset??5)));viewLoadedAt.profile=Date.now();$("settingMarks").checked=p.notifications?.mark!==false;$("settingDots").checked=p.notifications?.dot!==false;$("settingAbsences").checked=p.notifications?.absence!==false;$("settingMorning").checked=p.extras?.morningSummary!==false;$("settingEvening").checked=Boolean(p.extras?.eveningSummary);$("settingNextLesson").checked=p.extras?.nextLesson!==false;$("settingQuiet").checked=Boolean(p.quietHours?.enabled);$("quietStart").value=p.quietHours?.start||"22:00";$("quietEnd").value=p.quietHours?.end||"07:00"}catch(e){$("settingsStatus").textContent=e.message}
 }
 $("saveSettings").onclick=async()=>{
 const b=$("saveSettings");b.disabled=true;b.textContent="Сохраняем…";$("settingsStatus").textContent="";
-try{await settingsRequest("save",{notifications:{mark:$("settingMarks").checked,dot:$("settingDots").checked,absence:$("settingAbsences").checked},quietHours:{enabled:$("settingQuiet").checked,start:$("quietStart").value,end:$("quietEnd").value,utcOffset:-new Date().getTimezoneOffset()/60},extras:{morningSummary:$("settingMorning").checked,eveningSummary:$("settingEvening").checked,nextLesson:$("settingNextLesson").checked}});viewLoadedAt.profile=Date.now();$("settingsStatus").textContent="Настройки сохранены"}
+try{await settingsRequest("save",{notifications:{mark:$("settingMarks").checked,dot:$("settingDots").checked,absence:$("settingAbsences").checked},quietHours:{enabled:$("settingQuiet").checked,start:$("quietStart").value,end:$("quietEnd").value,utcOffset:quietUtcOffset},extras:{morningSummary:$("settingMorning").checked,eveningSummary:$("settingEvening").checked,nextLesson:$("settingNextLesson").checked}});viewLoadedAt.profile=Date.now();$("settingsStatus").textContent="Настройки сохранены"}
 catch(e){$("settingsStatus").textContent=e.message}
 finally{b.disabled=false;b.textContent="Сохранить настройки"}
 };

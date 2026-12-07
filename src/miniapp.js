@@ -331,7 +331,7 @@ try{const result=await settingsRequest("get"),p=result.preferences||{};viewLoade
 }
 $("saveSettings").onclick=async()=>{
 const b=$("saveSettings");b.disabled=true;b.textContent="Сохраняем…";$("settingsStatus").textContent="";
-try{await settingsRequest("save",{notifications:{mark:$("settingMarks").checked,dot:$("settingDots").checked,absence:$("settingAbsences").checked},quietHours:{enabled:$("settingQuiet").checked,start:$("quietStart").value,end:$("quietEnd").value,utcOffset:-new Date().getTimezoneOffset()/60},extras:{morningSummary:$("settingMorning").checked,eveningSummary:$("settingEvening").checked,nextLesson:$("settingNextLesson").checked}});$("settingsStatus").textContent="Настройки сохранены"}
+try{await settingsRequest("save",{notifications:{mark:$("settingMarks").checked,dot:$("settingDots").checked,absence:$("settingAbsences").checked},quietHours:{enabled:$("settingQuiet").checked,start:$("quietStart").value,end:$("quietEnd").value,utcOffset:-new Date().getTimezoneOffset()/60},extras:{morningSummary:$("settingMorning").checked,eveningSummary:$("settingEvening").checked,nextLesson:$("settingNextLesson").checked}});viewLoadedAt.profile=Date.now();$("settingsStatus").textContent="Настройки сохранены"}
 catch(e){$("settingsStatus").textContent=e.message}
 finally{b.disabled=false;b.textContent="Сохранить настройки"}
 };

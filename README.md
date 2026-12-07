@@ -94,4 +94,4 @@ User deletion also clears the saved report snapshot, preferences, personal remin
 - New messages let the user choose a recipient group and recipient from the NetCity address book.
 - The bot asks for subject and text, then requires an explicit **Send** confirmation before posting the message.
 - Mail credentials are never requested in Telegram; the feature uses the existing encrypted per-user NetCity connection.
-- A one-time scheduled smoke test checks inbox and recipient-list access without sending a test message.
+- A one-time scheduled smoke test checks only the owner's own connected inbox and recipient list; it never reads another user's mailbox and does not send a test message.

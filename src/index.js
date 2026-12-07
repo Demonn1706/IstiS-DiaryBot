@@ -314,9 +314,8 @@ async function miniAppData(request, env, ctx = null) {
   const scheduleAge = Date.now() - Number(snapshot.scheduleFetchedAt || 0);
   if (!Array.isArray(snapshot.schedule) || !snapshot.schedule.length || !snapshot.scheduleFetchedAt || scheduleAge > 60 * 60 * 1000) {
     try {
-      const hasCachedSchedule = Array.isArray(snapshot.schedule) && snapshot.schedule.length > 0;
-      // Serve the last known timetable immediately; refresh stale data in the background.
-      // On first connection, fetch synchronously because there is no useful cache to show.
+      // Return the saved snapshot immediately; refresh the timetable in the background.
+      // On a first connection the schedule appears after the background refresh completes.
       snapshot = await refreshScheduleSnapshot(env, String(user.id), ctx) ?? snapshot;
     } catch (error) {
       snapshot = { ...snapshot, scheduleError: String(error?.message ?? "Не удалось обновить расписание").slice(0, 320) };

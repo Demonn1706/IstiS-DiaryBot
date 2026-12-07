@@ -649,7 +649,7 @@ function buildJournalScreen(snapshot, view = "dates", page = 0, filter = "all", 
   return buildJournalScreen(snapshot, "dates", 0, "all");
 }
 
-async function refreshScheduleSnapshot(env, userId) {
+async function refreshScheduleSnapshot(env, userId, ctx = null) {
   const snapshot = await loadJournalSnapshot(env, userId);
   if (!snapshot) return null;
   // Return the last saved timetable immediately; refresh NetCity in the background

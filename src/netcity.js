@@ -167,6 +167,9 @@ export class DiaryState {
         const reminders = await this.state.storage.get("userReminders") ?? {};
         delete reminders[userId];
         await this.state.storage.put("userReminders", reminders);
+        const notifications = await this.state.storage.get("userNotifications") ?? {};
+        delete notifications[userId];
+        await this.state.storage.put("userNotifications", notifications);
         if (existed) {
           const events = await this.state.storage.get("adminEvents") ?? [];
           events.push({ type: "deleted", userId, username: users[userId]?.username, at: Date.now() });
@@ -203,6 +206,64 @@ export class DiaryState {
         return { initialized: false, allowedKeys };
       });
       return Response.json(result);
+    }
+
+    if (path === "/notifications") {
+      const userId = String(url.searchParams.get("userId") ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      if (request.method === "GET") {
+        const all = await this.state.storage.get("userNotifications") ?? {};
+        const notifications = (all[userId] ?? []).slice().sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+        return Response.json({ notifications, unreadCount: notifications.filter(item => !item.readAt).length });
+      }
+      if (request.method === "POST") {
+        const body = await request.json();
+        const incoming = Array.isArray(body.notifications) ? body.notifications.slice(0, 100) : [];
+        const result = await this.state.storage.transaction(async txn => {
+          const all = await txn.get("userNotifications") ?? {};
+          const current = all[userId] ?? [];
+          const known = new Set(current.map(item => item.key));
+          const added = [];
+          for (const raw of incoming) {
+            if (!raw || typeof raw.key !== "string" || !raw.key || known.has(raw.key)) continue;
+            const item = {
+              key: raw.key.slice(0, 500),
+              type: String(raw.type ?? "event").slice(0, 32),
+              title: String(raw.title ?? "Новое событие").slice(0, 240),
+              detail: String(raw.detail ?? "").slice(0, 500),
+              date: String(raw.date ?? "").slice(0, 32),
+              icon: String(raw.icon ?? "•").slice(0, 8),
+              createdAt: Number.isFinite(Number(raw.createdAt)) ? Number(raw.createdAt) : Date.now(),
+              readAt: null
+            };
+            known.add(item.key);
+            added.push(item);
+          }
+          all[userId] = [...current, ...added].slice(-150);
+          await txn.put("userNotifications", all);
+          return { added: added.length, unreadCount: all[userId].filter(item => !item.readAt).length };
+        });
+        return Response.json({ ok: true, ...result });
+      }
+    }
+
+    if (path === "/notifications/read-all" && request.method === "POST") {
+      const body = await request.json();
+      const userId = String(body.userId ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const now = Date.now();
+      const result = await this.state.storage.transaction(async txn => {
+        const all = await txn.get("userNotifications") ?? {};
+        const list = all[userId] ?? [];
+        let changed = 0;
+        for (const item of list) {
+          if (!item.readAt) { item.readAt = now; changed++; }
+        }
+        all[userId] = list;
+        await txn.put("userNotifications", all);
+        return { changed, unreadCount: 0 };
+      });
+      return Response.json({ ok: true, ...result });
     }
 
     if (path === "/user-snapshot") {
@@ -1199,6 +1260,27 @@ async function sendTelegramText(env, chatId, text, parseMode = null) {
   if (!response.ok || !result.ok) throw new Error("Не удалось отправить уведомление в Telegram");
 }
 
+async function persistUserNotifications(env, userId, events) {
+  if (!userId || !events?.length) return;
+  const notifications = events.map(event => {
+    const item = event.item ?? {};
+    const kind = String(event.kind ?? "event");
+    const identity = String(item.key ?? item.id ?? JSON.stringify(item));
+    let title = "Новое событие", detail = String(item.subject ?? ""), icon = "•";
+    if (kind === "mark") { title = "Новая оценка: " + String(item.mark ?? "—"); icon = "✧"; }
+    else if (kind === "dot") { title = "Новая точка в дневнике"; detail = [detail, item.value ?? item.title].filter(Boolean).join(" · "); icon = "•"; }
+    else if (kind === "absence") { title = "Отметка посещаемости"; detail = [detail, item.type ?? item.value].filter(Boolean).join(" · "); icon = "!"; }
+    else if (kind === "homework") { title = "Скоро срок сдачи задания"; detail = [detail, item.title ?? "Домашнее задание"].filter(Boolean).join(" · "); icon = "✓"; }
+    else if (kind === "schedule") { title = "Расписание изменилось"; detail = "Проверь актуальные занятия"; icon = "▦"; }
+    return {
+      key: kind + "|" + identity, type: kind, title, detail,
+      date: String(item.date ?? item.dueDate ?? new Date().toISOString().slice(0, 10)),
+      icon, createdAt: Date.now()
+    };
+  });
+  await multiStateRequest(env, "/notifications?userId=" + encodeURIComponent(String(userId)), "POST", { notifications });
+}
+
 async function sendDiaryNotifications(env, chatId, events) {
   if (!events.length) return;
 
@@ -1437,12 +1519,14 @@ async function monitorUser(env, user) {
       });
       if (!response.ok) throw new Error("Не удалось инициализировать историю уведомлений о пропусках");
     }
+    await persistUserNotifications(env, user.userId, deliverablePending);
     await sendDiaryNotifications(env, user.chatId, deliverablePending);
   }
   if (!isQuietTime(preferences)) {
     if (current.scheduleChangePending) {
       try {
         await sendTelegramText(env, user.chatId, "📅 Расписание изменилось. Проверь актуальные пары командой /schedule или открой /today.");
+        await persistUserNotifications(env, user.userId, [{ kind: "schedule", item: { key: "schedule|" + String(current.scheduleFetchedAt ?? Date.now()), date: new Date().toISOString().slice(0, 10) } }]);
         current.scheduleChangePending = false;
       } catch (error) { console.warn("Schedule change alert failed:", error?.message ?? "unknown error"); }
     }
@@ -1555,10 +1639,12 @@ async function monitorLegacyOwner(env) {
   if (isQuietTime(preferences)) current.pendingNotifications = pending;
   else {
     current.pendingNotifications = [];
+    await persistUserNotifications(env, ownerId, pending);
     await sendDiaryNotifications(env, ownerId, pending);
     if (current.scheduleChangePending) {
       try {
         await sendTelegramText(env, ownerId, "📅 Расписание изменилось. Проверь актуальные пары командой /schedule или открой /today.");
+        await persistUserNotifications(env, ownerId, [{ kind: "schedule", item: { key: "schedule|" + String(current.scheduleFetchedAt ?? Date.now()), date: new Date().toISOString().slice(0, 10) } }]);
         current.scheduleChangePending = false;
       } catch (error) { console.warn("Legacy schedule change alert failed:", error?.message ?? "unknown error"); }
     }

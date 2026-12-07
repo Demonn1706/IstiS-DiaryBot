@@ -1959,7 +1959,7 @@ async function handleTelegramUpdate(request, env, ctx) {
         if (data.user?.active) {
           const checked = data.user.lastCheckedAt ? "\nПоследняя проверка: " + new Date(data.user.lastCheckedAt).toLocaleString("ru-RU") : "";
           const error = data.user.lastError ? "\nПоследняя ошибка: " + data.user.lastError : "";
-          reply = "Твой дневник подключён. Мониторинг проверяет оценки, точки и пропуски каждые 10 минут." + checked + error;
+          reply = "Твой дневник подключён. Проверка выполняется по очереди; фактический интервал зависит от числа активных аккаунтов и отклика NetCity." + checked + error;
         } else if (data.user?.deletedAt) {
           reply = "Мониторинг отключён, сохранённые данные удалены. Чтобы подключить снова, напиши /start.";
         } else if (data.user && data.user.active === false && data.user.encryptedCredentials) {

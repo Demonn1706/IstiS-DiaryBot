@@ -2121,9 +2121,11 @@ async function connectDiary(request, env) {
     } catch (recordError) {
       console.warn("Could not record connection failure:", recordError?.message ?? "unknown error");
     }
-    const friendly = /HTTP 401|HTTP 403/.test(reason)
-      ? reason + ". Если в Safari дневник открывается, попробуйте выйти из NetCity и войти снова, затем повторить подключение."
-      : reason;
+    const friendly = /HTTP 520|HTTP 502|HTTP 503|HTTP 504/.test(reason)
+      ? "NetCity временно не отвечает (ошибка шлюза). ISTIS автоматически повторил запрос несколько раз, но портал продолжил возвращать ошибку. Данные не сохранены. Подожди 2–5 минут и повтори подключение; если ссылка /start уже истекла, запроси новую."
+      : /HTTP 401|HTTP 403/.test(reason)
+        ? reason + ". Если в Safari дневник открывается, попробуйте выйти из NetCity и войти снова, затем повторить подключение."
+        : reason;
     return json({ ok: false, error: "Не удалось подключить дневник: " + friendly }, 502);
   }
 }

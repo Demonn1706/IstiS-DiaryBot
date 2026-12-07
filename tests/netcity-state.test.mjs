@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { DiaryState } from "../src/netcity.js";
+import { DiaryState, isRecentDiaryEvent } from "../src/netcity.js";
 
 class MemoryStorage {
   constructor(seed = {}) { this.data = structuredClone(seed); }
@@ -21,6 +21,16 @@ async function request(api, path, method = "GET", body) {
   }));
   return { status: response.status, data: await response.json() };
 }
+
+test("historical grades and dots are suppressed while recent events remain eligible", () => {
+  const now = Date.parse("2026-12-07T12:00:00Z");
+  assert.equal(isRecentDiaryEvent({ kind: "mark", item: { date: "2026-09-01" } }, now), false);
+  assert.equal(isRecentDiaryEvent({ kind: "dot", item: { date: "2026-11-25" } }, now), false);
+  assert.equal(isRecentDiaryEvent({ kind: "mark", item: { date: "2026-12-06" } }, now), true);
+  assert.equal(isRecentDiaryEvent({ kind: "absence", item: { date: "2026-12-07" } }, now), true);
+  assert.equal(isRecentDiaryEvent({ kind: "mark", item: {} }, now), false);
+  assert.equal(isRecentDiaryEvent({ kind: "homework", item: {} }, now), true);
+});
 
 test("notification ledger deduplicates events and isolates users", async () => {
   const { api } = makeState();

@@ -152,6 +152,27 @@ button:disabled{opacity:.48;cursor:default}
 @media(max-width:370px){.app{padding-left:13px;padding-right:13px}.tab{font-size:8px}.tab .ico{font-size:17px}.grid{gap:6px}.stat{padding:12px 9px}.stat-value{font-size:22px}}
 
 @media(min-width:600px){.app{padding:28px 25px}.heading{font-size:34px}.hero{padding:25px}.grid{gap:13px}.stat{padding:17px}.quick{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Performance mode: keep the interface responsive on mobile Telegram WebView. */
+@media (max-width: 900px) {
+  .tabs { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: #0d1421 !important; }
+  .hero:before, .hero:after, .logo:after { animation: none !important; }
+  .hero:before { filter: none !important; }
+  .screen.active, .screen.active .hero, .screen.active .section-head,
+  .screen.active .panel, .screen.active .stat, .screen.active .quick-card,
+  .screen.active .item, .screen.active .lesson, .bubble, .empty, .error {
+    animation: none !important;
+  }
+  .stat, .panel, .quick-card, .mail-folder, .calendar-day, .mail-attachment,
+  button, .tab, .quick-icon, .avatar, .logo {
+    transition-duration: .12s !important;
+  }
+  .hero { box-shadow: 0 8px 22px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.1) !important; }
+  .stat, .panel { box-shadow: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
 </style></head>
 <body><main class="app">
 <header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник">↻</button><div class="avatar" id="avatar">I</div></div></header>
@@ -182,11 +203,14 @@ const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
 if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#090d16");tg.setBackgroundColor("#090d16")}catch(e){}}
 const data={marks:[],dots:[],absences:[],assignments:[],schedule:[]};
 let scheduleWeekIndex=0;
+const viewLoadedAt={ai:0,mail:0,notifications:0,profile:0};
+const VIEW_CACHE_MS={ai:60000,mail:60000,notifications:30000,profile:30000};
+function viewNeedsRefresh(name){return Date.now()-(viewLoadedAt[name]||0)>VIEW_CACHE_MS[name]}
 const $=id=>document.getElementById(id);
 function dateLabel(value){if(!value)return "";const p=String(value).split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:String(value)}
 function localDateKey(value=new Date()){return value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")}
 function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));window.scrollTo({top:0,behavior:"smooth"});const screen=$(name);if(screen){screen.querySelectorAll(".panel,.stat,.quick-card,.item,.lesson").forEach((el,i)=>{el.style.animationDelay=Math.min(i*.035,.21)+"s"})}if(name==="ai")loadAIHistory();if(name==="mail")loadMail();if(name==="calendar")renderCalendar();if(name==="notifications")loadNotifications();if(name==="profile")loadSettings();if(tg)tg.HapticFeedback&&tg.HapticFeedback.selectionChanged()}
+function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));window.scrollTo(0,0);if(name==="ai"&&viewNeedsRefresh("ai"))loadAIHistory();if(name==="mail"&&viewNeedsRefresh("mail"))loadMail();if(name==="calendar")renderCalendar();if(name==="notifications"&&viewNeedsRefresh("notifications"))loadNotifications();if(name==="profile"&&viewNeedsRefresh("profile"))loadSettings();if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 function renderSchedule(){
@@ -280,7 +304,7 @@ const result=await response.json();if(!response.ok||!result.ok)throw new Error(r
 async function loadNotifications(){
 if(notificationsBusy||!tg?.initData)return;
 notificationsBusy=true;$("notificationList").innerHTML='<div class="loader"></div>';$("notificationCount").textContent="Загрузка…";
-try{const result=await notificationsRequest("list");notificationEvents=Array.isArray(result.notifications)?result.notifications:[];renderNotifications()}
+try{const result=await notificationsRequest("list");notificationEvents=Array.isArray(result.notifications)?result.notifications:[];viewLoadedAt.notifications=Date.now();renderNotifications()}
 catch(e){$("notificationCount").textContent="Ошибка";$("notificationList").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
 finally{notificationsBusy=false}
 }
@@ -303,7 +327,7 @@ const result=await response.json();if(!response.ok||!result.ok)throw new Error(r
 }
 async function loadSettings(){
 if(!tg?.initData)return;
-try{const result=await settingsRequest("get"),p=result.preferences||{};$("settingMarks").checked=p.notifications?.mark!==false;$("settingDots").checked=p.notifications?.dot!==false;$("settingAbsences").checked=p.notifications?.absence!==false;$("settingMorning").checked=p.extras?.morningSummary!==false;$("settingEvening").checked=Boolean(p.extras?.eveningSummary);$("settingNextLesson").checked=p.extras?.nextLesson!==false;$("settingQuiet").checked=Boolean(p.quietHours?.enabled);$("quietStart").value=p.quietHours?.start||"22:00";$("quietEnd").value=p.quietHours?.end||"07:00"}catch(e){$("settingsStatus").textContent=e.message}
+try{const result=await settingsRequest("get"),p=result.preferences||{};viewLoadedAt.profile=Date.now();$("settingMarks").checked=p.notifications?.mark!==false;$("settingDots").checked=p.notifications?.dot!==false;$("settingAbsences").checked=p.notifications?.absence!==false;$("settingMorning").checked=p.extras?.morningSummary!==false;$("settingEvening").checked=Boolean(p.extras?.eveningSummary);$("settingNextLesson").checked=p.extras?.nextLesson!==false;$("settingQuiet").checked=Boolean(p.quietHours?.enabled);$("quietStart").value=p.quietHours?.start||"22:00";$("quietEnd").value=p.quietHours?.end||"07:00"}catch(e){$("settingsStatus").textContent=e.message}
 }
 $("saveSettings").onclick=async()=>{
 const b=$("saveSettings");b.disabled=true;b.textContent="Сохраняем…";$("settingsStatus").textContent="";
@@ -324,7 +348,7 @@ if(mailBusy)return;mailBusy=true;$("mailList").innerHTML='<div class="loader"></
 document.querySelectorAll("[data-folder]").forEach(b=>b.classList.toggle("active",b.dataset.folder===mailFolder));
 try{
 const result=await mailRequest({action:"list",folder:mailFolder,page:mailPage});
-const rows=result.rows||[],total=Number(result.totalItems||0),pages=Math.max(1,Math.ceil(total/15));
+viewLoadedAt.mail=Date.now();const rows=result.rows||[],total=Number(result.totalItems||0),pages=Math.max(1,Math.ceil(total/15));
 $("mailPage").textContent="Страница "+mailPage+" из "+pages;
 $("mailPrev").disabled=mailPage<=1;$("mailNext").disabled=mailPage>=pages;
 $("mailList").innerHTML=rows.length?rows.map(row=>{
@@ -400,7 +424,7 @@ return result;
 }
 async function loadAIHistory(){
 if(!tg||!tg.initData)return;
-try{const result=await aiRequest({action:"history"});aiMessages=result.messages||[];renderAI()}catch(e){$("chatLog").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
+try{const result=await aiRequest({action:"history"});aiMessages=result.messages||[];viewLoadedAt.ai=Date.now();renderAI()}catch(e){$("chatLog").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
 }
 $("chatForm").addEventListener("submit",async event=>{
 event.preventDefault();const field=$("chatInput"),message=field.value.trim();

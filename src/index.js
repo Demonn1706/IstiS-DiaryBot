@@ -1039,7 +1039,9 @@ async function handleMenuCallback(callback, env, ctx) {
     return;
   }
   try {
-    const action = String(callback.data ?? "").split("|")[1] ?? "home";
+    const callbackParts = String(callback.data ?? "").split("|");
+    const action = callbackParts[1] ?? "home";
+    const selectedScheduleDate = callbackParts[2] ?? null;
     // Show an immediate loading state for the timetable, then load cached data
     // and refresh NetCity without keeping the Telegram callback request open.
     if (action === "schedule" && ctx?.waitUntil) {
@@ -1053,10 +1055,7 @@ async function handleMenuCallback(callback, env, ctx) {
       ctx.waitUntil((async () => {
         try {
           const snapshot = await refreshScheduleSnapshot(env, userId);
-          const screen = {
-            text: snapshot ? buildScheduleText(snapshot, "week") : "Сначала подключи дневник командой /start.",
-            reply_markup: { inline_keyboard: [[{ text: "🗂 Планировщик", callback_data: "m|plan" }, { text: "⌂ Главный экран", callback_data: "m|home" }]] }
-          };
+          const screen = snapshot ? buildScheduleScreen(snapshot, "week") : { text: "Сначала подключи дневник командой /start.", reply_markup: { inline_keyboard: [[{ text: "⌂ Главное меню", callback_data: "m|home" }]] } };
           await telegram(env, "editMessageText", {
             chat_id: message.chat.id, message_id: message.message_id,
             text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup
@@ -1076,13 +1075,13 @@ async function handleMenuCallback(callback, env, ctx) {
       })());
       return;
     }
-    const needsSnapshot = ["home","today","tomorrow","schedule","homework","journal","stats","settings","plan"].includes(action);
-    const snapshotPromise = needsSnapshot ? (action === "schedule" ? refreshScheduleSnapshot(env,userId) : loadJournalSnapshot(env,userId)) : Promise.resolve(null);
+    const needsSnapshot = ["home","today","tomorrow","schedule","schedule-day","schedule-week","homework","journal","stats","settings","plan"].includes(action);
+    const snapshotPromise = needsSnapshot ? (["schedule","schedule-day","schedule-week"].includes(action) ? refreshScheduleSnapshot(env,userId) : loadJournalSnapshot(env,userId)) : Promise.resolve(null);
     let screen;
     if (action==="home") { const snapshot=await snapshotPromise; screen = buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID)); }
     else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="tomorrow") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
-    else if (action==="schedule") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"week"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="schedule" || action==="schedule-week" || action==="schedule-day") { const snapshot=await snapshotPromise; screen = snapshot?buildScheduleScreen(snapshot, action==="schedule-day" && selectedScheduleDate ? selectedScheduleDate : "week"):{text:"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главное меню",callback_data:"m|home"}]]}}; }
     else if (action==="homework") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="mail") screen = await buildMailFolderScreen(env,userId,"Inbox",1);
     else if (action==="ai") { screen = {text:"🧠 <b>ИИ-помощник IstiS</b>\n\nНажми «Начать диалог» и отправь вопрос обычным сообщением. Можно спрашивать об учёбе, оценках, расписании и любых других темах.",reply_markup:{inline_keyboard:[[{text:"Начать диалог",callback_data:"m|ai-start"},{text:"🧹 Очистить",callback_data:"m|ai-reset"}],[{text:"⌂ Главное меню",callback_data:"m|home"}]]}}; }
@@ -1117,32 +1116,51 @@ function buildScheduleText(snapshot, mode = "week") {
   const tomorrowDate = new Date(today); tomorrowDate.setUTCDate(tomorrowDate.getUTCDate()+1);
   const tomorrowKey = tomorrowDate.getUTCFullYear() + "-" + String(tomorrowDate.getUTCMonth()+1).padStart(2,"0") + "-" + String(tomorrowDate.getUTCDate()).padStart(2,"0");
   const weekStart = new Date(todayKey + "T00:00:00Z");
-   weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
-   const weekEnd = new Date(weekStart);
-   weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
-   const weekStartKey = weekStart.toISOString().slice(0, 10);
-   const weekEndKey = weekEnd.toISOString().slice(0, 10);
-   const filtered = schedule.filter(day => mode === "today" ? day.date === todayKey : mode === "tomorrow" ? day.date === tomorrowKey : day.date >= weekStartKey && day.date <= weekEndKey);
-  const lines = ["📅 <b>Расписание IstiS</b>",""];
-  if (snapshot?.scheduleError) {
-    lines.push("⚠️ <i>Показаны сохранённые данные: актуальное расписание не обновилось.</i>");
-    lines.push("Причина: " + escapeHtml(snapshot.scheduleError), "");
-  }
-  if (!filtered.length) return (snapshot?.scheduleError ? lines.join("\n") + "\n" : "") + "На выбранный период занятий в сохранённом расписании нет.";
+  weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+  const weekEnd = new Date(weekStart);
+  weekEnd.setUTCDate(weekEnd.getUTCDate() + 6);
+  const weekStartKey = weekStart.toISOString().slice(0, 10);
+  const weekEndKey = weekEnd.toISOString().slice(0, 10);
+  const selected = /^\d{4}-\d{2}-\d{2}$/.test(mode);
+  const filtered = schedule.filter(day => selected ? day.date === mode : mode === "today" ? day.date === todayKey : mode === "tomorrow" ? day.date === tomorrowKey : day.date >= weekStartKey && day.date <= weekEndKey);
+  const weekday = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
+  const lines = [selected ? "🗓 <b>РАСПИСАНИЕ НА ДЕНЬ</b>" : "📅 <b>РАСПИСАНИЕ НА НЕДЕЛЮ</b>", "━━━━━━━━━━━━━━━━━━", ""];
+  if (snapshot?.scheduleError) lines.push("⚠️ <i>Показана последняя сохранённая версия расписания.</i>", "");
+  if (!filtered.length) return lines.join("\n") + "На выбранную дату занятий нет.";
   for (const day of filtered) {
     const [year,month,date] = day.date.split("-");
-    lines.push("<b>" + date + "." + month + "." + year + "</b>");
-    if (!day.lessons?.length) lines.push("— занятий нет");
-    for (const lesson of day.lessons ?? []) {
+    const dayName = weekday[new Date(day.date + "T12:00:00Z").getUTCDay()];
+    lines.push("📍 <b>" + dayName.toUpperCase() + " · " + date + "." + month + "." + year + "</b>");
+    if (!day.lessons?.length) lines.push("   · Пар нет");
+    for (const [index,lesson] of (day.lessons ?? []).entries()) {
       const time = lesson.startTime ? lesson.startTime + (lesson.endTime ? "–" + lesson.endTime : "") : (lesson.number ? "Пара " + lesson.number : "Время не указано");
-      lines.push(time + " · " + escapeHtml(lesson.subject) + (lesson.room ? " · ауд. " + escapeHtml(lesson.room) : ""));
-      for (const task of lesson.assignments ?? []) {
-        lines.push("   ↳ " + escapeHtml(task.title));
-      }
+      lines.push("<b>" + (index+1) + ".</b> <code>" + escapeHtml(time) + "</code>");
+      lines.push("   " + escapeHtml(lesson.subject || "Предмет не указан"));
+      if (lesson.room) lines.push("   <i>Аудитория " + escapeHtml(lesson.room) + "</i>");
+      for (const task of lesson.assignments ?? []) lines.push("   ↳ " + escapeHtml(task.title));
+      if (index < (day.lessons ?? []).length-1) lines.push("");
     }
     lines.push("");
   }
   return lines.join("\n").slice(0, 3900);
+}
+
+function buildScheduleScreen(snapshot, mode = "week") {
+  const schedule = snapshot?.schedule ?? [];
+  const selected = /^\d{4}-\d{2}-\d{2}$/.test(mode) ? mode : null;
+  const weekday = ["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+  const days = schedule.slice(0, 21);
+  const keyboard = [];
+  let row = [];
+  for (const day of days) {
+    const [year,month,date] = day.date.split("-");
+    const label = weekday[new Date(day.date + "T12:00:00Z").getUTCDay()] + " " + date + "." + month;
+    row.push({ text: (selected === day.date ? "✓ " : "") + label, callback_data: "m|schedule-day|" + day.date });
+    if (row.length === 3) { keyboard.push(row); row = []; }
+  }
+  if (row.length) keyboard.push(row);
+  keyboard.push([{text:"📅 Вся неделя",callback_data:"m|schedule-week"},{text:"⌂ Главное меню",callback_data:"m|home"}]);
+  return { text: buildScheduleText(snapshot, selected || "week"), reply_markup: { inline_keyboard: keyboard } };
 }
 
 function buildTodayText(snapshot) {
@@ -1883,7 +1901,9 @@ async function handleTelegramUpdate(request, env, ctx) {
       case "/schedule": {
         const snapshot = await refreshScheduleSnapshot(env, userId);
         const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
-        reply = snapshot ? buildScheduleText(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : "Сначала подключи дневник командой /start.";
+        const scheduleScreen = snapshot ? buildScheduleScreen(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : null;
+        reply = scheduleScreen?.text ?? "Сначала подключи дневник командой /start.";
+        replyMarkup = scheduleScreen?.reply_markup ?? null;
         parseMode = "HTML";
         break;
       }

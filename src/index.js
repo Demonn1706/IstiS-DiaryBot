@@ -2186,7 +2186,7 @@ async function runMailSmokeTest(env) {
 
     const usersResponse = await stub.fetch("https://diary-state/users/monitor");
     const users = (await usersResponse.json()).users ?? [];
-    const selected = users.find(user => String(user.userId) === String(env.TELEGRAM_USER_ID)) ?? users[0];
+    const selected = users.find(user => String(user.userId) === String(env.TELEGRAM_USER_ID)) ?? null;
     if (!selected) {
       const status = { completed: true, ok: false, skipped: true, reason: "Нет активных подключённых аккаунтов", checkedAt: Date.now() };
       await stub.fetch("https://diary-state/mail-smoke-status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(status) });

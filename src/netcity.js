@@ -173,6 +173,9 @@ export class DiaryState {
         const absenceStates = await this.state.storage.get("absenceNotificationStates") ?? {};
         delete absenceStates[userId];
         await this.state.storage.put("absenceNotificationStates", absenceStates);
+        const diaryStates = await this.state.storage.get("diaryNotificationStates") ?? {};
+        delete diaryStates[userId];
+        await this.state.storage.put("diaryNotificationStates", diaryStates);
         const mailDrafts = await this.state.storage.get("mailDrafts") ?? {};
         delete mailDrafts[userId];
         await this.state.storage.put("mailDrafts", mailDrafts);
@@ -216,6 +219,23 @@ export class DiaryState {
         return { initialized: !current.initialized, allowedKeys };
       });
       return Response.json(result);
+    }
+
+    if (path === "/diary-notifications/release" && request.method === "POST") {
+      const body = await request.json();
+      const userId = String(body.userId ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const releaseKeys = new Set(Array.isArray(body.keys) ? body.keys.map(String) : []);
+      const result = await this.state.storage.transaction(async txn => {
+        const states = await txn.get("diaryNotificationStates") ?? {};
+        const current = states[userId] ?? { initialized: false, keys: [] };
+        const before = current.keys ?? [];
+        current.keys = before.filter(key => !releaseKeys.has(key));
+        states[userId] = current;
+        await txn.put("diaryNotificationStates", states);
+        return { released: before.length - current.keys.length };
+      });
+      return Response.json({ ok: true, ...result });
     }
 
     if (path === "/absence-notifications" && request.method === "POST") {
@@ -1395,6 +1415,7 @@ async function sendDiaryNotifications(env, chatId, events) {
     }
   } catch (error) {
     console.error("Telegram notification error:", error?.message ?? "unknown error");
+    throw error;
   }
 
   if (String(chatId) === String(env.TELEGRAM_USER_ID)) {
@@ -1602,13 +1623,17 @@ async function monitorUser(env, user) {
       event?.item?.subject, event?.item?.date,
       event?.kind === "mark" ? event?.item?.mark : event?.item?.type
     ].join("|"));
+    const diaryPending = pending.filter(event => diaryKinds.has(event.kind));
+    // Keep events queued during quiet hours eligible: they already exist in
+    // the previous snapshot, but must not be absorbed into the known baseline.
+    const queuedKeys = new Set(diaryPending.map(event => event.kind + "|" + eventIdentity(event)));
     const baselineKeys = [];
     for (const kind of diaryKinds) {
       for (const item of previous?.[kind === "mark" ? "marks" : kind === "dot" ? "dots" : "absences"] ?? []) {
-        baselineKeys.push(kind + "|" + String(item.key ?? [item.subject, item.date, item.mark ?? item.type].join("|")));
+        const key = kind + "|" + String(item.key ?? [item.subject, item.date, item.mark ?? item.type].join("|"));
+        if (!queuedKeys.has(key)) baselineKeys.push(key);
       }
     }
-    const diaryPending = pending.filter(event => diaryKinds.has(event.kind));
     const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
     const response = await stub.fetch("https://diary-state/diary-notifications", {
       method: "POST",
@@ -1625,8 +1650,21 @@ async function monitorUser(env, user) {
     const deliverablePending = pending.filter(event =>
       !diaryKinds.has(event.kind) || allowed.has(event.kind + "|" + eventIdentity(event))
     );
-    await persistUserNotifications(env, user.userId, deliverablePending);
-    await sendDiaryNotifications(env, user.chatId, deliverablePending);
+    try {
+      await sendDiaryNotifications(env, user.chatId, deliverablePending);
+      await persistUserNotifications(env, user.userId, deliverablePending);
+    } catch (error) {
+      const release = await stub.fetch("https://diary-state/diary-notifications/release", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: String(user.userId),
+          keys: diaryPending.map(event => event.kind + "|" + eventIdentity(event))
+        })
+      });
+      if (!release.ok) console.error("Could not release failed diary notification claims");
+      throw error;
+    }
   }
   if (!isQuietTime(preferences)) {
     if (current.scheduleChangePending) {

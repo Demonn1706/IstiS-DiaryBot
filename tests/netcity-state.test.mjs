@@ -86,6 +86,35 @@ test("notification history is capped at 150 and read-all marks every item", asyn
   assert.equal(after.data.unreadCount, 0);
 });
 
+test("diary notification ledger suppresses old events, deduplicates new events and supports retry release", async () => {
+  const { api } = makeState();
+  const baseline = await request(api, "/diary-notifications", "POST", {
+    userId: "55", baselineKeys: ["mark|old-1", "absence|old-2"], keys: ["mark|old-1"]
+  });
+  assert.equal(baseline.data.initialized, true);
+  assert.deepEqual(baseline.data.allowedKeys, []);
+  const fresh = await request(api, "/diary-notifications", "POST", {
+    userId: "55", keys: ["mark|new-1", "mark|new-1", "absence|new-2"]
+  });
+  assert.deepEqual(fresh.data.allowedKeys, ["mark|new-1", "absence|new-2"]);
+  const duplicate = await request(api, "/diary-notifications", "POST", {
+    userId: "55", keys: ["mark|new-1"]
+  });
+  assert.deepEqual(duplicate.data.allowedKeys, []);
+  const released = await request(api, "/diary-notifications/release", "POST", {
+    userId: "55", keys: ["mark|new-1"]
+  });
+  assert.equal(released.data.released, 1);
+  const retry = await request(api, "/diary-notifications", "POST", {
+    userId: "55", keys: ["mark|new-1"]
+  });
+  assert.deepEqual(retry.data.allowedKeys, ["mark|new-1"]);
+  const isolated = await request(api, "/diary-notifications", "POST", {
+    userId: "56", keys: ["mark|new-1"]
+  });
+  assert.deepEqual(isolated.data.allowedKeys, ["mark|new-1"]);
+});
+
 test("absence notification baseline suppresses historical absences", async () => {
   const { api } = makeState();
   const first = await request(api, "/absence-notifications", "POST", {
@@ -131,6 +160,7 @@ test("deleting an account clears all per-user private state", async () => {
     userReminders: { "77": [{ id: "r1" }] },
     userNotifications: { "77": [{ key: "n1" }] },
     absenceNotificationStates: { "77": { initialized: true, keys: ["a1"] } },
+    diaryNotificationStates: { "77": { initialized: true, keys: ["mark|m1"] } },
     mailDrafts: { "77": { step: "body", body: "private" } },
     aiHistories: { "77": [{ role: "user", content: "private" }] },
     connectCodes: { "code-1": { user: { userId: "77" }, expiresAt: Date.now() + 60000 } }
@@ -141,7 +171,7 @@ test("deleting an account clears all per-user private state", async () => {
   const user = await request(api, "/user?id=77");
   assert.equal(user.data.user.active, false);
   assert.equal(user.data.user.encryptedCredentials, undefined);
-  for (const key of ["userSnapshots", "userPreferences", "userReminders", "userNotifications", "absenceNotificationStates", "mailDrafts", "aiHistories"]) {
+  for (const key of ["userSnapshots", "userPreferences", "userReminders", "userNotifications", "absenceNotificationStates", "diaryNotificationStates", "mailDrafts", "aiHistories"]) {
     assert.equal((await api.state.storage.get(key))["77"], undefined, key + " should be cleared");
   }
   assert.equal((await api.state.storage.get("connectCodes"))["code-1"], undefined);

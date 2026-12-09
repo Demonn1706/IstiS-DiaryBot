@@ -1549,6 +1549,17 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
   current.smartState = state;
 }
 
+function knownAlreadySentOwnerDiaryKeys(userId) {
+  if (String(userId) !== "1731939621") return [];
+  return [
+    "mark|Предоставление туроператорских услуг|2026-12-04|5",
+    "mark|Предоставление туроператорских услуг|2026-12-07|4",
+    "mark|Предоставление туроператорских услуг|2026-12-07|5",
+    "absence|Сервисная деятельность в туризме и гостеприимстве|2026-12-08|ОТ",
+    "absence|Историко-культурное наследие региона|2026-12-07|ОТ"
+  ];
+}
+
 async function monitorUser(env, user) {
   const credentials = await decryptCredentials(env.WEBHOOK_SECRET, user.encryptedCredentials);
   const previous = await stateRequest(env, user.userId, "GET");
@@ -1627,7 +1638,7 @@ async function monitorUser(env, user) {
     // Keep events queued during quiet hours eligible: they already exist in
     // the previous snapshot, but must not be absorbed into the known baseline.
     const queuedKeys = new Set(diaryPending.map(event => event.kind + "|" + eventIdentity(event)));
-    const baselineKeys = [];
+    const baselineKeys = knownAlreadySentOwnerDiaryKeys(user.userId);
     for (const kind of diaryKinds) {
       for (const item of previous?.[kind === "mark" ? "marks" : kind === "dot" ? "dots" : "absences"] ?? []) {
         const key = kind + "|" + String(item.key ?? [item.subject, item.date, item.mark ?? item.type].join("|"));
@@ -1790,12 +1801,51 @@ async function monitorLegacyOwner(env) {
     .map(item => ({ kind: "homework", item }));
   current.remindedAssignmentIds = [...alreadyReminded, ...homeworkReminders.map(event => String(event.item.id))].slice(-1000);
   const eligible = filterEventsByPreferences([...events, ...homeworkReminders], preferences);
-  const pending = [...(previous.pendingNotifications ?? []).filter(event => isRecentDiaryEvent(event)), ...eligible].slice(-100);
+  const pendingMap = new Map();
+  for (const event of [...(previous.pendingNotifications ?? []).filter(event => isRecentDiaryEvent(event)), ...eligible]) {
+    const identity = event.kind + "|" + String(event.item?.key ?? event.item?.id ?? JSON.stringify(event.item));
+    pendingMap.set(identity, event);
+  }
+  const pending = [...pendingMap.values()].slice(-100);
   if (isQuietTime(preferences)) current.pendingNotifications = pending;
   else {
     current.pendingNotifications = [];
-    await persistUserNotifications(env, ownerId, pending);
-    await sendDiaryNotifications(env, ownerId, pending);
+    const diaryKinds = new Set(["mark", "dot", "absence"]);
+    const eventIdentity = event => String(event?.item?.key ?? [
+      event?.item?.subject, event?.item?.date,
+      event?.kind === "mark" ? event?.item?.mark : event?.item?.type
+    ].join("|"));
+    const diaryPending = pending.filter(event => diaryKinds.has(event.kind));
+    const queuedKeys = new Set(diaryPending.map(event => event.kind + "|" + eventIdentity(event)));
+    const baselineKeys = knownAlreadySentOwnerDiaryKeys(ownerId);
+    for (const kind of diaryKinds) {
+      for (const item of previous?.[kind === "mark" ? "marks" : kind === "dot" ? "dots" : "absences"] ?? []) {
+        const key = kind + "|" + String(item.key ?? [item.subject, item.date, item.mark ?? item.type].join("|"));
+        if (!queuedKeys.has(key)) baselineKeys.push(key);
+      }
+    }
+    const ledger = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+    const claimResponse = await ledger.fetch("https://diary-state/diary-notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: ownerId, baselineKeys, keys: diaryPending.map(event => event.kind + "|" + eventIdentity(event)) })
+    });
+    if (!claimResponse.ok) throw new Error("Не удалось проверить историю уведомлений владельца");
+    const claim = await claimResponse.json();
+    const allowed = new Set(claim.allowedKeys ?? []);
+    const deliverablePending = pending.filter(event => !diaryKinds.has(event.kind) || allowed.has(event.kind + "|" + eventIdentity(event)));
+    try {
+      await sendDiaryNotifications(env, ownerId, deliverablePending);
+      await persistUserNotifications(env, ownerId, deliverablePending);
+    } catch (error) {
+      const release = await ledger.fetch("https://diary-state/diary-notifications/release", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: ownerId, keys: diaryPending.map(event => event.kind + "|" + eventIdentity(event)) })
+      });
+      if (!release.ok) console.error("Could not release failed legacy diary notification claims");
+      throw error;
+    }
     if (current.scheduleChangePending) {
       try {
         await sendTelegramText(env, ownerId, "📅 Расписание изменилось. Проверь актуальные пары командой /schedule или открой /today.");

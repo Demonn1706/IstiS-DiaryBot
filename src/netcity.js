@@ -193,6 +193,31 @@ export class DiaryState {
       }
     }
 
+    if (path === "/diary-notifications" && request.method === "POST") {
+      const body = await request.json();
+      const userId = String(body.userId ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const baselineKeys = Array.isArray(body.baselineKeys) ? body.baselineKeys.map(String).filter(Boolean) : [];
+      const incomingKeys = Array.isArray(body.keys) ? body.keys.map(String).filter(Boolean) : [];
+      const result = await this.state.storage.transaction(async txn => {
+        const states = await txn.get("diaryNotificationStates") ?? {};
+        const current = states[userId] ?? { initialized: false, keys: [] };
+        const known = new Set(current.keys ?? []);
+        for (const key of baselineKeys) known.add(key);
+        const allowedKeys = [];
+        for (const key of incomingKeys) {
+          if (!known.has(key)) {
+            known.add(key);
+            allowedKeys.push(key);
+          }
+        }
+        states[userId] = { initialized: true, keys: [...known].slice(-10000) };
+        await txn.put("diaryNotificationStates", states);
+        return { initialized: !current.initialized, allowedKeys };
+      });
+      return Response.json(result);
+    }
+
     if (path === "/absence-notifications" && request.method === "POST") {
       const body = await request.json();
       const userId = String(body.userId ?? "");
@@ -1569,33 +1594,37 @@ async function monitorUser(env, user) {
     current.pendingNotifications = pending;
   } else {
     current.pendingNotifications = [];
-    const absenceEvents = pending.filter(event => event.kind === "absence");
-    let deliverablePending = pending;
-    if (absenceEvents.length) {
-      const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
-      const response = await stub.fetch("https://diary-state/absence-notifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: String(user.userId),
-          baselineKeys: (current.absences ?? []).map(item => String(item.key ?? [item.subject, item.date, item.type].join("|"))),
-          keys: absenceEvents.map(event => String(event.item.key ?? [event.item.subject, event.item.date, event.item.type].join("|")))
-        })
-      });
-      if (!response.ok) throw new Error("Не удалось проверить историю уведомлений о пропусках");
-      const claim = await response.json();
-      const allowed = new Set(claim.allowedKeys ?? []);
-      deliverablePending = pending.filter(event => event.kind !== "absence" || allowed.has(String(event.item.key ?? [event.item.subject, event.item.date, event.item.type].join("|"))));
-    } else {
-      // Initialize the ledger before the first future absence is discovered.
-      const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
-      const response = await stub.fetch("https://diary-state/absence-notifications", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: String(user.userId), baselineKeys: (current.absences ?? []).map(item => String(item.key ?? [item.subject, item.date, item.type].join("|"))), keys: [] })
-      });
-      if (!response.ok) throw new Error("Не удалось инициализировать историю уведомлений о пропусках");
+    // Atomic persistent deduplication for grades, dots and absences.
+    // Seed from the previous snapshot (already known history), then claim only
+    // newly discovered events. This survives Worker restarts and overlapping runs.
+    const diaryKinds = new Set(["mark", "dot", "absence"]);
+    const eventIdentity = event => String(event?.item?.key ?? [
+      event?.item?.subject, event?.item?.date,
+      event?.kind === "mark" ? event?.item?.mark : event?.item?.type
+    ].join("|"));
+    const baselineKeys = [];
+    for (const kind of diaryKinds) {
+      for (const item of previous?.[kind === "mark" ? "marks" : kind === "dot" ? "dots" : "absences"] ?? []) {
+        baselineKeys.push(kind + "|" + String(item.key ?? [item.subject, item.date, item.mark ?? item.type].join("|")));
+      }
     }
+    const diaryPending = pending.filter(event => diaryKinds.has(event.kind));
+    const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+    const response = await stub.fetch("https://diary-state/diary-notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        userId: String(user.userId),
+        baselineKeys,
+        keys: diaryPending.map(event => event.kind + "|" + eventIdentity(event))
+      })
+    });
+    if (!response.ok) throw new Error("Не удалось проверить историю отправленных оценок и пропусков");
+    const claim = await response.json();
+    const allowed = new Set(claim.allowedKeys ?? []);
+    const deliverablePending = pending.filter(event =>
+      !diaryKinds.has(event.kind) || allowed.has(event.kind + "|" + eventIdentity(event))
+    );
     await persistUserNotifications(env, user.userId, deliverablePending);
     await sendDiaryNotifications(env, user.chatId, deliverablePending);
   }

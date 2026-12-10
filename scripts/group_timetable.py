@@ -52,7 +52,25 @@ def node_words(line: ET.Element) -> list[dict]:
     return result
 
 
-def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
+def parse_bells(pdf_path: Path) -> dict:
+    proc = subprocess.run(
+        ["pdftotext", "-bbox-layout", str(pdf_path), "-"],
+        check=True, capture_output=True, text=True,
+    )
+    all_text = " ".join((node.text or "") for node in ET.fromstring(proc.stdout).iter() if local_name(node.tag) == "word")
+    bells = {}
+    for match in TIME_RE.finditer(all_text):
+        lesson_no = int(match.group(1))
+        bells[str(lesson_no)] = {
+            "startTime": f"{int(match.group(2)):02d}:{match.group(3)}",
+            "endTime": f"{int(match.group(4)):02d}:{match.group(5)}",
+        }
+    if not bells:
+        raise ValueError(f"No lesson times could be extracted from {pdf_path.name}")
+    return bells
+
+
+def parse_pdf(pdf_path: Path, date_key: str, source_url: str, fallback_bells: dict | None = None) -> dict:
     proc = subprocess.run(
         ["pdftotext", "-bbox-layout", str(pdf_path), "-"],
         check=True, capture_output=True, text=True,
@@ -66,6 +84,8 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
         start = f"{int(match.group(2)):02d}:{match.group(3)}"
         end = f"{int(match.group(4)):02d}:{match.group(5)}"
         bells[str(lesson_no)] = {"startTime": start, "endTime": end}
+
+    bells = {**(fallback_bells or {}), **bells}
 
     groups: dict[str, list[dict]] = {}
     for page in [node for node in root.iter() if local_name(node.tag) == "page"]:
@@ -81,7 +101,7 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
                 y1, y2 = float(node.attrib["yMin"]), float(node.attrib["yMax"])
             except (KeyError, ValueError):
                 continue
-            page_words.append({"text": text, "x": (x1 + x2) / 2, "y": (y1 + y2) / 2})
+            page_words.append({"text": text, "x": (x1 + x2) / 2, "x1": x1, "x2": x2, "y": (y1 + y2) / 2})
 
         # Poppler may emit each PDF word as its own XHTML line. Rebuild visual
         # rows by their y-coordinate so columns remain aligned.
@@ -133,10 +153,14 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
                     continue
                 lesson_no = int(lesson_word["text"])
                 for column_index, group_word in enumerate(columns):
+                    left, right = boundaries[column_index], boundaries[column_index + 1]
                     cell_words = [
                         word for word in words
-                        if boundaries[column_index] <= word["x"] < boundaries[column_index + 1]
+                        if left <= word["x"] < right
                         and word is not lesson_word
+                        # Room labels are short and can visually spill into a neighbour column.
+                        # Keep them only when their full bounding box belongs to this column.
+                        and (not ROOM_RE.fullmatch(word["text"]) or (word["x1"] >= left and word["x2"] <= right))
                     ]
                     cell_text = SPACE_RE.sub(" ", " ".join(word["text"] for word in cell_words)).strip(" -–—|")
                     if not cell_text:
@@ -194,15 +218,17 @@ def main() -> int:
     parser.add_argument("--input", action="append", default=[], help="DATE=PDF_PATH; repeatable")
     parser.add_argument("--fetch-days", type=int, default=0, help="Try official daily PDFs from today through N days ahead")
     parser.add_argument("--output", required=True)
+    parser.add_argument("--bell-pdf", help="Official bell schedule PDF used when a daily file omits lesson times")
     parser.add_argument("--base-url", default="https://www.kistis.susu.ru/images/news")
     args = parser.parse_args()
 
+    fallback_bells = parse_bells(Path(args.bell_pdf)) if args.bell_pdf else {}
     days = {}
     for entry in args.input:
         date_key, file_name = entry.split("=", 1)
         pdf_path = Path(file_name)
         source = f"{args.base_url.rstrip('/')}/{date_key[:4]}/{date_key[5:7]}/{dt.date.fromisoformat(date_key).strftime('%d_%m_%y')}.pdf"
-        days[date_key] = parse_pdf(pdf_path, date_key, source)
+        days[date_key] = parse_pdf(pdf_path, date_key, source, fallback_bells)
 
     if args.fetch_days:
         today = dt.datetime.now(ZoneInfo("Asia/Yekaterinburg")).date()
@@ -216,7 +242,7 @@ def main() -> int:
             if not source:
                 continue
             try:
-                days[key] = parse_pdf(temp, key, source)
+                days[key] = parse_pdf(temp, key, source, fallback_bells)
             except Exception as error:
                 print(f"Could not parse {source}: {error}", file=sys.stderr)
 

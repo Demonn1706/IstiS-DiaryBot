@@ -58,10 +58,9 @@ export function getGroup(code) {
 }
 
 export function buildGroupPicker(selectedCode = null, page = 0) {
-  const pageSize = 12;
-  const maxPage = Math.ceil(GROUPS.length / pageSize) - 1;
+  const maxPage = 3;
   const currentPage = Math.max(0, Math.min(maxPage, Number(page) || 0));
-  const groups = GROUPS.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  const groups = GROUPS.filter(group => group.course === currentPage + 1);
   const keyboard = [];
   for (let index = 0; index < groups.length; index += 3) {
     keyboard.push(groups.slice(index, index + 3).map(group => ({

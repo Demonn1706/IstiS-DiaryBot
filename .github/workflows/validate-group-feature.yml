@@ -58,10 +58,3 @@ jobs:
           PY
           echo "---- EXTRACTED TEXT ----"
           sed -n '1,180p' /tmp/day.txt
-      - name: Probe official semester timetable PDF
-        run: |
-          curl -fsSL "https://www.kistis.susu.ru/images/news/2026/09/RR.pdf" -o /tmp/semester.pdf
-          pdfinfo /tmp/semester.pdf | head -12
-          pdftotext -layout /tmp/semester.pdf /tmp/semester.txt
-          echo "---- SEMESTER TEXT SAMPLE ----"
-          sed -n '1,220p' /tmp/semester.txt

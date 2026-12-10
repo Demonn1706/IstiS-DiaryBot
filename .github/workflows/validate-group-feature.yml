@@ -41,6 +41,11 @@ jobs:
           assert "220" in day["groups"], "Group 220 was not extracted from the official PDF"
           assert len(day["groups"]) == 52, f"Expected all 52 group columns, got {len(day['groups'])}"
           assert day["groups"]["200"], "Expected lesson rows for group 200 to be extracted"
+          group_220_lesson_3 = next(item for item in day["groups"]["220"] if item["number"] == 3)
+          assert "109/1" not in group_220_lesson_3["subject"], "Room from adjacent group leaked into group 220"
+          assert group_220_lesson_3["room"] == "201", "Group 220 lesson 3 room was not parsed correctly"
+          group_120_lesson_3 = next(item for item in day["groups"]["120"] if item["number"] == 3)
+          assert group_120_lesson_3["room"] == "109/1", "Group 120 room was assigned to the wrong column"
           print("Group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
           print("Parsed group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
           PY

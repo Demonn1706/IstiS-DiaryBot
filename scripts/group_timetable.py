@@ -66,7 +66,7 @@ def parse_bells(pdf_path: Path) -> dict:
             "endTime": f"{int(match.group(4)):02d}:{match.group(5)}",
         }
     if not bells:
-        raise ValueError(f"No lesson times could be extracted from {pdf_path.name}")
+        print(f"Bell PDF has no text layer: {pdf_path.name}; daily PDF times will be used.", file=sys.stderr)
     return bells
 
 

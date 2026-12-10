@@ -50,6 +50,9 @@ jobs:
           assert day["groups"]["220"][0]["startTime"] == "08:30", "Official daily bell times were not extracted"
           group_120_lesson_3 = next(item for item in day["groups"]["120"] if item["number"] == 3)
           assert group_120_lesson_3["room"] == "109/1", "Group 120 room was assigned to the wrong column"
+          next_day = data["days"]["2026-12-11"]["groups"]["220"]
+          assert next_day, "Expected next-day lessons for group 220"
+          assert all(item["startTime"] and item["endTime"] for item in next_day), "Official bell times were not carried over to a daily PDF without its own bell table"
           print("Group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
           print("Parsed group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
           PY

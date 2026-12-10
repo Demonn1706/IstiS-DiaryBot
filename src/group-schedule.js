@@ -85,7 +85,7 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
       const lessons = day?.groups?.[group.code] ?? [];
       lines.push("📆 <b>" + escapeHtml(formatDate(date)) + "</b>");
       if (!lessons.length) {
-        lines.push("В опубликованном документе для этой группы нет распознанных занятий.");
+        lines.push("В официальном файле для этой группы нет отдельных записей о парах на эту дату (возможна практика или день без аудиторных занятий).");
       } else {
         for (const lesson of lessons) {
           const time = lesson.startTime ? lesson.startTime + (lesson.endTime ? "–" + lesson.endTime : "") + " · " : "";

@@ -4,14 +4,19 @@ on:
   push:
     branches:
       - feature/group-timetables
-    paths-ignore:
-      - data/group-schedule.json
+    paths:
+      - scripts/group_timetable.py
+      - .github/workflows/refresh-group-timetable.yml
   schedule:
     - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: refresh-official-group-timetable
+  cancel-in-progress: true
 
 jobs:
   refresh:

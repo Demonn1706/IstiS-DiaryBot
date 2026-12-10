@@ -150,6 +150,21 @@ export class DiaryState {
       }
     }
 
+    if (path === "/group-selection") {
+      const userId = String(url.searchParams.get("id") ?? "");
+      if (!userId) return Response.json({ error: "Missing user id" }, { status: 400 });
+      const selections = await this.state.storage.get("groupSelections") ?? {};
+      if (request.method === "GET") return Response.json({ group: selections[userId] ?? null });
+      if (request.method === "PUT") {
+        const body = await request.json();
+        const group = String(body.group ?? "");
+        if (!/^\d{3}$/.test(group)) return Response.json({ error: "Invalid group" }, { status: 400 });
+        selections[userId] = group;
+        await this.state.storage.put("groupSelections", selections);
+        return Response.json({ ok: true, group });
+      }
+    }
+
     if (path === "/user") {
       const userId = String(url.searchParams.get("id") ?? "");
       const users = await this.state.storage.get("users") ?? {};

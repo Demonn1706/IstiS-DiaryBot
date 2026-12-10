@@ -1,0 +1,60 @@
+name: Validate group timetable feature
+
+on:
+  push:
+    branches:
+      - feature/group-timetables
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-group-timetable-feature-v2
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run check
+      - run: npm test
+      - name: Probe official daily timetable PDF text layer
+        run: |
+          if ! command -v pdftotext >/dev/null 2>&1; then
+            sudo apt-get install -y poppler-utils
+          fi
+          curl --connect-timeout 10 --max-time 45 --retry 2 --retry-delay 2 -fsSL "https://www.kistis.susu.ru/images/news/2026/12/10_12_26.pdf" -o /tmp/day.pdf
+          curl --connect-timeout 10 --max-time 45 --retry 2 --retry-delay 2 -fsSL "https://www.kistis.susu.ru/images/news/2026/12/11_12_26.pdf" -o /tmp/day-next.pdf
+          pdfinfo /tmp/day.pdf | head -12
+          pdftotext -layout /tmp/day.pdf /tmp/day.txt
+          python3 scripts/group_timetable.py --input 2026-12-10=/tmp/day.pdf --input 2026-12-11=/tmp/day-next.pdf --output /tmp/group-schedule.json
+          python3 - <<'PY'
+          import json
+          data = json.load(open("/tmp/group-schedule.json", encoding="utf-8"))
+          day = data["days"]["2026-12-10"]
+          assert "220" in day["groups"], "Group 220 was not extracted from the official PDF"
+          assert len(day["groups"]) == 52, f"Expected all 52 group columns, got {len(day['groups'])}"
+          assert day["groups"]["200"], "Expected lesson rows for group 200 to be extracted"
+          group_220_lesson_3 = next(item for item in day["groups"]["220"] if item["number"] == 3)
+          assert "109/1" not in group_220_lesson_3["subject"], "Room from adjacent group leaked into group 220"
+          assert group_220_lesson_3["room"] == "201", "Group 220 lesson 3 room was not parsed correctly"
+          assert day["groups"]["220"][0]["startTime"] == "08:30", "Official daily bell times were not extracted"
+          group_120_lesson_3 = next(item for item in day["groups"]["120"] if item["number"] == 3)
+          assert group_120_lesson_3["room"] == "109/1", "Group 120 room was assigned to the wrong column"
+          next_day = data["days"]["2026-12-11"]["groups"]["220"]
+          assert next_day, "Expected next-day lessons for group 220"
+          assert all(item["startTime"] and item["endTime"] for item in next_day), "Official bell times were not carried over to a daily PDF without its own bell table"
+          print("Group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
+          print("Parsed group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
+          PY
+          echo "---- EXTRACTED TEXT ----"
+          sed -n '1,180p' /tmp/day.txt

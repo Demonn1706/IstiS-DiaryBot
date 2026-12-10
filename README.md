@@ -95,3 +95,12 @@ User deletion also clears the saved report snapshot, preferences, personal remin
 - The bot asks for subject and text, then requires an explicit **Send** confirmation before posting the message.
 - Mail credentials are never requested in Telegram; the feature uses the existing encrypted per-user NetCity connection.
 - A one-time scheduled smoke test checks only the owner's own connected inbox and recipient list; it never reads another user's mailbox and does not send a test message.
+
+## Group timetables (feature branch)
+
+- `/group` lets each Telegram user select their own college group; the choice is stored separately from NetCity credentials.
+- `/schedule`, `/schedule today`, and `/schedule tomorrow` display official daily changes for the selected group.
+- The timetable data is generated from the college's daily PDF notices in GitHub Actions and published as `data/group-schedule.json`; PDF parsing does not run inside the Cloudflare Worker.
+- The refresh workflow checks today and the next 14 days. It runs on a six-hour schedule once the workflow is on the repository's default branch, and on feature-branch pushes / manual dispatch while this work remains isolated.
+- The semester master PDF is currently image-only, so it is not treated as machine-readable timetable data. The bot reports when a daily official notice is not available instead of inventing lessons.
+- Personal NetCity marks, dots, absences, homework, and diary history remain tied to each user's own account.

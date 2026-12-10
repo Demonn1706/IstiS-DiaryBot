@@ -1,0 +1,26 @@
+name: Probe official timetable PDF
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/group-timetables
+    paths:
+      - ".github/workflows/probe-timetable-pdf.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install PDF text tools
+        run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - name: Download and inspect official daily timetable
+        run: |
+          curl -fsSL "https://www.kistis.susu.ru/images/news/2026/12/10_12_26.pdf" -o /tmp/day.pdf
+          pdfinfo /tmp/day.pdf | head -12
+          pdftotext -layout /tmp/day.pdf /tmp/day.txt
+          echo "---- EXTRACTED TEXT ----"
+          sed -n '1,180p' /tmp/day.txt

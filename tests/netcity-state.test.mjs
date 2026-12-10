@@ -185,3 +185,19 @@ test("invalid and expired diary connection codes cannot be completed", async () 
   assert.equal((await request(api, "/connect/complete", "POST", { code: "expired", encryptedCredentials: { iv: "i", data: "d" }, schoolId: 2 })).status, 401);
   assert.equal((await request(api, "/connect/complete", "POST", { code: "expired", encryptedCredentials: {}, schoolId: 2 })).status, 401);
 });
+
+
+test("group selection is stored per Telegram user and survives diary deletion", async () => {
+  const { api } = makeState();
+  const first = await request(api, "/group-selection?id=101", "PUT", { group: "220" });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.group, "220");
+  const second = await request(api, "/group-selection?id=202", "PUT", { group: "320" });
+  assert.equal(second.data.group, "320");
+  assert.equal((await request(api, "/group-selection?id=101")).data.group, "220");
+  assert.equal((await request(api, "/group-selection?id=202")).data.group, "320");
+  const invalid = await request(api, "/group-selection?id=303", "PUT", { group: "22x" });
+  assert.equal(invalid.status, 400);
+  await request(api, "/user?id=101", "DELETE");
+  assert.equal((await request(api, "/group-selection?id=101")).data.group, "220");
+});

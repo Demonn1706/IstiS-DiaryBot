@@ -1,6 +1,7 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 import { MINI_APP_HTML } from "./miniapp.js";
 import { buildGroupPicker, getGroup } from "./group-catalog.js";
+import { fetchOfficialGroupSchedule, buildGroupScheduleScreen } from "./group-schedule.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
@@ -491,7 +492,8 @@ const USER_COMMANDS = [
   { command: "status", description: "Статус мониторинга" },
   { command: "journal", description: "История оценок и посещаемости" },
   { command: "today", description: "Мой учебный день" },
-  { command: "schedule", description: "Расписание занятий" },
+  { command: "schedule", description: "Расписание моей группы" },
+  { command: "group", description: "Выбрать учебную группу" },
   { command: "homework", description: "Домашние задания" },
   { command: "mail", description: "Почта Сетевого города" },
   { command: "ai", description: "ИИ-помощник IstiS" },
@@ -1122,46 +1124,20 @@ async function handleMenuCallback(callback, env, ctx) {
     const callbackParts = String(callback.data ?? "").split("|");
     const action = callbackParts[1] ?? "home";
     const selectedScheduleDate = callbackParts[2] ?? null;
-    // Show an immediate loading state for the timetable, then load cached data
-    // and refresh NetCity without keeping the Telegram callback request open.
-    if (action === "schedule" && ctx?.waitUntil) {
-      await telegram(env, "editMessageText", {
-        chat_id: message.chat.id,
-        message_id: message.message_id,
-        text: "📅 <b>Расписание IstiS</b>\\n\\nЗагружаю сохранённое расписание…",
-        parse_mode: "HTML",
-        reply_markup: { inline_keyboard: [[{ text: "⌂ Главное меню", callback_data: "m|home" }]] }
-      });
-      ctx.waitUntil((async () => {
-        try {
-          const snapshot = await refreshScheduleSnapshot(env, userId);
-          const screen = snapshot ? buildScheduleScreen(snapshot, "week") : { text: "Сначала подключи дневник командой /start.", reply_markup: { inline_keyboard: [[{ text: "⌂ Главное меню", callback_data: "m|home" }]] } };
-          await telegram(env, "editMessageText", {
-            chat_id: message.chat.id, message_id: message.message_id,
-            text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup
-          });
-        } catch (error) {
-          console.error("Schedule screen load failed:", error?.message ?? "unknown error");
-          try {
-            await telegram(env, "editMessageText", {
-              chat_id: message.chat.id, message_id: message.message_id,
-              text: "⚠️ Не удалось загрузить расписание. Попробуй открыть раздел ещё раз.",
-              reply_markup: { inline_keyboard: [[{ text: "↻ Повторить", callback_data: "m|schedule" }, { text: "⌂ Меню", callback_data: "m|home" }]] }
-            });
-          } catch (editError) {
-            console.error("Could not display schedule error:", editError?.message ?? "unknown error");
-          }
-        }
-      })());
-      return;
-    }
-    const needsSnapshot = ["home","today","tomorrow","schedule","schedule-day","schedule-week","homework","journal","stats","settings","plan"].includes(action);
-    const snapshotPromise = needsSnapshot ? (["schedule","schedule-day","schedule-week"].includes(action) ? refreshScheduleSnapshot(env,userId) : loadJournalSnapshot(env,userId)) : Promise.resolve(null);
+    const needsSnapshot = ["home","today","tomorrow","homework","journal","stats","settings","plan"].includes(action);
+    const snapshotPromise = needsSnapshot ? loadJournalSnapshot(env,userId) : Promise.resolve(null);
     let screen;
     if (action==="home") { const snapshot=await snapshotPromise; screen = buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID)); }
     else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="tomorrow") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
-    else if (action==="schedule" || action==="schedule-week" || action==="schedule-day") { const snapshot=await snapshotPromise; screen = snapshot?buildScheduleScreen(snapshot, action==="schedule-day" && selectedScheduleDate ? selectedScheduleDate : "week"):{text:"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главное меню",callback_data:"m|home"}]]}}; }
+    else if (action==="schedule" || action==="schedule-week" || action==="schedule-day") {
+      const selected = await loadSelectedGroup(env,userId);
+      if (!selected) screen = buildGroupPicker(null,0);
+      else {
+        const data = await fetchOfficialGroupSchedule(env);
+        screen = buildGroupScheduleScreen(data, selected.code, action === "schedule-day" && selectedScheduleDate ? selectedScheduleDate : "week");
+      }
+    }
     else if (action==="homework") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="group") { const selected = await loadSelectedGroup(env,userId); screen = buildGroupPicker(selected?.code ?? null,0); }
     else if (action==="mail") screen = await buildMailFolderScreen(env,userId,"Inbox",1);
@@ -1879,7 +1855,7 @@ async function handleTelegramUpdate(request, env, ctx) {
       }
       case "/help":
         reply = "✦ IstiS | СПРАВОЧНЫЙ ЦЕНТР\n\n" +
-          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/menu — главный экран с кнопками\n/plan — учебный планировщик\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/group — выбрать учебную группу\n/homework — домашние задания\n/mail — почта Сетевого города\n/cancel — отменить создание письма\n\n" +
+          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/menu — главный экран с кнопками\n/plan — учебный планировщик\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание моей группы (today/tomorrow)\n/group — выбрать учебную группу\n/homework — домашние задания\n/mail — почта Сетевого города\n/cancel — отменить создание письма\n\n" +
           "АНАЛИТИКА И УПРАВЛЕНИЕ\n/stats — средний балл и посещаемость\n/export — экспорт истории в CSV\n/settings — параметры уведомлений и тихие часы\n\n" +
           "НАПОМИНАНИЯ\n/remind — создать напоминание\n/reminders — список напоминаний\n\n" +
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
@@ -1995,11 +1971,16 @@ async function handleTelegramUpdate(request, env, ctx) {
         break;
       }
       case "/schedule": {
-        const snapshot = await refreshScheduleSnapshot(env, userId);
-        const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
-        const scheduleScreen = snapshot ? buildScheduleScreen(snapshot, ["today","tomorrow"].includes(mode) ? mode : "week") : null;
-        reply = scheduleScreen?.text ?? "Сначала подключи дневник командой /start.";
-        replyMarkup = scheduleScreen?.reply_markup ?? null;
+        const selected = await loadSelectedGroup(env,userId);
+        if (!selected) {
+          const screen = buildGroupPicker(null,0);
+          reply = screen.text; replyMarkup = screen.reply_markup;
+        } else {
+          const mode = message.text.trim().split(/\s+/)[1]?.toLowerCase() ?? "week";
+          const data = await fetchOfficialGroupSchedule(env);
+          const screen = buildGroupScheduleScreen(data,selected.code,["today","tomorrow"].includes(mode) ? mode : "week");
+          reply = screen.text; replyMarkup = screen.reply_markup;
+        }
         parseMode = "HTML";
         break;
       }

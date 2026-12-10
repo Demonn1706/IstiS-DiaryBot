@@ -1099,7 +1099,7 @@ async function handleGroupCallback(callback, env) {
       selected = group;
       screen = {
         text: "✅ <b>ГРУППА СОХРАНЕНА</b>\n━━━━━━━━━━━━━━━━━━\n\nТвой выбор: <b>МпК-" + group.code + "</b>\nКурс: " + group.course + "\nСпециальность: " + escapeHtml(group.specialty) + "\n\nИзменить выбор можно командой /group.",
-        reply_markup: { inline_keyboard: [[{ text: "Изменить группу", callback_data: "g|page|0" }], [{ text: "⌂ Главное меню", callback_data: "m|home" }]] }
+        reply_markup: { inline_keyboard: [[{ text: "📅 Расписание группы", callback_data: "m|schedule" }], [{ text: "Изменить группу", callback_data: "g|page|0" }, { text: "⌂ Главное меню", callback_data: "m|home" }]] }
       };
     } else {
       const page = action === "page" ? Number(parts[2] || 0) : 0;
@@ -1775,7 +1775,7 @@ async function handleTelegramUpdate(request, env, ctx) {
     switch (command) {
       case "/start": {
         await configureBotProfile(env, chatId);
-        replyMarkup = { inline_keyboard: [[{ text: "✦ ОТКРЫТЬ ПРИЛОЖЕНИЕ ISTIS", web_app: { url: MINI_APP_URL } }], [{ text: "📢 Канал обновлений ISTIS", url: "https://t.me/ISTISUpdates" }]] };
+        replyMarkup = { inline_keyboard: [[{ text: "✦ ОТКРЫТЬ ПРИЛОЖЕНИЕ ISTIS", web_app: { url: MINI_APP_URL } }], [{ text: "👥 Выбрать учебную группу", callback_data: "m|group" }], [{ text: "📢 Канал обновлений ISTIS", url: "https://t.me/ISTISUpdates" }]] };
         const code = base64Url(crypto.getRandomValues(new Uint8Array(18)));
         const saved = await stub.fetch("https://diary-state/connect/token", {
           method: "POST",

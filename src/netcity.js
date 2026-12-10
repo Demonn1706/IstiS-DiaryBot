@@ -158,7 +158,7 @@ export class DiaryState {
       if (request.method === "PUT") {
         const body = await request.json();
         const group = String(body.group ?? "");
-        if (!/^\\d{3}$/.test(group)) return Response.json({ error: "Invalid group" }, { status: 400 });
+        if (!/^\d{3}$/.test(group)) return Response.json({ error: "Invalid group" }, { status: 400 });
         selections[userId] = group;
         await this.state.storage.put("groupSelections", selections);
         return Response.json({ ok: true, group });

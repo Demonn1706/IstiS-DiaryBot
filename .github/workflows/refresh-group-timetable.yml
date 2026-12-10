@@ -33,10 +33,9 @@ jobs:
           if ! command -v pdftotext >/dev/null 2>&1; then
             sudo apt-get install -y poppler-utils
           fi
-          curl --connect-timeout 10 --max-time 45 --retry 2 --retry-delay 2 -fsSL "https://www.kistis.susu.ru/images/news/2026/09/RZ.pdf" -o /tmp/bells.pdf
       - name: Generate official group timetable JSON
         run: |
-          python3 scripts/group_timetable.py --bell-pdf /tmp/bells.pdf --fetch-days 14 --output data/group-schedule.json
+          python3 scripts/group_timetable.py --fetch-days 14 --output data/group-schedule.json
       - name: Commit refreshed timetable data
         run: |
           git config user.name "github-actions[bot]"

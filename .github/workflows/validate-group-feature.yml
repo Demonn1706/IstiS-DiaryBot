@@ -29,6 +29,15 @@ jobs:
           curl -fsSL "https://www.kistis.susu.ru/images/news/2026/12/10_12_26.pdf" -o /tmp/day.pdf
           pdfinfo /tmp/day.pdf | head -12
           pdftotext -layout /tmp/day.pdf /tmp/day.txt
+          python3 scripts/group_timetable.py --input 2026-12-10=/tmp/day.pdf --output /tmp/group-schedule.json
+          python3 - <<'PY'
+          import json
+          data = json.load(open("/tmp/group-schedule.json", encoding="utf-8"))
+          day = data["days"]["2026-12-10"]
+          assert "220" in day["groups"], "Group 220 was not extracted from the official PDF"
+          assert day["groups"]["220"], "Group 220 has no extracted lessons"
+          print("Parsed group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
+          PY
           echo "---- EXTRACTED TEXT ----"
           sed -n '1,180p' /tmp/day.txt
       - name: Probe official semester timetable PDF

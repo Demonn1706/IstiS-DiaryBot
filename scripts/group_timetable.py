@@ -223,28 +223,48 @@ def main() -> int:
     args = parser.parse_args()
 
     fallback_bells = parse_bells(Path(args.bell_pdf)) if args.bell_pdf else {}
-    days = {}
+    pdf_entries: list[tuple[str, Path, str]] = []
     for entry in args.input:
         date_key, file_name = entry.split("=", 1)
         pdf_path = Path(file_name)
         source = f"{args.base_url.rstrip('/')}/{date_key[:4]}/{date_key[5:7]}/{dt.date.fromisoformat(date_key).strftime('%d_%m_%y')}.pdf"
-        days[date_key] = parse_pdf(pdf_path, date_key, source, fallback_bells)
+        pdf_entries.append((date_key, pdf_path, source))
 
     if args.fetch_days:
         today = dt.datetime.now(ZoneInfo("Asia/Yekaterinburg")).date()
+        known_dates = {date_key for date_key, _, _ in pdf_entries}
         for offset in range(max(1, args.fetch_days + 1)):
             day = today + dt.timedelta(days=offset)
             key = day.isoformat()
-            if key in days:
+            if key in known_dates:
                 continue
             temp = Path("/tmp") / f"istis-timetable-{key}.pdf"
             source = download_daily_pdf(day, args.base_url, temp)
-            if not source:
-                continue
+            if source:
+                pdf_entries.append((key, temp, source))
+                known_dates.add(key)
+
+    if not pdf_entries:
+        raise SystemExit("No official daily timetable PDFs were found.")
+
+    # Daily PDFs sometimes include the bell table and sometimes omit it.
+    # Find a text-bearing daily document once, then apply those official times
+    # to every date in this batch.
+    if not fallback_bells:
+        for _, pdf_path, _ in pdf_entries:
             try:
-                days[key] = parse_pdf(temp, key, source, fallback_bells)
+                fallback_bells = parse_bells(pdf_path)
             except Exception as error:
-                print(f"Could not parse {source}: {error}", file=sys.stderr)
+                print(f"Could not read bell times from {pdf_path.name}: {error}", file=sys.stderr)
+            if fallback_bells:
+                break
+
+    days = {}
+    for date_key, pdf_path, source in pdf_entries:
+        try:
+            days[date_key] = parse_pdf(pdf_path, date_key, source, fallback_bells)
+        except Exception as error:
+            print(f"Could not parse {source}: {error}", file=sys.stderr)
 
     if not days:
         raise SystemExit("No official daily timetable PDFs were found.")

@@ -133,6 +133,13 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
     for lessons in groups.values():
         lessons.sort(key=lambda item: item["number"])
     if not groups or not any(groups.values()):
+        print(f"DEBUG pages={sum(1 for node in root.iter() if local_name(node.tag) == 'page')}", file=sys.stderr)
+        for page_index, page in enumerate(node for node in root.iter() if local_name(node.tag) == "page"):
+            page_lines = [node_words(line) for line in page.iter() if local_name(line.tag) == "line"]
+            page_lines = [line for line in page_lines if line]
+            print(f"DEBUG page={page_index + 1} line_count={len(page_lines)}", file=sys.stderr)
+            for words in page_lines[:45]:
+                print("DEBUG LINE " + " ".join(f"{word['text']}@{word['x']:.1f},{word['y']:.1f}" for word in words), file=sys.stderr)
         raise ValueError(f"No lesson rows could be extracted from {pdf_path.name}")
 
     return {

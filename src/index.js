@@ -1,6 +1,6 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 import { MINI_APP_HTML } from "./miniapp.js";
-import { GROUPS, buildGroupPicker, getGroup } from "./group-catalog.js";
+import { buildGroupPicker, getGroup } from "./group-catalog.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
@@ -1879,7 +1879,7 @@ async function handleTelegramUpdate(request, env, ctx) {
       }
       case "/help":
         reply = "✦ IstiS | СПРАВОЧНЫЙ ЦЕНТР\n\n" +
-          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/menu — главный экран с кнопками\n/plan — учебный планировщик\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/homework — домашние задания\n/mail — почта Сетевого города\n/cancel — отменить создание письма\n\n" +
+          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/menu — главный экран с кнопками\n/plan — учебный планировщик\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание занятий\n/group — выбрать учебную группу\n/homework — домашние задания\n/mail — почта Сетевого города\n/cancel — отменить создание письма\n\n" +
           "АНАЛИТИКА И УПРАВЛЕНИЕ\n/stats — средний балл и посещаемость\n/export — экспорт истории в CSV\n/settings — параметры уведомлений и тихие часы\n\n" +
           "НАПОМИНАНИЯ\n/remind — создать напоминание\n/reminders — список напоминаний\n\n" +
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +

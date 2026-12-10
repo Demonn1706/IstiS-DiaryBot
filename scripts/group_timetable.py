@@ -100,6 +100,7 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
             if len(codes) >= 3:
                 header_rows.append((cluster_index, cluster["y"], codes))
 
+        print("DEBUG headers:", [[word["text"] for word in row[2]] for row in header_rows], file=sys.stderr)
         for header_index, (cluster_index, header_y, codes) in enumerate(header_rows):
             codes = sorted(codes, key=lambda word: word["x"])
             columns = []

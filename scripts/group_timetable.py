@@ -114,7 +114,9 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
                 groups.setdefault(group_word["text"], [])
             centers = [word["x"] for word in columns]
             boundaries = [float("-inf")]
-            boundaries.extend((centers[i] + centers[i + 1]) / 2 for i in range(len(centers) - 1))
+            # PDF cell text can extend beyond the geometric midpoint (for example a room code at the end of the previous cell).
+            # Bias each split slightly toward the next heading to keep trailing room codes with their own group.
+            boundaries.extend(centers[i] + (centers[i + 1] - centers[i]) * 0.58 for i in range(len(centers) - 1))
             boundaries.append(float("inf"))
             section_end_y = header_rows[header_index + 1][1] if header_index + 1 < len(header_rows) else float("inf")
 

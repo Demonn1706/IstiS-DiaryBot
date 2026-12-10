@@ -1,6 +1,6 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 import { MINI_APP_HTML } from "./miniapp.js";
-import { buildGroupPicker, getGroup } from "./group-catalog.js";
+import { buildGroupPicker, getGroup, GROUPS } from "./group-catalog.js";
 import { fetchOfficialGroupSchedule, buildGroupScheduleScreen } from "./group-schedule.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
@@ -25,6 +25,7 @@ export default {
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "GET" && url.pathname === "/miniapp") return new Response(MINI_APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env, ctx);
+    if (request.method === "POST" && url.pathname === "/api/miniapp/group-schedule") return miniAppGroupSchedule(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/mail") return miniAppMail(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/settings") return miniAppSettings(request, env);
@@ -302,6 +303,36 @@ async function miniAppAI(request, env) {
   }
 }
 
+async function miniAppGroupSchedule(request, env) {
+  let body;
+  try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
+  let user;
+  try { user = await verifyMiniAppInitData(String(body.initData || ""), env.TELEGRAM_BOT_TOKEN); } catch {}
+  if (!user?.id) return json({ ok: false, error: "Открой Mini App через кнопку ISTIS в Telegram." }, 401);
+  if (!env.DIARY_STATE) return json({ ok: false, error: "Хранилище выбора группы недоступно." }, 503);
+  const userId = String(user.id);
+  const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  try {
+    if (body.action === "save") {
+      const group = getGroup(body.group);
+      if (!group) return json({ ok: false, error: "Выбери группу из официального списка." }, 400);
+      const saved = await stub.fetch("https://diary-state/group-selection?id=" + encodeURIComponent(userId), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ group: group.code }) });
+      if (!saved.ok) throw new Error("Не удалось сохранить выбранную группу.");
+    }
+    const selectedResponse = await stub.fetch("https://diary-state/group-selection?id=" + encodeURIComponent(userId));
+    if (!selectedResponse.ok) throw new Error("Не удалось загрузить выбранную группу.");
+    const selectedData = await selectedResponse.json();
+    const selected = getGroup(selectedData.group);
+    const data = await fetchOfficialGroupSchedule(env);
+    const today = chelyabinskDateKey();
+    const dates = Object.keys(data.days).filter(date => date >= today).sort().slice(0, 21);
+    const schedule = selected ? dates.map(date => ({ date, lessons: (data.days[date]?.groups?.[selected.code] ?? []).map(lesson => ({ number: String(lesson.number ?? ""), startTime: String(lesson.startTime ?? ""), endTime: String(lesson.endTime ?? ""), subject: String(lesson.subject ?? ""), room: String(lesson.room ?? "") })) })) : [];
+    return json({ ok: true, groups: GROUPS.map(group => ({ code: group.code, course: group.course, specialty: group.specialty })), selectedGroup: selected ? { code: selected.code, course: selected.course, specialty: selected.specialty } : null, schedule, generatedAt: data.generatedAt ?? null });
+  } catch (error) {
+    console.error("Mini App group schedule error:", error?.message ?? "unknown error");
+    return json({ ok: false, error: String(error?.message ?? "Не удалось загрузить расписание").slice(0, 220) }, 502);
+  }
+}
 async function miniAppData(request, env, ctx = null) {
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }

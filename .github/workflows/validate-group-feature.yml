@@ -47,6 +47,7 @@ jobs:
           group_220_lesson_3 = next(item for item in day["groups"]["220"] if item["number"] == 3)
           assert "109/1" not in group_220_lesson_3["subject"], "Room from adjacent group leaked into group 220"
           assert group_220_lesson_3["room"] == "201", "Group 220 lesson 3 room was not parsed correctly"
+          assert day["groups"]["220"][0]["startTime"] == "08:30", "Official daily bell times were not extracted"
           group_120_lesson_3 = next(item for item in day["groups"]["120"] if item["number"] == 3)
           assert group_120_lesson_3["room"] == "109/1", "Group 120 room was assigned to the wrong column"
           print("Group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))

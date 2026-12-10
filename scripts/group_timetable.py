@@ -111,6 +111,8 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
                     seen.add(word["text"])
             if len(columns) < 3:
                 continue
+            for group_word in columns:
+                groups.setdefault(group_word["text"], [])
             centers = [word["x"] for word in columns]
             boundaries = [float("-inf")]
             boundaries.extend((centers[i] + centers[i + 1]) / 2 for i in range(len(centers) - 1))

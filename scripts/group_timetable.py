@@ -69,16 +69,39 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
 
     groups: dict[str, list[dict]] = {}
     for page in [node for node in root.iter() if local_name(node.tag) == "page"]:
-        lines = [node_words(line) for line in page.iter() if local_name(line.tag) == "line"]
-        lines = [line for line in lines if line]
+        page_words = []
+        for node in page.iter():
+            if local_name(node.tag) != "word":
+                continue
+            text = (node.text or "").strip()
+            if not text:
+                continue
+            try:
+                x1, x2 = float(node.attrib["xMin"]), float(node.attrib["xMax"])
+                y1, y2 = float(node.attrib["yMin"]), float(node.attrib["yMax"])
+            except (KeyError, ValueError):
+                continue
+            page_words.append({"text": text, "x": (x1 + x2) / 2, "y": (y1 + y2) / 2})
+
+        # Poppler may emit each PDF word as its own XHTML line. Rebuild visual
+        # rows by their y-coordinate so columns remain aligned.
+        clusters = []
+        for word in sorted(page_words, key=lambda item: (item["y"], item["x"])):
+            if not clusters or abs(word["y"] - clusters[-1]["y"]) > 1.2:
+                clusters.append({"y": word["y"], "words": [word]})
+            else:
+                cluster = clusters[-1]
+                cluster["words"].append(word)
+                cluster["y"] = sum(item["y"] for item in cluster["words"]) / len(cluster["words"])
+
         header_rows = []
-        for line_index, words in enumerate(lines):
-            codes = [word for word in words if word["text"] in GROUP_CODES]
+        for cluster_index, cluster in enumerate(clusters):
+            codes = [word for word in cluster["words"] if word["text"] in GROUP_CODES]
             if len(codes) >= 3:
-                header_rows.append((line_index, codes))
-        for header_index, (line_index, codes) in enumerate(header_rows):
+                header_rows.append((cluster_index, cluster["y"], codes))
+
+        for header_index, (cluster_index, header_y, codes) in enumerate(header_rows):
             codes = sorted(codes, key=lambda word: word["x"])
-            # Duplicate group labels in a header are ignored.
             columns = []
             seen = set()
             for word in codes:
@@ -91,8 +114,12 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
             boundaries = [float("-inf")]
             boundaries.extend((centers[i] + centers[i + 1]) / 2 for i in range(len(centers) - 1))
             boundaries.append(float("inf"))
-            section_end = header_rows[header_index + 1][0] if header_index + 1 < len(header_rows) else len(lines)
-            for words in lines[line_index + 1:section_end]:
+            section_end_y = header_rows[header_index + 1][1] if header_index + 1 < len(header_rows) else float("inf")
+
+            for cluster in clusters[cluster_index + 1:]:
+                if cluster["y"] >= section_end_y:
+                    break
+                words = sorted(cluster["words"], key=lambda word: word["x"])
                 lesson_word = next(
                     (word for word in words
                      if re.fullmatch(r"[1-9]", word["text"]) and word["x"] < centers[0] - 25),
@@ -133,13 +160,6 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str) -> dict:
     for lessons in groups.values():
         lessons.sort(key=lambda item: item["number"])
     if not groups or not any(groups.values()):
-        print(f"DEBUG pages={sum(1 for node in root.iter() if local_name(node.tag) == 'page')}", file=sys.stderr)
-        for page_index, page in enumerate(node for node in root.iter() if local_name(node.tag) == "page"):
-            page_lines = [node_words(line) for line in page.iter() if local_name(line.tag) == "line"]
-            page_lines = [line for line in page_lines if line]
-            print(f"DEBUG page={page_index + 1} line_count={len(page_lines)}", file=sys.stderr)
-            for words in page_lines[:45]:
-                print("DEBUG LINE " + " ".join(f"{word['text']}@{word['x']:.1f},{word['y']:.1f}" for word in words), file=sys.stderr)
         raise ValueError(f"No lesson rows could be extracted from {pdf_path.name}")
 
     return {

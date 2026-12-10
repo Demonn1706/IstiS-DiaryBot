@@ -39,6 +39,7 @@ jobs:
           data = json.load(open("/tmp/group-schedule.json", encoding="utf-8"))
           day = data["days"]["2026-12-10"]
           assert "220" in day["groups"], "Group 220 was not extracted from the official PDF"
+          assert len(day["groups"]) == 52, f"Expected all 52 group columns, got {len(day['groups'])}"
           print("Group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
           print("Parsed group 220 lessons:", json.dumps(day["groups"]["220"], ensure_ascii=False))
           PY

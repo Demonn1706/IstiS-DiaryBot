@@ -233,6 +233,7 @@ def main() -> int:
         "output": str(output),
         "dates": list(result["days"]),
         "groupsPerDate": {key: len(value["groups"]) for key, value in result["days"].items()},
+        "groupCodes": {key: sorted(value["groups"]) for key, value in result["days"].items()},
         "lessonsFor220": {key: len(value["groups"].get("220", [])) for key, value in result["days"].items()},
     }, ensure_ascii=False))
     return 0

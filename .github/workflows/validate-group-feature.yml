@@ -34,10 +34,9 @@ jobs:
           fi
           curl --connect-timeout 10 --max-time 45 --retry 2 --retry-delay 2 -fsSL "https://www.kistis.susu.ru/images/news/2026/12/10_12_26.pdf" -o /tmp/day.pdf
           curl --connect-timeout 10 --max-time 45 --retry 2 --retry-delay 2 -fsSL "https://www.kistis.susu.ru/images/news/2026/12/11_12_26.pdf" -o /tmp/day-next.pdf
-          curl --connect-timeout 10 --max-time 45 --retry 2 --retry-delay 2 -fsSL "https://www.kistis.susu.ru/images/news/2026/09/RZ.pdf" -o /tmp/bells.pdf
           pdfinfo /tmp/day.pdf | head -12
           pdftotext -layout /tmp/day.pdf /tmp/day.txt
-          python3 scripts/group_timetable.py --bell-pdf /tmp/bells.pdf --input 2026-12-10=/tmp/day.pdf --input 2026-12-11=/tmp/day-next.pdf --output /tmp/group-schedule.json
+          python3 scripts/group_timetable.py --input 2026-12-10=/tmp/day.pdf --input 2026-12-11=/tmp/day-next.pdf --output /tmp/group-schedule.json
           python3 - <<'PY'
           import json
           data = json.load(open("/tmp/group-schedule.json", encoding="utf-8"))

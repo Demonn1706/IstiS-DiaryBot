@@ -237,7 +237,7 @@ function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.to
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 function renderSchedule(){
-const days=(groupScheduleDays.length?groupScheduleDays:data.schedule||[]).filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(String(day.date||""))).slice().sort((a,b)=>a.date.localeCompare(b.date));
+const days=(selectedScheduleGroup?groupScheduleDays:data.schedule||[]).filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(String(day.date||""))).slice().sort((a,b)=>a.date.localeCompare(b.date));
 const weekMap=new Map();
 days.forEach(day=>{const date=new Date(day.date+"T00:00:00Z");const monday=new Date(date);monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));const key=monday.toISOString().slice(0,10);if(!weekMap.has(key))weekMap.set(key,[]);weekMap.get(key).push(day)});
 const weeks=[...weekMap.entries()].sort((a,b)=>a[0].localeCompare(b[0]));

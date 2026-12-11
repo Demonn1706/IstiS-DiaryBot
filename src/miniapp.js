@@ -185,6 +185,63 @@ input,select,textarea{accent-color:#78aaff}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Polished weekly timetable */
+.schedule-screen .heading{margin:4px 0 0;font-size:32px}
+.schedule-heading{display:flex;align-items:center;justify-content:space-between;margin:2px 2px 18px}
+.schedule-eyebrow{font-size:9px;letter-spacing:.18em;font-weight:800;color:#8daedb}
+.schedule-heading-icon{width:44px;height:44px;border-radius:16px;display:grid;place-items:center;font-size:22px;color:#d4e5ff;background:linear-gradient(145deg,#294b79,#172943);border:1px solid #8db7ff35;box-shadow:0 8px 24px #071326}
+.schedule-group-card,.schedule-week-card{position:relative;overflow:hidden;padding:16px;border-radius:21px;background:linear-gradient(145deg,#15243a,#101a2a);border:1px solid #ffffff12;box-shadow:0 12px 30px #0002;margin-bottom:12px}
+.schedule-group-card:after{content:"";position:absolute;width:120px;height:120px;border:1px solid #9fc2ff12;border-radius:50%;right:-54px;top:-67px;box-shadow:0 0 0 14px #9fc2ff06,0 0 0 29px #9fc2ff04;pointer-events:none}
+.schedule-group-top{display:flex;align-items:center;gap:11px;margin-bottom:13px}
+.schedule-group-icon{width:39px;height:39px;display:grid;place-items:center;border-radius:13px;background:#29466c;font-size:19px}
+.schedule-group-label{font-size:11px;font-weight:800;letter-spacing:.12em;color:#dce9ff}
+.schedule-group-caption{font-size:10px;color:#8fa3bf;margin-top:4px;max-width:245px;line-height:1.35}
+.schedule-group-select{position:relative;z-index:1;background:#0c1727;border-color:#344b6b;border-radius:14px;padding:13px 14px;font-weight:700}
+.schedule-week-card{padding:16px 13px 13px}
+.schedule-week-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:1px 3px 13px}
+.schedule-week-title{font-size:17px;font-weight:800;letter-spacing:-.025em;margin-top:5px}
+.schedule-week-count{font-size:11px;color:#9aabc2;margin-top:5px}
+.schedule-week-arrows{display:flex;gap:7px}
+.schedule-week-arrows .calendar-nav{width:37px;height:37px;border:1px solid #ffffff12;background:#203653;border-radius:13px}
+.schedule-week-divider{height:1px;background:linear-gradient(90deg,transparent,#ffffff18,transparent);margin-bottom:12px}
+.schedule-day-card{position:relative;padding:13px 11px 12px;margin:10px 0;border-radius:17px;background:linear-gradient(145deg,#17263b,#121e30);border:1px solid #ffffff0d;animation:scheduleRise .38s var(--ease-out) both}
+.schedule-day-card.is-today{border-color:#6599e54d;background:linear-gradient(145deg,#1b3150,#14243a);box-shadow:inset 0 1px #b5d1ff0b,0 7px 22px #07132655}
+.schedule-day-head{display:flex;align-items:center;gap:11px;min-width:0}
+.schedule-date-tile{width:48px;height:54px;flex:0 0 48px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:13px;background:#233b5b;color:#bcd5fb;line-height:1}
+.schedule-date-tile span{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.schedule-date-tile strong{font-size:20px;margin:4px 0 3px;color:#fff}
+.schedule-date-tile small{font-size:9px;color:#9fb6d8;text-transform:uppercase}
+.is-today .schedule-date-tile{background:linear-gradient(145deg,#477bc1,#2d5791);box-shadow:0 5px 15px #1a4d8b55}
+.schedule-day-info{min-width:0;flex:1}
+.schedule-day-info strong{display:block;font-size:14px;font-weight:780}
+.schedule-day-info span{display:block;font-size:10px;color:#91a2ba;margin-top:5px}
+.schedule-day-total{font-size:10px;color:#b8c9e2;background:#ffffff0a;border:1px solid #ffffff0c;padding:6px 8px;border-radius:999px;white-space:nowrap}
+.schedule-today-label{display:flex;align-items:center;gap:6px;margin:11px 0 0 59px;font-size:9px;font-weight:850;letter-spacing:.13em;color:#9fc4ff}
+.schedule-today-label span{width:6px;height:6px;border-radius:50%;background:#79b2ff;box-shadow:0 0 9px #79b2ff}
+.schedule-lessons{margin-top:11px}
+.schedule-lesson{display:grid;grid-template-columns:63px 9px minmax(0,1fr);gap:9px;align-items:stretch;padding:10px 0;border-top:1px solid #ffffff0b}
+.schedule-lesson-time{display:flex;flex-direction:column;gap:5px;padding-top:1px}
+.schedule-lesson-time strong{font-size:12px;font-weight:800;color:#a9cbff;font-variant-numeric:tabular-nums}
+.schedule-lesson-time span{font-size:10px;color:#8294ae;font-variant-numeric:tabular-nums}
+.schedule-lesson-marker{display:flex;justify-content:center;position:relative}
+.schedule-lesson-marker:before{content:"";position:absolute;top:3px;bottom:3px;width:2px;border-radius:3px;background:linear-gradient(#6d9fe7,#345780)}
+.schedule-lesson-marker span{position:relative;z-index:1;width:7px;height:7px;margin-top:4px;border-radius:50%;background:#8ebaff;box-shadow:0 0 0 3px #8ebaff20}
+.schedule-lesson-main{min-width:0}
+.schedule-lesson-title{font-size:12px;font-weight:700;line-height:1.4;color:#edf4ff;overflow-wrap:anywhere}
+.schedule-lesson-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:7px}
+.schedule-room,.schedule-lesson-number{font-size:9px;color:#9fb3d0;background:#ffffff09;border:1px solid #ffffff0b;border-radius:7px;padding:4px 6px}
+.schedule-lesson-number{color:#a8c9f8}
+.schedule-no-lessons{margin-top:11px;padding:12px;border-radius:12px;background:#ffffff06;color:#9cacc1;font-size:11px;text-align:center}
+.schedule-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:30px 16px;color:#9aabc2}
+.schedule-empty-icon{font-size:30px;margin-bottom:2px}
+.schedule-empty strong{font-size:13px;color:#e3edfc}
+.schedule-empty span{font-size:11px;line-height:1.5;max-width:235px}
+.schedule-source-note{display:flex;align-items:center;justify-content:center;gap:7px;padding:5px 8px 12px;color:#71849f;font-size:10px}
+.schedule-source-note span{color:#8fb9f4}
+@keyframes scheduleRise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:370px){.schedule-week-card{padding:13px 10px}.schedule-day-card{padding:11px 9px}.schedule-lesson{grid-template-columns:58px 8px minmax(0,1fr);gap:7px}.schedule-day-total{font-size:9px;padding:5px 6px}}
+@media(prefers-reduced-motion:reduce){.schedule-day-card{animation:none}}
 </style></head>
 <body><main class="app">
 <header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник">↻</button><div class="avatar" id="avatar">I</div></div></header>
@@ -202,7 +259,20 @@ input,select,textarea{accent-color:#78aaff}
 </section>
 <section id="calendar" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Календарь</h1><div class="panel"><div class="calendar-head"><button class="calendar-nav" id="calendarPrev">‹</button><div class="calendar-month" id="calendarMonth">—</div><button class="calendar-nav" id="calendarNext">›</button></div><div class="calendar-grid" id="calendarGrid"></div><div class="calendar-detail" id="calendarDetail"></div></div><div class="panel"><div class="row"><span class="row-title">Расписание</span><button class="section-link" data-go="schedule">Полный список →</button></div><div class="muted" style="margin-top:7px">Выбери день в календаре, чтобы посмотреть пары и задания.</div></div></section>
 <section id="notifications" class="screen"><button class="back" data-go="home">← Главная</button><div class="row"><h1 class="heading" style="margin-bottom:10px">Центр уведомлений</h1><button class="tool-btn" id="markNotificationsRead">Прочитать всё</button></div><div class="panel"><div class="row"><span class="row-title">История событий</span><span class="muted" id="notificationCount">Загрузка…</span></div><div id="notificationList"><div class="loader"></div></div></div></section>
-<section id="schedule" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Расписание на неделю</h1><div class="panel"><div style="margin-bottom:14px"><div class="muted" style="margin-bottom:7px">ТВОЯ УЧЕБНАЯ ГРУППА</div><select id="groupScheduleSelect" class="mail-field" aria-label="Выбрать учебную группу"><option value="">Загрузка списка групп…</option></select><div class="muted" id="groupScheduleMeta" style="margin-top:7px">Официальное расписание колледжа</div></div><div class="row" style="margin-bottom:13px"><button class="calendar-nav" id="schedulePrev" aria-label="Предыдущая неделя">‹</button><div style="text-align:center;min-width:0;flex:1"><div class="row-title" id="scheduleWeekLabel">Текущая неделя</div><div class="muted" id="scheduleWeekCount" style="margin-top:4px">Загрузка…</div></div><button class="calendar-nav" id="scheduleNext" aria-label="Следующая неделя">›</button></div><div id="scheduleList"><div class="loader"></div></div></div></section>
+<section id="schedule" class="screen schedule-screen">
+<button class="back" data-go="home">← Главная</button>
+<div class="schedule-heading"><div><div class="schedule-eyebrow">ТВОЙ УЧЕБНЫЙ ПЛАН</div><h1 class="heading">Расписание</h1></div><div class="schedule-heading-icon">✦</div></div>
+<div class="schedule-group-card">
+<div class="schedule-group-top"><span class="schedule-group-icon">🎓</span><div><div class="schedule-group-label">МОЯ ГРУППА</div><div class="schedule-group-caption" id="groupScheduleMeta">Официальное расписание колледжа</div></div></div>
+<select id="groupScheduleSelect" class="mail-field schedule-group-select" aria-label="Выбрать учебную группу"><option value="">Загрузка списка групп…</option></select>
+</div>
+<div class="schedule-week-card">
+<div class="schedule-week-top"><div><div class="schedule-eyebrow">НЕДЕЛЯ</div><div class="schedule-week-title" id="scheduleWeekLabel">Текущая неделя</div><div class="schedule-week-count" id="scheduleWeekCount">Загрузка…</div></div><div class="schedule-week-arrows"><button class="calendar-nav" id="schedulePrev" aria-label="Предыдущая неделя">‹</button><button class="calendar-nav" id="scheduleNext" aria-label="Следующая неделя">›</button></div></div>
+<div class="schedule-week-divider"></div>
+<div id="scheduleList"><div class="loader"></div></div>
+</div>
+<div class="schedule-source-note"><span>✦</span> Данные из официального расписания колледжа</div>
+</section>
 <section id="grades" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Оценки</h1><div class="panel"><div class="row"><span class="row-title">Последние оценки</span><span class="muted" id="gradeTotal"></span></div><div id="gradeList"><div class="loader"></div></div></div><div class="section-head"><div class="section-title">Точки</div></div><div class="panel" id="dotList"></div></section>
 <section id="tasks" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Задания</h1><div class="panel" id="taskList"><div class="loader"></div></div></section>
 <section id="mail" class="screen"><button class="back" data-go="home">← Главная</button><div class="row"><h1 class="heading" style="margin-bottom:10px">Почта</h1><button class="refresh-btn" id="mailRefresh" aria-label="Обновить почту">↻</button></div><div class="panel"><div class="mail-folders"><button class="mail-folder active" data-folder="Inbox">Входящие</button><button class="mail-folder" data-folder="Sent">Отправленные</button><button class="mail-folder" data-folder="Draft">Черновики</button><button class="mail-folder" data-folder="Deleted">Удалённые</button></div><div id="mailList"><div class="loader"></div></div><div class="row"><button class="section-link" id="mailPrev">← Новее</button><span class="muted" id="mailPage">Страница 1</span><button class="section-link" id="mailNext">Старее →</button></div></div><div id="mailDetail" class="panel" hidden></div><div id="mailCompose" class="panel" hidden><div class="row"><div class="row-title">Новое письмо</div><button class="tool-btn" id="closeCompose">Закрыть</button></div><form id="mailForm" class="mail-form"><label class="muted">Группа получателей</label><select class="mail-field" id="mailGroup"><option value="4">Преподаватели</option><option value="1">Администрация</option><option value="2">Завучи</option><option value="3">Классные руководители</option><option value="7">Одногруппники</option></select><label class="muted">Получатель</label><select class="mail-field" id="mailRecipient"><option value="">Выбери получателя</option></select><label class="muted">Тема письма</label><input class="mail-field" id="mailSubject" maxlength="200" placeholder="Тема"><label class="muted">Текст сообщения</label><textarea class="mail-field textarea" id="mailBody" maxlength="12000" placeholder="Напиши сообщение…"></textarea><label class="file-pick">＋ Прикрепить фото или документ<input id="mailFiles" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"></label><div class="file-list" id="mailFileList">До 5 файлов, не более 5 МБ каждый</div><button class="mail-action" id="mailSend" type="submit">Отправить письмо</button></form></div><div class="mail-toolbar"><button class="mail-action" id="newMail">＋ Новое письмо</button></div></section><section id="ai" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">ИИ-помощник</h1><div class="panel"><div class="muted">ИИ-ПОМОЩНИК ISTIS</div><p style="font-size:14px;line-height:1.5;margin:9px 0 0;color:#dce7f7">Спроси об оценках, расписании, пропусках или любой учебной теме. ИИ учитывает сохранённые данные твоего дневника.</p><div class="mail-toolbar"><button class="mail-action secondary ai-prompt" data-prompt="Проанализируй мою успеваемость по предметам.">Анализ оценок</button><button class="mail-action secondary ai-prompt" data-prompt="Какие задания мне нужно выполнить в первую очередь?">Мои задания</button><button class="mail-action secondary ai-prompt" data-prompt="Составь план подготовки к учёбе на неделю по моему расписанию.">План на неделю</button></div></div><div class="panel"><div id="chatLog" class="chat-log"><div class="empty">Загружаем историю диалога…</div></div><form id="chatForm" class="chat-form"><textarea id="chatInput" class="chat-input" rows="1" maxlength="2500" placeholder="Напиши сообщение…"></textarea><button class="chat-send" id="chatSend" type="submit" aria-label="Отправить">↑</button></form><div class="chat-tools"><span class="chat-hint">Ответы ИИ могут содержать ошибки</span><button class="tool-btn" id="clearChat">Очистить диалог</button></div></div></section>
@@ -237,24 +307,30 @@ function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.to
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 function renderSchedule(){
-const days=(selectedScheduleGroup?groupScheduleDays:data.schedule||[]).filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(String(day.date||""))).slice().sort((a,b)=>a.date.localeCompare(b.date));
+const days=(selectedScheduleGroup?groupScheduleDays:data.schedule||[]).filter(day=>/^\\d{4}-\\d{2}-\\d{2}$/.test(String(day.date||""))).slice().sort((a,b)=>a.date.localeCompare(b.date));
 const weekMap=new Map();
 days.forEach(day=>{const date=new Date(day.date+"T00:00:00Z");const monday=new Date(date);monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));const key=monday.toISOString().slice(0,10);if(!weekMap.has(key))weekMap.set(key,[]);weekMap.get(key).push(day)});
 const weeks=[...weekMap.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
 const list=$("scheduleList"),label=$("scheduleWeekLabel"),count=$("scheduleWeekCount"),prev=$("schedulePrev"),next=$("scheduleNext");
-if(!weeks.length){label.textContent="Расписание не загружено";count.textContent="";list.innerHTML=selectedScheduleGroup?'<div class="empty">Для выбранной группы на ближайшие даты нет опубликованных записей.</div>':'<div class="empty">Сначала выбери свою учебную группу выше.</div>';prev.disabled=true;next.disabled=true;return}
+if(!weeks.length){label.textContent="Пока пусто";count.textContent="";list.innerHTML=selectedScheduleGroup?'<div class="schedule-empty"><div class="schedule-empty-icon">☁️</div><strong>На ближайшие дни пар нет</strong><span>Как только колледж опубликует расписание, оно появится здесь.</span></div>':'<div class="schedule-empty"><div class="schedule-empty-icon">🎒</div><strong>Сначала выбери свою группу</strong><span>Подберём расписание именно для тебя.</span></div>';prev.disabled=true;next.disabled=true;return}
 const today=localDateKey();let current=weeks.findIndex(([start,items])=>items.some(day=>day.date===today));if(current<0)current=weeks.findIndex(([start])=>start>=today);if(current<0)current=0;
 scheduleWeekIndex=Math.max(0,Math.min(weeks.length-1,scheduleWeekIndex));if(!renderSchedule.initialized){scheduleWeekIndex=current;renderSchedule.initialized=true}
 const [weekStart,weekDays]=weeks[scheduleWeekIndex];const startDate=new Date(weekStart+"T00:00:00Z"),endDate=new Date(startDate);endDate.setUTCDate(endDate.getUTCDate()+6);
 const fmt=d=>new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",timeZone:"UTC"}).format(d);label.textContent=fmt(startDate)+" — "+fmt(endDate);
-const total=weekDays.reduce((sum,day)=>sum+(day.lessons||[]).length,0);count.textContent=total+" "+(total===1?"пара":total>=2&&total<=4?"пары":"пар")+" за неделю";
+const total=weekDays.reduce((sum,day)=>sum+(day.lessons||[]).length,0);count.textContent=total+" "+(total===1?"пара":total>=2&&total<=4?"пары":"пар")+" · "+weekDays.length+" "+(weekDays.length===1?"учебный день":weekDays.length>=2&&weekDays.length<=4?"учебных дня":"учебных дней");
 prev.disabled=scheduleWeekIndex===0;next.disabled=scheduleWeekIndex===weeks.length-1;prev.style.opacity=prev.disabled?".35":"1";next.style.opacity=next.disabled?".35":"1";
 const weekdays=["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
-list.innerHTML=weekDays.map(day=>{const date=new Date(day.date+"T00:00:00Z"),lessons=(day.lessons||[]).slice().sort((a,b)=>String(a.startTime||"").localeCompare(String(b.startTime||"")));const isToday=day.date===today;return '<div style="padding:14px 0;border-bottom:1px solid #ffffff12"><div class="row" style="margin-bottom:9px"><div><div class="row-title" style="font-size:14px">'+weekdays[date.getUTCDay()]+'</div><div class="muted" style="margin-top:3px">'+esc(dateLabel(day.date))+'</div></div>'+(isToday?'<span class="pill" style="background:#294b7b;color:#dceaff">Сегодня</span>':'')+'</div>'+(lessons.length?lessons.map(lesson=>'<div style="display:flex;gap:12px;padding:10px 11px;margin-top:7px;border-radius:13px;background:#172438;border:1px solid #ffffff0a"><div style="min-width:66px"><div class="time">'+esc(lesson.startTime||"—")+'</div><div class="muted" style="margin-top:4px">'+esc(lesson.endTime||"") +'</div></div><div style="width:2px;border-radius:4px;background:#5488cf;flex:0 0 2px"></div><div style="min-width:0;flex:1"><div class="subject">'+esc(lesson.subject||"Занятие")+'</div><div class="room">'+(lesson.room?"Аудитория "+esc(lesson.room):"Аудитория не указана")+(lesson.number?" · пара "+esc(lesson.number):"")+'</div></div></div>').join(""):'<div class="muted" style="padding:8px 0">Занятий нет</div>')+'</div>'}).join("")||'<div class="empty">На эту неделю занятий нет</div>';
+const shortDays=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+list.innerHTML=weekDays.map(day=>{
+const date=new Date(day.date+"T00:00:00Z"),lessons=(day.lessons||[]).slice().sort((a,b)=>String(a.startTime||"").localeCompare(String(b.startTime||"")));
+const isToday=day.date===today,dayName=weekdays[date.getUTCDay()],dateNum=date.getUTCDate(),month=new Intl.DateTimeFormat("ru-RU",{month:"short",timeZone:"UTC"}).format(date).replace(".","");
+return '<article class="schedule-day-card'+(isToday?' is-today':'')+'"><div class="schedule-day-head"><div class="schedule-date-tile"><span>'+shortDays[date.getUTCDay()]+'</span><strong>'+dateNum+'</strong><small>'+month+'</small></div><div class="schedule-day-info"><strong>'+dayName+'</strong><span>'+dateLabel(day.date)+'</span></div><div class="schedule-day-total">'+lessons.length+' '+(lessons.length===1?'пара':lessons.length>=2&&lessons.length<=4?'пары':'пар')+'</div></div>'+(isToday?'<div class="schedule-today-label"><span></span> СЕГОДНЯ</div>':'')+(lessons.length?'<div class="schedule-lessons">'+lessons.map((lesson,index)=>'<div class="schedule-lesson"><div class="schedule-lesson-time"><strong>'+esc(lesson.startTime||"—")+'</strong><span>'+(lesson.endTime?esc(lesson.endTime):"до конца")+'</span></div><div class="schedule-lesson-marker"><span></span></div><div class="schedule-lesson-main"><div class="schedule-lesson-title">'+esc(lesson.subject||"Занятие")+'</div><div class="schedule-lesson-meta"><span class="schedule-room">⌖ '+(lesson.room?'Ауд. '+esc(lesson.room):'Аудитория не указана')+'</span>'+(lesson.number?'<span class="schedule-lesson-number">'+esc(lesson.number)+' пара</span>':'')+'</div></div></div>').join("")+'</div>':'<div class="schedule-no-lessons">☕ Свободный день. Можно выдохнуть!</div>')+'</article>';
+}).join("")||'<div class="schedule-empty">На эту неделю занятий нет</div>';
 }
+
 renderSchedule.initialized=false;
 $("schedulePrev").addEventListener("click",()=>{scheduleWeekIndex=Math.max(0,scheduleWeekIndex-1);renderSchedule()});
-$("scheduleNext").addEventListener("click",()=>{const weeks=new Set((data.schedule||[]).map(day=>{const d=new Date(day.date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}));scheduleWeekIndex=Math.min(scheduleWeekIndex+1,Math.max(0,weeks.size-1));renderSchedule()});
+$("scheduleNext").addEventListener("click",()=>{const weeks=new Set((selectedScheduleGroup?groupScheduleDays:data.schedule||[]).map(day=>{const d=new Date(day.date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}));scheduleWeekIndex=Math.min(scheduleWeekIndex+1,Math.max(0,weeks.size-1));renderSchedule()});
 function render(){
 const marks=data.marks||[],dots=data.dots||[],abs=data.absences||[],tasks=data.assignments||[],days=data.schedule||[];
 const avg=marks.map(x=>Number(x.mark)).filter(x=>Number.isFinite(x)&&x>0);$("average").textContent=avg.length?(avg.reduce((a,b)=>a+b,0)/avg.length).toFixed(2).replace(".",","):"—";

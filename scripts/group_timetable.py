@@ -52,6 +52,65 @@ def node_words(line: ET.Element) -> list[dict]:
     return result
 
 
+def bell_durations(bells: dict) -> list[int]:
+    durations = []
+    for value in bells.values():
+        try:
+            start_h, start_m = map(int, value["startTime"].split(":"))
+            end_h, end_m = map(int, value["endTime"].split(":"))
+            duration = (end_h * 60 + end_m) - (start_h * 60 + start_m)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if 0 < duration <= 120:
+            durations.append(duration)
+    return durations
+
+
+def is_shortened_bell_schedule(bells: dict) -> bool:
+    # Only classify from a complete-enough official bell table. A majority of
+    # periods must be shorter than the ordinary 45-minute lesson.
+    durations = bell_durations(bells)
+    return len(durations) >= 3 and sum(value < 45 for value in durations) / len(durations) >= 0.8
+
+
+def detect_day_status(all_text: str, daily_bells: dict) -> dict:
+    text = SPACE_RE.sub(" ", all_text.casefold().replace("ё", "е"))
+    cancelled = re.search(
+        r"(?:пары|занятия|учебны[йе]\s+день|обучение)\s+(?:полностью\s+)?"
+        r"(?:отменен[ыо]?|не\s+состоятся|не\s+проводятся)|"
+        r"(?:отменен[ыо]?|не\s+состоятся)\s+(?:все\s+)?(?:пары|занятия)",
+        text,
+    )
+    if cancelled:
+        return {"status": "cancelled", "statusSource": "official_notice",
+                "statusReason": "В официальном документе указана отмена занятий."}
+
+    shortened = re.search(
+        r"(?:сокращенн\w*|укороченн\w*)\s+(?:учебн\w*\s+)?"
+        r"(?:пары|занятия|расписание|звонки)|"
+        r"(?:пары|занятия|расписание|звонки)\s+(?:будут\s+)?"
+        r"(?:сокращенн\w*|укороченн\w*|сокращены|укорочены)",
+        text,
+    )
+    if shortened:
+        return {"status": "shortened", "statusSource": "official_notice",
+                "statusReason": "В официальном документе указаны сокращённые занятия."}
+
+    if is_shortened_bell_schedule(daily_bells):
+        return {"status": "shortened", "statusSource": "official_bell_schedule",
+                "statusReason": "Продолжительность занятий сокращена по официальному расписанию звонков."}
+
+    free_day = re.search(
+        r"(?:выходн\w+\s+день|неучебн\w+\s+день|"
+        r"занятий\s+не\s+будет|учебных\s+занятий\s+нет)",
+        text,
+    )
+    if free_day:
+        return {"status": "free", "statusSource": "official_notice",
+                "statusReason": "В официальном документе указано отсутствие занятий."}
+    return {"status": None, "statusSource": None, "statusReason": None}
+
+
 def parse_bells(pdf_path: Path) -> dict:
     proc = subprocess.run(
         ["pdftotext", "-bbox-layout", str(pdf_path), "-"],
@@ -85,6 +144,8 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str, fallback_bells: di
         end = f"{int(match.group(4)):02d}:{match.group(5)}"
         bells[str(lesson_no)] = {"startTime": start, "endTime": end}
 
+    daily_bells = dict(bells)
+    day_status = detect_day_status(all_text, daily_bells)
     bells = {**(fallback_bells or {}), **bells}
 
     groups: dict[str, list[dict]] = {}
@@ -187,13 +248,15 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str, fallback_bells: di
 
     for lessons in groups.values():
         lessons.sort(key=lambda item: item["number"])
-    if not groups or not any(groups.values()):
-        raise ValueError(f"No lesson rows could be extracted from {pdf_path.name}")
+    if (not groups or not any(groups.values())) and day_status["status"] not in {"cancelled", "free"}:
+        raise ValueError(f"No lesson rows or explicit no-class notice could be extracted from {pdf_path.name}")
 
     return {
         "date": date_key,
         "source": source_url,
         "bells": bells,
+        "hasOwnBellSchedule": bool(daily_bells),
+        **day_status,
         "groups": groups,
     }
 
@@ -250,14 +313,35 @@ def main() -> int:
     # Daily PDFs sometimes include the bell table and sometimes omit it.
     # Find a text-bearing daily document once, then apply those official times
     # to every date in this batch.
+    if not fallback_bells and args.fetch_days:
+        # Some current daily PDFs omit the bell table. Look back for the
+        # nearest official *ordinary* bell schedule, but never reuse a
+        # shortened-day timetable as the default for later dates.
+        today = dt.datetime.now(ZoneInfo("Asia/Yekaterinburg")).date()
+        for offset in range(1, 8):
+            previous_day = today - dt.timedelta(days=offset)
+            temp = Path("/tmp") / f"istis-bells-fallback-{previous_day.isoformat()}.pdf"
+            source = download_daily_pdf(previous_day, args.base_url, temp)
+            if not source:
+                continue
+            try:
+                candidate = parse_bells(temp)
+                if candidate and not is_shortened_bell_schedule(candidate):
+                    fallback_bells = candidate
+                    print(f"Using ordinary official bell schedule from {previous_day.isoformat()}.", file=sys.stderr)
+                    break
+            except Exception as error:
+                print(f"Could not read fallback bell times from {temp.name}: {error}", file=sys.stderr)
+
     if not fallback_bells:
         for _, pdf_path, _ in pdf_entries:
             try:
-                fallback_bells = parse_bells(pdf_path)
+                candidate = parse_bells(pdf_path)
+                if candidate and not is_shortened_bell_schedule(candidate):
+                    fallback_bells = candidate
+                    break
             except Exception as error:
                 print(f"Could not read bell times from {pdf_path.name}: {error}", file=sys.stderr)
-            if fallback_bells:
-                break
 
     days = {}
     for date_key, pdf_path, source in pdf_entries:

@@ -326,7 +326,14 @@ async function miniAppGroupSchedule(request, env) {
     const data = await fetchOfficialGroupSchedule(env);
     const today = chelyabinskDateKey();
     const dates = Object.keys(data.days).filter(date => date >= today).sort().slice(0, 21);
-    const schedule = selected ? dates.map(date => ({ date, lessons: (data.days[date]?.groups?.[selected.code] ?? []).map(lesson => ({ number: String(lesson.number ?? ""), startTime: String(lesson.startTime ?? ""), endTime: String(lesson.endTime ?? ""), subject: String(lesson.subject ?? ""), room: String(lesson.room ?? "") })) })) : [];
+    const schedule = selected ? dates.map(date => {
+      const day = data.days[date] ?? {};
+      const hasOfficialGroupEntry = Array.isArray(day.groups?.[selected.code]);
+      const rawLessons = hasOfficialGroupEntry ? day.groups[selected.code] : [];
+      const lessons = rawLessons.map(lesson => ({ number: String(lesson.number ?? ""), startTime: String(lesson.startTime ?? ""), endTime: String(lesson.endTime ?? ""), subject: String(lesson.subject ?? ""), room: String(lesson.room ?? "") }));
+      const status = day.status || (lessons.length ? "study" : hasOfficialGroupEntry ? "free" : "unknown");
+      return { date, status, statusSource: day.statusSource ?? null, statusReason: day.statusReason ?? null, hasOfficialGroupEntry, lessons };
+    }) : [];
     return json({ ok: true, groups: GROUPS.map(group => ({ code: group.code, course: group.course, specialty: group.specialty })), selectedGroup: selected ? { code: selected.code, course: selected.course, specialty: selected.specialty } : null, schedule, generatedAt: data.generatedAt ?? null });
   } catch (error) {
     console.error("Mini App group schedule error:", error?.message ?? "unknown error");

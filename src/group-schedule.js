@@ -1,5 +1,7 @@
 import { getGroup } from "./group-catalog.js";
 
+// Day status and lesson durations come from the official PDF-derived timetable data.
+
 const DEFAULT_DATA_URL = "https://raw.githubusercontent.com/Demonn1706/IstiS-DiaryBot/feature/group-timetables/data/group-schedule.json";
 const CHELYABINSK_OFFSET_HOURS = 5;
 
@@ -22,6 +24,15 @@ function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   })[char]);
+}
+
+function lessonDurationMinutes(lesson) {
+  const parse = value => {
+    const match = String(value ?? "").match(/^(\d{1,2}):(\d{2})$/);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+  };
+  const start = parse(lesson?.startTime), end = parse(lesson?.endTime);
+  return Number.isFinite(start) && Number.isFinite(end) && end > start ? end - start : null;
 }
 
 function formatDate(dateKey) {
@@ -82,15 +93,26 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
   } else {
     for (const date of dates) {
       const day = data.days[date];
-      const lessons = day?.groups?.[group.code] ?? [];
+      const hasOfficialGroupEntry = Array.isArray(day?.groups?.[group.code]);
+      const lessons = hasOfficialGroupEntry ? day.groups[group.code] : [];
+      const status = day?.status || (lessons.length ? "study" : hasOfficialGroupEntry ? "free" : "unknown");
+      const statusLabels = {
+        cancelled: "🔴 Пары отменены по официальному уведомлению.",
+        shortened: "🟡 Сокращённые пары по официальному расписанию.",
+        study: "🟢 Учебный день.",
+        free: "☕ Для этой группы в официальном расписании занятий нет.",
+        unknown: "⚪ Нет подтверждённых данных о занятиях для этой группы."
+      };
       lines.push("📆 <b>" + escapeHtml(formatDate(date)) + "</b>");
+      lines.push(statusLabels[status] || statusLabels.unknown);
       if (!lessons.length) {
-        lines.push("В официальном файле для этой группы нет отдельных записей о парах на эту дату (возможна практика или день без аудиторных занятий).");
+        if (status === "unknown") lines.push("В документе не найдена колонка этой группы; это не означает, что занятия отменены.");
       } else {
         for (const lesson of lessons) {
           const time = lesson.startTime ? lesson.startTime + (lesson.endTime ? "–" + lesson.endTime : "") + " · " : "";
           const room = lesson.room ? " · ауд. " + escapeHtml(lesson.room) : "";
-          lines.push("<b>" + escapeHtml(lesson.number) + ".</b> " + time + escapeHtml(lesson.subject) + room);
+          const shortenedTag = lessonDurationMinutes(lesson) !== null && lessonDurationMinutes(lesson) < 45 ? " · 🟡 сокращённая" : "";
+          lines.push("<b>" + escapeHtml(lesson.number) + ".</b> " + time + escapeHtml(lesson.subject) + room + shortenedTag);
         }
       }
       lines.push("");

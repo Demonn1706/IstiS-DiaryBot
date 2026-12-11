@@ -248,8 +248,8 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str, fallback_bells: di
 
     for lessons in groups.values():
         lessons.sort(key=lambda item: item["number"])
-    if not groups or not any(groups.values()):
-        raise ValueError(f"No lesson rows could be extracted from {pdf_path.name}")
+    if (not groups or not any(groups.values())) and day_status["status"] not in {"cancelled", "free"}:
+        raise ValueError(f"No lesson rows or explicit no-class notice could be extracted from {pdf_path.name}")
 
     return {
         "date": date_key,

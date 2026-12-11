@@ -81,7 +81,7 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
 
   const lines = [
     "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
-    "📅 <b>РАСПИСАНИЕ · МпК-" + group.code + "</b>",
+    "📅 <b>РАСПИСАНИЕ МпК-" + group.code + "</b>",
     "━━━━━━━━━━━━━━━━━━━━",
     "<i>" + escapeHtml(group.specialty) + " · " + group.course + " курс</i>",
     ""

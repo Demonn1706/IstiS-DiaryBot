@@ -829,12 +829,31 @@ async function handleJournalCallback(callback, env) {
 
 
 
+function getSubjectGradeStats(marks = []) {
+  const totals = new Map();
+  for (const item of marks) {
+    const subject = String(item?.subject ?? "").trim() || "Без предмета";
+    const value = Number(String(item?.mark ?? "").trim().replace(",", "."));
+    if (!Number.isFinite(value) || value < 1 || value > 5) continue;
+    const total = totals.get(subject) ?? { sum: 0, count: 0 };
+    total.sum += value;
+    total.count++;
+    totals.set(subject, total);
+  }
+  return [...totals.entries()]
+    .map(([subject, total]) => ({ subject, average: total.sum / total.count, count: total.count }))
+    .sort((a, b) => b.average - a.average || a.subject.localeCompare(b.subject, "ru"));
+}
+
 function buildMainMenuScreen(snapshot, isAdmin = false) {
   const marks = snapshot?.marks ?? [];
   const dots = snapshot?.dots ?? [];
   const absences = snapshot?.absences ?? [];
-  const values = marks.map(item => Number(String(item.mark ?? "").replace(",", "."))).filter(value => Number.isFinite(value) && value >= 1 && value <= 5);
-  const average = values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2) : "—";
+  const subjectStats = getSubjectGradeStats(marks);
+  const subjectSummary = subjectStats.length
+    ? subjectStats.slice(0, 4).map(row => "   • " + escapeHtml(row.subject) + ": <b>" + row.average.toFixed(2) + "</b>").join("\n") +
+      (subjectStats.length > 4 ? "\n   <i>Остальные предметы — в разделе «Успеваемость»</i>" : "")
+    : "   <i>Пока нет числовых оценок.</i>";
   const recent = [...marks].sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
   const lines = [
     "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
@@ -845,7 +864,8 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
     "",
     "🔹 <b>ТВОЯ УЧЁБА</b>",
     "┌ Оценок в истории: <b>" + marks.length + "</b>",
-    "├ Средний балл: <b>" + average + "</b>",
+    "├ Средний балл по предметам:",
+    subjectSummary,
     "├ Точек: <b>" + dots.length + "</b>",
     "└ Пропусков: <b>" + absences.length + "</b>",
     "",
@@ -1390,43 +1410,25 @@ function buildStatsText(snapshot) {
   const lessonsCount = (snapshot.schedule ?? []).reduce((sum, day) => sum + (day.lessons?.length ?? 0), 0);
   const todayKey = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0,10);
   const upcomingTasks = (snapshot.assignments ?? []).filter(item => item.dueDate && item.dueDate >= todayKey && item.mark === null).length;
-  const values = marks.map(item => Number(item.mark)).filter(Number.isFinite);
-  const average = values.length ? (values.reduce((sum,value)=>sum+value,0)/values.length).toFixed(2) : "нет данных";
-  const subjects = [...new Set(marks.map(item=>item.subject))].filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru"));
-  const rows = subjects.map(subject => {
-    const nums = marks.filter(item=>item.subject===subject).map(item=>Number(item.mark)).filter(Number.isFinite);
-    return { subject, average: nums.length ? nums.reduce((a,b)=>a+b,0)/nums.length : null, count: nums.length };
-  }).sort((a,b)=>(b.average??-1)-(a.average??-1));
-  const monthly = new Map();
-  for (const item of marks) {
-    const key = String(item.date ?? "").slice(0,7);
-    const value = Number(item.mark);
-    if (key.length !== 7 || key[4] !== "-" || !Number.isFinite(Number(key.slice(0, 4))) || !Number.isFinite(Number(key.slice(5, 7))) || !Number.isFinite(value)) continue;
-    const valuesForMonth = monthly.get(key) ?? [];
-    valuesForMonth.push(value);
-    monthly.set(key, valuesForMonth);
+  const rows = getSubjectGradeStats(marks);
+  const lines = [
+    "📊 <b>Успеваемость IstiS</b>",
+    "",
+    "📝 Оценок: <b>" + marks.length + "</b>",
+    "• Точек: " + dots.length,
+    "• Отметок посещаемости: " + absences.length,
+    "• Занятий в расписании (2 недели): " + lessonsCount,
+    "• Предстоящих заданий без оценки: " + upcomingTasks,
+    "",
+    "<b>Средний балл по каждому предмету:</b>"
+  ];
+  for (const row of rows.slice(0, 40)) {
+    lines.push("• " + escapeHtml(row.subject) + ": <b>" + row.average.toFixed(2) + "</b> (" + row.count + " оценок)");
   }
-  const nowKey = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0,10);
-  const sevenDaysAgo = new Date(Date.now() + 5 * 60 * 60 * 1000 - 7 * 86400000).toISOString().slice(0,10);
-  const fourteenDaysAgo = new Date(Date.now() + 5 * 60 * 60 * 1000 - 14 * 86400000).toISOString().slice(0,10);
-  const recentValues = marks.filter(item=>item.date>=sevenDaysAgo&&item.date<=nowKey).map(item=>Number(item.mark)).filter(Number.isFinite);
-  const previousValues = marks.filter(item=>item.date>=fourteenDaysAgo&&item.date<sevenDaysAgo).map(item=>Number(item.mark)).filter(Number.isFinite);
-  const recentAverage = recentValues.length ? recentValues.reduce((a,b)=>a+b,0)/recentValues.length : null;
-  const previousAverage = previousValues.length ? previousValues.reduce((a,b)=>a+b,0)/previousValues.length : null;
-  const comparison = recentAverage===null ? "недостаточно данных" : previousAverage===null ? "нет данных за предыдущую неделю" : (recentAverage-previousAverage>=0?"+":"")+(recentAverage-previousAverage).toFixed(2)+" к прошлой неделе";
-  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Средний балл: <b>" + average + "</b>","Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"Занятий в расписании (2 недели): " + lessonsCount,"Предстоящих заданий без оценки: " + upcomingTasks,"","<b>Сравнение с прошлой неделей:</b>","За 7 дней: "+(recentAverage===null?"нет оценок":recentAverage.toFixed(2))+" ("+recentValues.length+" оценок)","За предыдущие 7 дней: "+(previousAverage===null?"нет оценок":previousAverage.toFixed(2)),"Изменение: <b>"+comparison+"</b>",""];
-  if (monthly.size) {
-    lines.push("<b>Динамика среднего балла:</b>");
-    for (const [month, monthValues] of [...monthly.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-6)) {
-      const monthAverage = monthValues.reduce((sum,value)=>sum+value,0)/monthValues.length;
-      lines.push(month.slice(5) + "  " + "▰".repeat(Math.max(1,Math.round(monthAverage*2))) + " " + monthAverage.toFixed(2));
-    }
-  }
-  lines.push("", "<b>По предметам:</b>");
-  for (const row of rows.slice(0,25)) lines.push("• " + escapeHtml(row.subject) + ": " + (row.average === null ? "нет оценок" : row.average.toFixed(2)) + " (" + row.count + ")");
-  if (!rows.length) lines.push("Пока нет оценок для расчёта.");
-  lines.push("","<i>Расчёт сделан по оценкам, которые присутствуют в сохранённом отчёте NetCity.</i>");
-  return lines.join("\n");
+  if (!rows.length) lines.push("Пока нет числовых оценок для расчёта.");
+  if (rows.length > 40) lines.push("<i>Показаны первые 40 предметов.</i>");
+  lines.push("", "<i>Расчёт сделан по всем числовым оценкам, которые присутствуют в сохранённом отчёте NetCity. Точки и пропуски не учитываются.</i>");
+  return lines.join("\n").slice(0, 3900);
 }
 
 function csvCell(value) {

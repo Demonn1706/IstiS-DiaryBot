@@ -24,6 +24,15 @@ function escapeHtml(value) {
   })[char]);
 }
 
+function lessonDurationMinutes(lesson) {
+  const parse = value => {
+    const match = String(value ?? "").match(/^(\\d{1,2}):(\\d{2})$/);
+    return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+  };
+  const start = parse(lesson?.startTime), end = parse(lesson?.endTime);
+  return Number.isFinite(start) && Number.isFinite(end) && end > start ? end - start : null;
+}
+
 function formatDate(dateKey) {
   const [year, month, day] = dateKey.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -100,7 +109,8 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
         for (const lesson of lessons) {
           const time = lesson.startTime ? lesson.startTime + (lesson.endTime ? "–" + lesson.endTime : "") + " · " : "";
           const room = lesson.room ? " · ауд. " + escapeHtml(lesson.room) : "";
-          lines.push("<b>" + escapeHtml(lesson.number) + ".</b> " + time + escapeHtml(lesson.subject) + room);
+          const shortenedTag = lessonDurationMinutes(lesson) !== null && lessonDurationMinutes(lesson) < 45 ? " · 🟡 сокращённая" : "";
+          lines.push("<b>" + escapeHtml(lesson.number) + ".</b> " + time + escapeHtml(lesson.subject) + room + shortenedTag);
         }
       }
       lines.push("");

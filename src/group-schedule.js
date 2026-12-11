@@ -26,7 +26,7 @@ function escapeHtml(value) {
 
 function lessonDurationMinutes(lesson) {
   const parse = value => {
-    const match = String(value ?? "").match(/^(\\d{1,2}):(\\d{2})$/);
+    const match = String(value ?? "").match(/^(\d{1,2}):(\d{2})$/);
     return match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
   };
   const start = parse(lesson?.startTime), end = parse(lesson?.endTime);

@@ -837,18 +837,22 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
   const average = values.length ? (values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(2) : "—";
   const recent = [...marks].sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
   const lines = [
-    "◆ <b>ISTIS</b>  <i>· ЛИЧНЫЙ КАБИНЕТ</i>",
-    "━━━━━━━━━━━━━━━━━━",
+    "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
+    "<i>ТВОЙ УЧЕБНЫЙ ЦЕНТР</i>",
+    "━━━━━━━━━━━━━━━━━━━━",
     "",
-    "Добро пожаловать в учебный центр.",
+    "Добро пожаловать! Рад видеть тебя 👋",
     "",
-    "📊 <b>ТВОЯ УЧЁБА</b>",
-    "Оценок в истории: <b>" + marks.length + "</b>",
-    "Средний балл: <b>" + average + "</b>",
-    "Точек: <b>" + dots.length + "</b>  ·  Пропусков: <b>" + absences.length + "</b>",
-    recent ? "Последняя оценка: <b>" + escapeHtml(recent.mark) + "</b> · " + escapeHtml(recent.subject) : "Новых оценок в сохранённой истории пока нет.",
+    "🔹 <b>ТВОЯ УЧЁБА</b>",
+    "┌ Оценок в истории: <b>" + marks.length + "</b>",
+    "├ Средний балл: <b>" + average + "</b>",
+    "├ Точек: <b>" + dots.length + "</b>",
+    "└ Пропусков: <b>" + absences.length + "</b>",
     "",
-    "Выбери нужный раздел кнопками ниже."
+    recent ? "📝 <b>Последняя оценка</b>\n" + escapeHtml(recent.mark) + " · " + escapeHtml(recent.subject) : "📝 <i>Новых оценок в сохранённой истории пока нет.</i>",
+    "",
+    "━━━━━━━━━━━━━━━━━━━━",
+    "<i>Выбери раздел — всё самое важное под рукой.</i>"
   ];
   const keyboard = [
     [{text:"🗓 Мой день",callback_data:"m|today"},{text:"📅 Расписание",callback_data:"m|schedule"}],
@@ -862,7 +866,7 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
     [{text:"📢 Канал обновлений ISTIS",url:"https://t.me/ISTISUpdates"}]
   ];
   if (isAdmin) keyboard.push([{text:"🛠 Панель администратора",callback_data:"m|admin"},{text:"📨 Обращения",callback_data:"m|tickets"}]);
-  return {text:lines.join("\n"),reply_markup:{inline_keyboard:keyboard}};
+  return {text:lines.join("\n"),parse_mode:"HTML",reply_markup:{inline_keyboard:keyboard}};
 }
 
 async function buildPlannerScreen(env, userId, snapshot) {
@@ -1219,17 +1223,22 @@ function buildScheduleText(snapshot, mode = "week") {
   const selected = /^\d{4}-\d{2}-\d{2}$/.test(mode);
   const filtered = schedule.filter(day => selected ? day.date === mode : mode === "today" ? day.date === todayKey : mode === "tomorrow" ? day.date === tomorrowKey : day.date >= weekStartKey && day.date <= weekEndKey);
   const weekday = ["воскресенье","понедельник","вторник","среда","четверг","пятница","суббота"];
-  const lines = [selected ? "🗓 <b>РАСПИСАНИЕ НА ДЕНЬ</b>" : "📅 <b>РАСПИСАНИЕ НА НЕДЕЛЮ</b>", "━━━━━━━━━━━━━━━━━━", ""];
+  const lines = [
+    "🔷 <b>ISTIS</b> <i>· РАСПИСАНИЕ</i>",
+    selected ? "🗓 <b>ТВОЙ УЧЕБНЫЙ ДЕНЬ</b>" : "📅 <b>ТВОЯ УЧЕБНАЯ НЕДЕЛЯ</b>",
+    "━━━━━━━━━━━━━━━━━━━━",
+    ""
+  ];
   if (snapshot?.scheduleError) lines.push("⚠️ <i>Показана последняя сохранённая версия расписания.</i>", "");
   if (!filtered.length) return lines.join("\n") + "На выбранную дату занятий нет.";
   for (const day of filtered) {
     const [year,month,date] = day.date.split("-");
     const dayName = weekday[new Date(day.date + "T12:00:00Z").getUTCDay()];
-    lines.push("📍 <b>" + dayName.toUpperCase() + " · " + date + "." + month + "." + year + "</b>");
+    lines.push("🔹 <b>" + dayName.toUpperCase() + " · " + date + "." + month + "." + year + "</b>");
     if (!day.lessons?.length) lines.push("   · Пар нет");
     for (const [index,lesson] of (day.lessons ?? []).entries()) {
       const time = lesson.startTime ? lesson.startTime + (lesson.endTime ? "–" + lesson.endTime : "") : (lesson.number ? "Пара " + lesson.number : "Время не указано");
-      lines.push("<b>" + (index+1) + ".</b> <code>" + escapeHtml(time) + "</code>");
+      lines.push("   <code>" + escapeHtml(time) + "</code>  <b>· " + (index+1) + " пара</b>");
       lines.push("   " + escapeHtml(lesson.subject || "Предмет не указан"));
       if (lesson.room) lines.push("   <i>Аудитория " + escapeHtml(lesson.room) + "</i>");
       for (const task of lesson.assignments ?? []) lines.push("   ↳ " + escapeHtml(task.title));

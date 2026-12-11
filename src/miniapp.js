@@ -250,6 +250,157 @@ input,select,textarea{accent-color:#78aaff}
 @keyframes scheduleRise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:370px){.schedule-week-card{padding:13px 10px}.schedule-day-card{padding:11px 9px}.schedule-lesson{grid-template-columns:58px 8px minmax(0,1fr);gap:7px}.schedule-day-total{font-size:9px;padding:5px 6px}}
 @media(prefers-reduced-motion:reduce){.schedule-day-card{animation:none}}
+
+/* Premium Blue design system — visual-only refresh across every Mini App screen */
+:root{
+ --bg:#070d19;--panel:#101b2d;--panel2:#14233a;--line:#263c5c;
+ --text:#f4f8ff;--muted:#91a4c0;--blue:#8bbcff;--blue2:#397fe0;
+ --surface:rgba(17,29,48,.94);--surface-raised:#192b45;
+ --stroke:rgba(145,184,239,.16);--stroke-strong:rgba(132,181,249,.34);
+ --radius-card:22px;--radius-control:15px;--shadow-soft:0 16px 38px rgba(0,0,0,.26);
+}
+html,body{background-color:var(--bg);color:var(--text)}
+body{
+ background-image:
+ radial-gradient(ellipse at 92% -8%,rgba(55,117,205,.27),transparent 36%),
+ radial-gradient(ellipse at -12% 48%,rgba(37,82,151,.17),transparent 42%),
+ linear-gradient(180deg,#0b1527 0%,#070d19 62%,#080f1c 100%);
+}
+.app{max-width:780px;padding-top:max(22px,env(safe-area-inset-top));padding-bottom:34px}
+.top{margin-bottom:28px}
+.logo{width:46px;height:46px;border-radius:16px;background:linear-gradient(145deg,#4b8ee9,#18345c 76%);border:1px solid rgba(174,209,255,.42);box-shadow:0 9px 28px rgba(19,68,135,.35),inset 0 1px rgba(255,255,255,.3)}
+.wordmark{font-size:15px;letter-spacing:.25em}
+.sub{color:#91acd1;font-weight:700;letter-spacing:.19em}
+.avatar{background:linear-gradient(145deg,#284a78,#14243b);border:1px solid rgba(143,190,255,.34);color:#e2efff;box-shadow:inset 0 1px rgba(255,255,255,.12)}
+.heading{font-size:clamp(28px,7vw,35px);line-height:1.1;letter-spacing:-.055em}
+.greeting,.schedule-eyebrow{color:#8fbaff;font-weight:800;letter-spacing:.16em}
+.hero{
+ border-radius:27px;padding:24px;
+ background:linear-gradient(132deg,rgba(42,91,157,.98),rgba(24,52,91,.98) 56%,rgba(15,31,54,.99));
+ border:1px solid rgba(155,198,255,.3);
+ box-shadow:0 20px 48px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.17);
+}
+.hero-label{color:#c9e0ff;font-weight:800;letter-spacing:.17em}
+.hero-main{font-size:clamp(22px,5.7vw,27px);line-height:1.18}
+.hero-meta{color:#c0d5f1;line-height:1.5}
+.pill{background:rgba(7,20,39,.32);border-color:rgba(204,226,255,.2);color:#e4f0ff;font-weight:700}
+.section-head{margin:27px 2px 13px}
+.section-title{font-size:16px;font-weight:780;letter-spacing:-.02em}
+.section-link,.back,.tool-btn{color:#91bdff;font-weight:700}
+.grid{gap:10px}
+.stat,.panel,.quick-card,.schedule-group-card,.schedule-week-card,.schedule-day-card{
+ border:1px solid var(--stroke);
+ box-shadow:0 12px 30px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035);
+}
+.stat{border-radius:19px;background:linear-gradient(155deg,#192b45,#101b2d);padding:15px 13px}
+.stat:before{background:linear-gradient(90deg,transparent,rgba(145,191,255,.5),transparent)}
+.stat-label{color:#a5b8d2;font-weight:700}
+.stat-value{color:#f4f8ff;font-size:26px}
+.stat-note{color:#8299b8}
+.panel{padding:17px;border-radius:22px;background:linear-gradient(155deg,rgba(21,37,60,.97),rgba(13,24,41,.98))}
+.quick{gap:10px}
+.quick-card{border-radius:19px;min-height:74px;padding:14px;background:linear-gradient(145deg,#1a2e4b,#111f34);text-align:left}
+.quick-icon{background:linear-gradient(145deg,#356db2,#1b3559);border:1px solid rgba(157,198,255,.2);color:#d8eaff}
+.quick-title{font-size:13px;font-weight:750}
+.quick-sub{color:#91a7c5}
+.lesson,.item,.notice-row,.setting-row{border-color:rgba(157,187,229,.11)}
+.time{color:#9bc5ff}
+.subject,.item-subject,.notice-title,.row-title{color:#f0f6ff}
+.muted,.item-date,.room{color:#91a4c0}
+.grade{background:linear-gradient(145deg,#1d5848,#16392f);color:#9af0c8;border:1px solid rgba(131,232,189,.2)}
+.grade.low{background:linear-gradient(145deg,#633542,#3b202b);color:#ffb5c0}
+.tabs{background:rgba(7,14,26,.96);border-top:1px solid rgba(143,184,241,.19);box-shadow:0 -14px 40px rgba(0,0,0,.38);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%)}
+.tab{color:#7186a4;border-radius:14px}
+.tab.active{color:#d5e8ff;background:linear-gradient(180deg,rgba(62,117,188,.32),rgba(30,58,94,.48));box-shadow:inset 0 1px rgba(190,218,255,.16)}
+.tab.active:after{background:#91c0ff;box-shadow:0 0 12px rgba(105,169,255,.8)}
+.refresh-btn,.calendar-nav{background:linear-gradient(145deg,#203b60,#142842);border:1px solid rgba(146,190,249,.2);color:#c5ddff}
+.screen.active{animation:premiumScreenIn .24s ease-out both}
+@keyframes premiumScreenIn{from{opacity:.7;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.empty{border:1px dashed rgba(139,181,240,.2);border-radius:17px;background:rgba(13,25,43,.48);color:#9aadc7}
+.error{background:rgba(91,39,52,.52);border:1px solid rgba(255,135,157,.28);color:#ffd2da;border-radius:16px}
+.loader{background:#1b2e49}
+.loader:after{background:linear-gradient(90deg,#397fe0,#a8d0ff,#397fe0)}
+.mail-folders{gap:7px}
+.mail-folder{border:1px solid var(--stroke);border-radius:14px;background:#172942;color:#9eb4d2;font-weight:700}
+.mail-folder.active{background:linear-gradient(145deg,#315f9b,#1d3b64);border-color:rgba(155,198,255,.38);color:#f0f7ff}
+.mail-row{border-color:rgba(157,187,229,.11)}
+.mail-dot,.notice-new{background:#78b2ff;box-shadow:0 0 10px rgba(105,169,255,.45)}
+.mail-attachment{background:linear-gradient(145deg,#1b304d,#13243b);border:1px solid var(--stroke);border-radius:16px}
+.mail-action,.chat-send{background:linear-gradient(145deg,#5595ee,#2866bb);border:1px solid rgba(180,213,255,.28);color:#fff;border-radius:14px;min-height:43px;box-shadow:0 7px 18px rgba(28,85,157,.22)}
+.mail-action.secondary{background:linear-gradient(145deg,#203a5d,#172a44);border:1px solid var(--stroke);color:#c7ddfa}
+.mail-field,.chat-input{background:#0b1729;border:1px solid rgba(135,174,230,.25);border-radius:15px;color:#f4f8ff}
+.mail-field:focus,.chat-input:focus{border-color:#79adf3;box-shadow:0 0 0 3px rgba(95,154,231,.18)}
+.mail-field::placeholder,.chat-input::placeholder{color:#7187a6}
+.bubble.assistant{background:linear-gradient(145deg,#1b304d,#15263e);border:1px solid var(--stroke)}
+.bubble.user{background:linear-gradient(145deg,#397bc6,#24548e);border:1px solid rgba(171,209,255,.24)}
+.calendar-day{background:linear-gradient(145deg,#1a2d49,#13233a);border:1px solid rgba(145,184,239,.1);color:#e4efff;border-radius:13px}
+.calendar-day.today{border-color:#8bbcff;box-shadow:inset 0 0 0 1px rgba(139,188,255,.2)}
+.calendar-day.selected{background:linear-gradient(145deg,#4a8cdd,#2b5f9e);border-color:#a6ceff;color:white}
+.calendar-detail{border-color:rgba(157,187,229,.14)}
+.notice-icon{background:linear-gradient(145deg,#315f99,#1c3556);border:1px solid rgba(157,198,255,.18);color:#d7eaff}
+.switch{background:#354a66}
+.switch:checked{background:#397fe0}
+.file-pick{background:#132640;border-color:#527fb6;color:#c5ddff;border-radius:15px}
+.profile-value{color:#e5f0ff}
+.save-status{color:#83e5b7}
+.toast{background:rgba(17,32,53,.98);border-color:rgba(145,184,239,.26);box-shadow:0 16px 40px rgba(0,0,0,.42)}
+.schedule-heading-icon{background:linear-gradient(145deg,#397bc7,#1b3558);border:1px solid rgba(164,205,255,.32);box-shadow:0 10px 26px rgba(15,60,117,.32)}
+.schedule-group-card,.schedule-week-card{background:linear-gradient(145deg,#182c48,#101d31);border-color:var(--stroke);border-radius:22px}
+.schedule-group-icon{background:linear-gradient(145deg,#356cae,#1b3559);border:1px solid rgba(160,199,255,.18)}
+.schedule-group-select{background:#0c192c;border-color:#3a5a83;color:#edf5ff}
+.schedule-week-arrows .calendar-nav{background:linear-gradient(145deg,#284d7a,#183250);border-color:rgba(151,192,249,.2)}
+.schedule-day-card{background:linear-gradient(145deg,#192e4b,#122139);border-color:rgba(145,184,239,.14);border-radius:19px}
+.schedule-day-card.is-today{background:linear-gradient(145deg,#203e65,#152b49);border-color:rgba(119,176,248,.55);box-shadow:0 10px 26px rgba(9,30,57,.3),inset 0 1px rgba(190,219,255,.08)}
+.schedule-date-tile{background:linear-gradient(145deg,#294b75,#1b3454);color:#d2e5ff}
+.is-today .schedule-date-tile{background:linear-gradient(145deg,#5798e9,#2f68ad)}
+.schedule-day-info span,.schedule-week-count{color:#9bb0cd}
+.schedule-day-total{background:rgba(112,157,216,.1);border-color:rgba(145,184,239,.16);color:#d0e3ff}
+.schedule-lesson{border-color:rgba(157,187,229,.12)}
+.schedule-lesson-time strong{color:#a8ceff}
+.schedule-lesson-time span{color:#8da3c2}
+.schedule-lesson-marker:before{background:linear-gradient(#8bbcff,#376ca9)}
+.schedule-lesson-marker span{background:#a4ceff;box-shadow:0 0 0 3px rgba(164,206,255,.17)}
+.schedule-lesson-title{color:#f1f7ff}
+.schedule-room,.schedule-lesson-number{background:rgba(125,166,220,.1);border-color:rgba(145,184,239,.14);color:#b9d1f2}
+.schedule-lesson-number{color:#a9ceff}
+.schedule-no-lessons{background:rgba(126,161,207,.08);color:#a4b7d1}
+.schedule-empty{color:#9aafcc}
+.schedule-empty strong{color:#edf5ff}
+.schedule-source-note{color:#8198b8}
+.schedule-source-note span{color:#9cc6ff}
+.schedule-day-status.is-study{color:#9be9c2;background:rgba(42,132,91,.2);border-color:rgba(105,214,165,.35)}
+.schedule-day-status.is-short{color:#f4d18e;background:rgba(155,111,43,.2);border-color:rgba(229,189,117,.35)}
+.schedule-day-status.is-cancelled{color:#ffb0bd;background:rgba(151,54,73,.2);border-color:rgba(255,127,142,.35)}
+.schedule-day-status.is-free{color:#c0cde0;background:rgba(130,153,184,.1)}
+.schedule-day-status.is-unknown{color:#bdcbe0;background:rgba(130,153,184,.08)}
+button{transition:transform .16s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+button:active{transform:scale(.975)}
+button:disabled{opacity:.48;transform:none!important}
+:focus-visible{outline:2px solid #9bc5ff;outline-offset:3px}
+@media(hover:hover){
+ .panel:hover,.stat:hover,.schedule-day-card:hover{border-color:rgba(145,190,250,.28)}
+ .quick-card:hover{transform:translateY(-2px);border-color:rgba(145,190,250,.34)}
+ .mail-folder:hover,.calendar-day:not(.muted-day):hover{background:#24446c}
+}
+@media(max-width:370px){
+ .app{padding-left:12px;padding-right:12px}
+ .tab{font-size:8px}
+ .tab .ico{font-size:16px}
+ .panel{padding:14px}
+ .hero{padding:20px}
+}
+@media(min-width:600px){
+ .app{padding-left:28px;padding-right:28px}
+ .quick{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:900px){
+ .tabs{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#0b1423!important}
+ .hero{box-shadow:0 10px 26px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.12)!important}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+
 </style></head>
 <body><main class="app">
 <header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник">↻</button><div class="avatar" id="avatar">I</div></div></header>

@@ -82,10 +82,20 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
   } else {
     for (const date of dates) {
       const day = data.days[date];
-      const lessons = day?.groups?.[group.code] ?? [];
+      const hasOfficialGroupEntry = Array.isArray(day?.groups?.[group.code]);
+      const lessons = hasOfficialGroupEntry ? day.groups[group.code] : [];
+      const status = day?.status || (lessons.length ? "study" : hasOfficialGroupEntry ? "free" : "unknown");
+      const statusLabels = {
+        cancelled: "🔴 Пары отменены по официальному уведомлению.",
+        shortened: "🟡 Сокращённые пары по официальному расписанию.",
+        study: "🟢 Учебный день.",
+        free: "☕ Для этой группы в официальном расписании занятий нет.",
+        unknown: "⚪ Нет подтверждённых данных о занятиях для этой группы."
+      };
       lines.push("📆 <b>" + escapeHtml(formatDate(date)) + "</b>");
+      lines.push(statusLabels[status] || statusLabels.unknown);
       if (!lessons.length) {
-        lines.push("В официальном файле для этой группы нет отдельных записей о парах на эту дату (возможна практика или день без аудиторных занятий).");
+        if (status === "unknown") lines.push("В документе не найдена колонка этой группы; это не означает, что занятия отменены.");
       } else {
         for (const lesson of lessons) {
           const time = lesson.startTime ? lesson.startTime + (lesson.endTime ? "–" + lesson.endTime : "") + " · " : "";

@@ -17,6 +17,11 @@ class OfficialDayStatusTests(unittest.TestCase):
         self.assertEqual(result["status"], "shortened")
         self.assertEqual(result["statusSource"], "official_notice")
 
+    def test_shortened_pairs_verb_notice(self):
+        result = detect_day_status("Сегодня пары сокращены", {})
+        self.assertEqual(result["status"], "shortened")
+        self.assertEqual(result["statusSource"], "official_notice")
+
     def test_shortened_day_detected_from_official_bell_times(self):
         bells = {
             "1": {"startTime": "08:30", "endTime": "09:00"},

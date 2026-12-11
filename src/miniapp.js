@@ -222,6 +222,7 @@ input,select,textarea{accent-color:#78aaff}
 .schedule-day-status.is-short{color:#f0ca82;background:#6a4b2038;border-color:#e5bd7555}
 .schedule-day-status.is-cancelled{color:#ff9daa;background:#642d3738;border-color:#ff879355}
 .schedule-day-status.is-free{color:#aab8ca;background:#ffffff08;border-color:#ffffff12}
+.schedule-day-status.is-unknown{color:#b4bfd0;background:#ffffff06;border-color:#ffffff0b}
 
 .schedule-today-label{display:flex;align-items:center;gap:6px;margin:11px 0 0 59px;font-size:9px;font-weight:850;letter-spacing:.13em;color:#9fc4ff}
 .schedule-today-label span{width:6px;height:6px;border-radius:50%;background:#79b2ff;box-shadow:0 0 9px #79b2ff}
@@ -329,14 +330,20 @@ const weekdays=["Воскресенье","Понедельник","Вторни�
 const shortDays=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
 const truthyFlag=value=>value===true||value===1||/^(true|yes|1|да)$/i.test(String(value??"").trim());
 const statusForDay=(day,lessons)=>{
- const dayText=[day.status,day.note,day.comment,day.description].filter(Boolean).join(" ");
+ const source=String(day.status||"").toLowerCase();
+ if(source==="cancelled")return {label:"🔴 Пары отменены",kind:"is-cancelled"};
+ if(source==="shortened")return {label:"🟡 Сокращённые пары",kind:"is-short"};
+ if(source==="free")return {label:"☕ Занятий нет",kind:"is-free"};
+ if(source==="study")return {label:"🟢 Учимся",kind:"is-study"};
+ const dayText=[day.note,day.comment,day.description,day.statusReason].filter(Boolean).join(" ");
  const lessonText=lessons.map(x=>[x.status,x.note,x.comment,x.subject].filter(Boolean).join(" ")).join(" ");
  const cancelled=truthyFlag(day.cancelled??day.isCancelled??day.lessonsCancelled??day.classesCancelled)||/пары\s+(отменены|не состоятся)|занятия\s+отменены|учебный день отменён/i.test(dayText);
  if(cancelled)return {label:"🔴 Пары отменены",kind:"is-cancelled"};
  const shortened=truthyFlag(day.shortened??day.isShortened??day.shortDay??day.reducedLessons)||lessons.some(x=>truthyFlag(x.shortened??x.isShortened??x.reduced))||/сокращ[её]нн(ые|ый)\s+(пары|занятия)|укороченн(ые|ый)\s+(пары|занятия)/i.test(dayText+" "+lessonText);
  if(shortened)return {label:"🟡 Сокращённые пары",kind:"is-short"};
  if(lessons.length)return {label:"🟢 Учимся",kind:"is-study"};
- return {label:"☕ Занятий нет",kind:"is-free"};
+ if(day.hasOfficialGroupEntry===true)return {label:"☕ Занятий нет",kind:"is-free"};
+ return {label:"⚪ Нет подтверждённых данных",kind:"is-unknown"};
 };
 list.innerHTML=weekDays.map(day=>{
 const date=new Date(day.date+"T00:00:00Z"),lessons=(day.lessons||[]).slice().sort((a,b)=>String(a.startTime||"").localeCompare(String(b.startTime||"")));

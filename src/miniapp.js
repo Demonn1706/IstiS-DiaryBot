@@ -217,6 +217,12 @@ input,select,textarea{accent-color:#78aaff}
 .schedule-day-info strong{display:block;font-size:14px;font-weight:780}
 .schedule-day-info span{display:block;font-size:10px;color:#91a2ba;margin-top:5px}
 .schedule-day-total{font-size:10px;color:#b8c9e2;background:#ffffff0a;border:1px solid #ffffff0c;padding:6px 8px;border-radius:999px;white-space:nowrap}
+.schedule-day-status{display:inline-flex;align-items:center;gap:5px;width:max-content;max-width:100%;margin:8px 0 0 59px;padding:5px 8px;border-radius:999px;font-size:9px;font-weight:800;letter-spacing:.02em;border:1px solid #ffffff12;background:#ffffff09;color:#c5d5eb}
+.schedule-day-status.is-study{color:#8ee0b6;background:#28564035;border-color:#70d5a044}
+.schedule-day-status.is-short{color:#f0ca82;background:#6a4b2038;border-color:#e5bd7555}
+.schedule-day-status.is-cancelled{color:#ff9daa;background:#642d3738;border-color:#ff879355}
+.schedule-day-status.is-free{color:#aab8ca;background:#ffffff08;border-color:#ffffff12}
+
 .schedule-today-label{display:flex;align-items:center;gap:6px;margin:11px 0 0 59px;font-size:9px;font-weight:850;letter-spacing:.13em;color:#9fc4ff}
 .schedule-today-label span{width:6px;height:6px;border-radius:50%;background:#79b2ff;box-shadow:0 0 9px #79b2ff}
 .schedule-lessons{margin-top:11px}
@@ -321,10 +327,21 @@ const total=weekDays.reduce((sum,day)=>sum+(day.lessons||[]).length,0);count.tex
 prev.disabled=scheduleWeekIndex===0;next.disabled=scheduleWeekIndex===weeks.length-1;prev.style.opacity=prev.disabled?".35":"1";next.style.opacity=next.disabled?".35":"1";
 const weekdays=["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
 const shortDays=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
+const truthyFlag=value=>value===true||value===1||/^(true|yes|1|да)$/i.test(String(value??"").trim());
+const statusForDay=(day,lessons)=>{
+ const dayText=[day.status,day.note,day.comment,day.description].filter(Boolean).join(" ");
+ const lessonText=lessons.map(x=>[x.status,x.note,x.comment,x.subject].filter(Boolean).join(" ")).join(" ");
+ const cancelled=truthyFlag(day.cancelled??day.isCancelled??day.lessonsCancelled??day.classesCancelled)||/пары\s+(отменены|не состоятся)|занятия\s+отменены|учебный день отменён/i.test(dayText);
+ if(cancelled)return {label:"🔴 Пары отменены",kind:"is-cancelled"};
+ const shortened=truthyFlag(day.shortened??day.isShortened??day.shortDay??day.reducedLessons)||lessons.some(x=>truthyFlag(x.shortened??x.isShortened??x.reduced))||/сокращ[её]нн(ые|ый)\s+(пары|занятия)|укороченн(ые|ый)\s+(пары|занятия)/i.test(dayText+" "+lessonText);
+ if(shortened)return {label:"🟡 Сокращённые пары",kind:"is-short"};
+ if(lessons.length)return {label:"🟢 Учимся",kind:"is-study"};
+ return {label:"☕ Занятий нет",kind:"is-free"};
+};
 list.innerHTML=weekDays.map(day=>{
 const date=new Date(day.date+"T00:00:00Z"),lessons=(day.lessons||[]).slice().sort((a,b)=>String(a.startTime||"").localeCompare(String(b.startTime||"")));
-const isToday=day.date===today,dayName=weekdays[date.getUTCDay()],dateNum=date.getUTCDate(),month=new Intl.DateTimeFormat("ru-RU",{month:"short",timeZone:"UTC"}).format(date).replace(".","");
-return '<article class="schedule-day-card'+(isToday?' is-today':'')+'"><div class="schedule-day-head"><div class="schedule-date-tile"><span>'+shortDays[date.getUTCDay()]+'</span><strong>'+dateNum+'</strong><small>'+month+'</small></div><div class="schedule-day-info"><strong>'+dayName+'</strong><span>'+dateLabel(day.date)+'</span></div><div class="schedule-day-total">'+lessons.length+' '+(lessons.length===1?'пара':lessons.length>=2&&lessons.length<=4?'пары':'пар')+'</div></div>'+(isToday?'<div class="schedule-today-label"><span></span> СЕГОДНЯ</div>':'')+(lessons.length?'<div class="schedule-lessons">'+lessons.map((lesson,index)=>'<div class="schedule-lesson"><div class="schedule-lesson-time"><strong>'+esc(lesson.startTime||"—")+'</strong><span>'+(lesson.endTime?esc(lesson.endTime):"до конца")+'</span></div><div class="schedule-lesson-marker"><span></span></div><div class="schedule-lesson-main"><div class="schedule-lesson-title">'+esc(lesson.subject||"Занятие")+'</div><div class="schedule-lesson-meta"><span class="schedule-room">⌖ '+(lesson.room?'Ауд. '+esc(lesson.room):'Аудитория не указана')+'</span>'+(lesson.number?'<span class="schedule-lesson-number">'+esc(lesson.number)+' пара</span>':'')+'</div></div></div>').join("")+'</div>':'<div class="schedule-no-lessons">☕ Свободный день. Можно выдохнуть!</div>')+'</article>';
+const isToday=day.date===today,dayName=weekdays[date.getUTCDay()],dateNum=date.getUTCDate(),month=new Intl.DateTimeFormat("ru-RU",{month:"short",timeZone:"UTC"}).format(date).replace(".",""),status=statusForDay(day,lessons);
+return '<article class="schedule-day-card'+(isToday?' is-today':'')+'"><div class="schedule-day-head"><div class="schedule-date-tile"><span>'+shortDays[date.getUTCDay()]+'</span><strong>'+dateNum+'</strong><small>'+month+'</small></div><div class="schedule-day-info"><strong>'+dayName+'</strong><span>'+dateLabel(day.date)+'</span></div><div class="schedule-day-total">'+lessons.length+' '+(lessons.length===1?'пара':lessons.length>=2&&lessons.length<=4?'пары':'пар')+'</div></div><div class="schedule-day-status '+status.kind+'">'+status.label+'</div>'+(isToday?'<div class="schedule-today-label"><span></span> СЕГОДНЯ</div>':'')+(lessons.length?'<div class="schedule-lessons">'+lessons.map((lesson,index)=>'<div class="schedule-lesson"><div class="schedule-lesson-time"><strong>'+esc(lesson.startTime||"—")+'</strong><span>'+(lesson.endTime?esc(lesson.endTime):"до конца")+'</span></div><div class="schedule-lesson-marker"><span></span></div><div class="schedule-lesson-main"><div class="schedule-lesson-title">'+esc(lesson.subject||"Занятие")+'</div><div class="schedule-lesson-meta"><span class="schedule-room">⌖ '+(lesson.room?'Ауд. '+esc(lesson.room):'Аудитория не указана')+'</span>'+(lesson.number?'<span class="schedule-lesson-number">'+esc(lesson.number)+' пара</span>':'')+'</div></div></div>').join("")+'</div>':'<div class="schedule-no-lessons">☕ Свободный день. Можно выдохнуть!</div>')+'</article>';
 }).join("")||'<div class="schedule-empty">На эту неделю занятий нет</div>';
 }
 

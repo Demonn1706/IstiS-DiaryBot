@@ -1,5 +1,7 @@
 import { getGroup } from "./group-catalog.js";
 
+// Day status and lesson durations come from the official PDF-derived timetable data.
+
 const DEFAULT_DATA_URL = "https://raw.githubusercontent.com/Demonn1706/IstiS-DiaryBot/feature/group-timetables/data/group-schedule.json";
 const CHELYABINSK_OFFSET_HOURS = 5;
 

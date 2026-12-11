@@ -1405,11 +1405,13 @@ async function persistUserNotifications(env, userId, events) {
 async function sendDiaryNotifications(env, chatId, events) {
   if (!events.length) return;
 
+  const html = value => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   const lines = events.map(event => {
-    if (event.kind === "mark") return "📝 Новая оценка: " + event.item.mark + " — " + event.item.subject + " (" + formatDate(event.item.date) + ")";
-    if (event.kind === "dot") return "• Новая точка: " + event.item.subject + " (" + formatDate(event.item.date) + ")";
-    if (event.kind === "homework") return "📘 Завтра срок задания: " + (event.item.title || "Задание") + " — " + event.item.subject + (event.item.description ? "\n" + event.item.description.slice(0, 180) : "");
-    return "⚠️ Пропуск: " + event.item.type + " — " + event.item.subject + " (" + formatDate(event.item.date) + ")";
+    const item = event.item ?? {};
+    if (event.kind === "mark") return "🔷 <b>НОВАЯ ОЦЕНКА</b>\n<code>" + html(item.mark) + "</code> · " + html(item.subject) + "\n<i>" + html(formatDate(item.date)) + "</i>";
+    if (event.kind === "dot") return "🔹 <b>НОВАЯ ТОЧКА</b>\n" + html(item.subject) + "\n<i>" + html(formatDate(item.date)) + "</i>";
+    if (event.kind === "homework") return "📘 <b>СРОК ЗАДАНИЯ</b>\n" + html(item.title || "Задание") + " — " + html(item.subject) + (item.description ? "\n" + html(item.description.slice(0, 180)) : "");
+    return "⚠️ <b>ОТМЕТКА ПОСЕЩАЕМОСТИ</b>\n" + html(item.type) + " — " + html(item.subject) + "\n<i>" + html(formatDate(item.date)) + "</i>";
   });
 
   const chunks = [];
@@ -1426,7 +1428,7 @@ async function sendDiaryNotifications(env, chatId, events) {
 
   try {
     for (const text of chunks) {
-      await sendTelegramText(env, chatId, text);
+      await sendTelegramText(env, chatId, text, "HTML");
     }
   } catch (error) {
     console.error("Telegram notification error:", error?.message ?? "unknown error");
@@ -1478,7 +1480,7 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
   const dateLabel = value => { const [y,m,d]=value.split("-"); return d+"."+m; };
 
   if (extras.morningSummary && clock.minutes >= 420 && clock.minutes < 440 && state.digestDates.morning !== date) {
-    const lines = ["☀️ <b>Доброе утро!</b>", "", "Твоё расписание на сегодня:", ""];
+    const lines = ["🔷 <b>ISTIS</b> <i>· ДОБРОЕ УТРО</i>", "━━━━━━━━━━━━━━━━━━━━", "", "☀️ <b>ТВОЙ УЧЕБНЫЙ ДЕНЬ</b>", "Расписание на сегодня:", ""];
     if (lessonsToday.length) {
       lines.push("📚 <b>Сегодня пары:</b>", "");
       for (const lesson of lessonsToday) {
@@ -1494,7 +1496,7 @@ async function sendSmartNotifications(env, chatId, current, previous, preference
     if (dueToday.length) lines.push("", "📘 Заданий на сегодня: " + dueToday.length);
     if (dueTomorrow.length) lines.push("Заданий на завтра: " + dueTomorrow.length);
     if (!current.schedule?.length && !current.assignments?.length) lines.push("Расписание и задания пока недоступны в NetCity.");
-    lines.push("", "Хорошего учебного дня! 💪");
+    lines.push("", "━━━━━━━━━━━━━━━━━━━━", "<i>Хорошего учебного дня! 💙</i>");
     if (await send(lines.join("\n"), "HTML")) state.digestDates.morning = date;
   }
 

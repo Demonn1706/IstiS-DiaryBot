@@ -80,8 +80,9 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     : availableDates.filter(date => date >= today && date <= addDays(today, 6)).slice(0, 7);
 
   const lines = [
-    "📅 <b>РАСПИСАНИЕ МпК-" + group.code + "</b>",
-    "━━━━━━━━━━━━━━━━━━",
+    "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
+    "📅 <b>РАСПИСАНИЕ · МпК-" + group.code + "</b>",
+    "━━━━━━━━━━━━━━━━━━━━",
     "<i>" + escapeHtml(group.specialty) + " · " + group.course + " курс</i>",
     ""
   ];
@@ -103,7 +104,7 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
         free: "☕ Для этой группы в официальном расписании занятий нет.",
         unknown: "⚪ Нет подтверждённых данных о занятиях для этой группы."
       };
-      lines.push("📆 <b>" + escapeHtml(formatDate(date)) + "</b>");
+      lines.push("🔹 <b>" + escapeHtml(formatDate(date)) + "</b>");
       lines.push(statusLabels[status] || statusLabels.unknown);
       if (!lessons.length) {
         if (status === "unknown") lines.push("В документе не найдена колонка этой группы; это не означает, что занятия отменены.");
@@ -112,7 +113,8 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
           const time = lesson.startTime ? lesson.startTime + (lesson.endTime ? "–" + lesson.endTime : "") + " · " : "";
           const room = lesson.room ? " · ауд. " + escapeHtml(lesson.room) : "";
           const shortenedTag = lessonDurationMinutes(lesson) !== null && lessonDurationMinutes(lesson) < 45 ? " · 🟡 сокращённая" : "";
-          lines.push("<b>" + escapeHtml(lesson.number) + ".</b> " + time + escapeHtml(lesson.subject) + room + shortenedTag);
+          lines.push("   <code>" + escapeHtml(time || "Время не указано") + "</code>  <b>" + escapeHtml(lesson.number) + " пара</b>");
+          lines.push("   " + escapeHtml(lesson.subject) + room + shortenedTag);
         }
       }
       lines.push("");
@@ -142,5 +144,5 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     { text: "👥 Сменить группу", callback_data: "m|group" },
     { text: "⌂ Меню", callback_data: "m|home" }
   ]);
-  return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
+  return { text: lines.join("\n"), parse_mode: "HTML", reply_markup: { inline_keyboard: keyboard } };
 }

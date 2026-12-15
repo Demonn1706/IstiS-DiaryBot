@@ -36,7 +36,7 @@ test("uses a safe fallback label and stable Russian alphabetical tie-break", () 
     { subject: "Биология", mark: 4 },
     { subject: "Астрономия", mark: 4 }
   ]);
-  assert.deepEqual(result.map(item => item.subject), ["Астрономия", "Биология", "Без предмета"]);
+  assert.deepEqual(result.map(item => item.subject), ["Астрономия", "Без предмета", "Биология"]);
 });
 
 test("returns an empty list when there are no numeric grades", () => {

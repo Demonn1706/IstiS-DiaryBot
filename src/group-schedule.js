@@ -74,10 +74,12 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     : mode === "tomorrow" ? addDays(today, 1)
     : /^\d{4}-\d{2}-\d{2}$/.test(String(mode)) ? String(mode)
     : null;
-  const availableDates = Object.keys(data?.days ?? {}).sort();
+  // Render the complete requested calendar window, not only dates present in
+  // the feed. A missing daily PDF must remain visible as "unknown" rather than
+  // silently disappearing from the week and looking like a free day.
   const dates = targetDate
-    ? (data?.days?.[targetDate] ? [targetDate] : [])
-    : availableDates.filter(date => date >= today && date <= addDays(today, 6)).slice(0, 7);
+    ? [targetDate]
+    : Array.from({ length: 7 }, (_, index) => addDays(today, index));
 
   const lines = [
     "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
@@ -88,15 +90,22 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
   ];
 
   if (!dates.length) {
-    const requested = targetDate ? formatDate(targetDate) : "ближайшие 7 дней";
-    lines.push("На " + escapeHtml(requested) + " официальный ежедневный документ с расписанием пока не найден.");
-    lines.push("", "Я не буду подставлять неподтверждённые пары. Попробуй позже или проверь выбор группы.");
+    lines.push("На запрошенный период нет дат для отображения.");
   } else {
     for (const date of dates) {
-      const day = data.days[date];
+      const day = data?.days?.[date];
+      if (!day || !day.groups || typeof day.groups !== "object") {
+        lines.push("🔹 <b>" + escapeHtml(formatDate(date)) + "</b>");
+        lines.push("⚪ Официальный ежедневный документ на эту дату не найден.");
+        lines.push("<i>Это не означает, что занятий нет или они отменены.</i>", "");
+        continue;
+      }
       const hasOfficialGroupEntry = Array.isArray(day?.groups?.[group.code]);
       const lessons = hasOfficialGroupEntry ? day.groups[group.code] : [];
-      const status = day?.status || (lessons.length ? "study" : hasOfficialGroupEntry ? "free" : "unknown");
+      const rawStatus = String(day?.status ?? "").toLowerCase();
+      const status = ["cancelled", "shortened", "study", "free", "unknown"].includes(rawStatus)
+        ? rawStatus
+        : lessons.length ? "study" : hasOfficialGroupEntry ? "free" : "unknown";
       const statusLabels = {
         cancelled: "🔴 Пары отменены по официальному уведомлению.",
         shortened: "🟡 Сокращённые пары по официальному расписанию.",
@@ -122,8 +131,14 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
   }
 
   const generatedAt = Date.parse(data?.generatedAt ?? "");
-  if (Number.isFinite(generatedAt) && now - generatedAt > 36 * 60 * 60 * 1000) {
+  if (!Number.isFinite(generatedAt)) {
+    lines.push("⚠️ <i>В данных отсутствует корректная дата обновления. Сверь расписание с официальным источником.</i>");
+  } else if (generatedAt > now + 5 * 60 * 1000) {
+    lines.push("⚠️ <i>Время формирования данных выглядит некорректно. Сверь расписание с официальным источником.</i>");
+  } else if (now - generatedAt > 36 * 60 * 60 * 1000) {
     lines.push("⚠️ <i>Файл расписания давно не обновлялся. Проверь официальные изменения.</i>");
+  } else {
+    lines.push("<i>Данные обновлены: " + escapeHtml(new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Yekaterinburg", dateStyle: "short", timeStyle: "short" }).format(new Date(generatedAt))) + " (ЕКБ)</i>");
   }
   lines.push("", "<i>Источник: официальные ежедневные расписания колледжа.</i>");
 

@@ -48,3 +48,30 @@ test("missing official daily file is reported without inventing lessons", () => 
   assert.match(screen.text, /официальный ежедневный документ/i);
   assert.doesNotMatch(screen.text, /08:30/);
 });
+
+test("week view keeps missing daily documents visible as unknown dates", () => {
+  const screen = buildGroupScheduleScreen(data, "220", "week", now);
+  assert.match(screen.text, /Официальный ежедневный документ на эту дату не найден/);
+  assert.match(screen.text, /Это не означает, что занятий нет или они отменены/);
+  assert.match(screen.text, /пятница, 11 декабря/);
+  assert.match(screen.text, /суббота, 12 декабря/);
+});
+
+test("unknown status values never become an official free day", () => {
+  const malformed = {
+    schemaVersion: 1,
+    generatedAt: "2026-12-10T06:00:00Z",
+    days: {
+      "2026-12-10": { status: "some-new-status", groups: { "220": [] } }
+    }
+  };
+  const screen = buildGroupScheduleScreen(malformed, "220", "today", now);
+  assert.match(screen.text, /Для этой группы в официальном расписании занятий нет/);
+  assert.doesNotMatch(screen.text, /undefined/);
+});
+
+test("stale timetable data is clearly marked", () => {
+  const stale = { schemaVersion: 1, generatedAt: "2026-12-01T06:00:00Z", days: data.days };
+  const screen = buildGroupScheduleScreen(stale, "220", "today", now);
+  assert.match(screen.text, /давно не обновлялся/);
+});

@@ -510,9 +510,9 @@ $("schedulePrev").addEventListener("click",()=>{scheduleWeekIndex=Math.max(0,sch
 $("scheduleNext").addEventListener("click",()=>{const weeks=new Set((selectedScheduleGroup?groupScheduleDays:data.schedule||[]).map(day=>{const d=new Date(day.date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}));scheduleWeekIndex=Math.min(scheduleWeekIndex+1,Math.max(0,weeks.size-1));renderSchedule()});
 function render(){
 const marks=data.marks||[],dots=data.dots||[],abs=data.absences||[],tasks=data.assignments||[],days=data.schedule||[];
-const avg=marks.map(x=>Number(x.mark)).filter(x=>Number.isFinite(x)&&x>0);$("average").textContent=avg.length?(avg.reduce((a,b)=>a+b,0)/avg.length).toFixed(2).replace(".",","):"—";
+const avg=marks.map(x=>Number(String(x.mark??"").trim().replace(",","."))).filter(x=>Number.isFinite(x)&&x>=1&&x<=5);$("average").textContent=avg.length?(avg.reduce((a,b)=>a+b,0)/avg.length).toFixed(2).replace(".",","):"—";
 $("dots").textContent=dots.length;$("absences").textContent=abs.length;$("gradeTotal").textContent=marks.length+" записей";
-const groups={};marks.forEach(x=>{const v=Number(x.mark);if(Number.isFinite(v)&&v>0){const k=x.subject||"Без предмета";(groups[k]??=[]).push(v)}});
+const groups={};marks.forEach(x=>{const v=Number(String(x.mark??"").trim().replace(",","."));if(Number.isFinite(v)&&v>=1&&v<=5){const k=x.subject||"Без предмета";(groups[k]??=[]).push(v)}});
 const subjects=Object.entries(groups).map(([name,values])=>({name,avg:values.reduce((a,b)=>a+b,0)/values.length,count:values.length})).sort((a,b)=>b.avg-a.avg);
 $("subjectStats").innerHTML=subjects.length?subjects.slice(0,8).map(x=>'<div style="padding:10px 0;border-bottom:1px solid #ffffff0d"><div class="row"><span class="subject">'+esc(x.name)+'</span><span class="row-title">'+x.avg.toFixed(2).replace(".",",")+'</span></div><div style="height:5px;border-radius:8px;background:#253349;margin-top:8px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,x.avg/5*100)+'%;background:linear-gradient(90deg,#477fe0,#80b2ff);border-radius:8px"></div></div><div class="muted" style="margin-top:4px">'+x.count+' оценок</div></div>').join(""):'<div class="empty">Оценок для статистики пока нет</div>';
 const monthly={};

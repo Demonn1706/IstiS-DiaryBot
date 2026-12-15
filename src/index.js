@@ -2,6 +2,7 @@ import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, f
 import { MINI_APP_HTML } from "./miniapp.js";
 import { buildGroupPicker, getGroup, GROUPS } from "./group-catalog.js";
 import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, chelyabinskDateKey } from "./group-schedule.js";
+import { getSubjectGradeStats } from "./grade-stats.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
@@ -828,22 +829,6 @@ async function handleJournalCallback(callback, env) {
 
 
 
-
-function getSubjectGradeStats(marks = []) {
-  const totals = new Map();
-  for (const item of marks) {
-    const subject = String(item?.subject ?? "").trim() || "Без предмета";
-    const value = Number(String(item?.mark ?? "").trim().replace(",", "."));
-    if (!Number.isFinite(value) || value < 1 || value > 5) continue;
-    const total = totals.get(subject) ?? { sum: 0, count: 0 };
-    total.sum += value;
-    total.count++;
-    totals.set(subject, total);
-  }
-  return [...totals.entries()]
-    .map(([subject, total]) => ({ subject, average: total.sum / total.count, count: total.count }))
-    .sort((a, b) => b.average - a.average || a.subject.localeCompare(b.subject, "ru"));
-}
 
 function buildMainMenuScreen(snapshot, isAdmin = false) {
   const marks = snapshot?.marks ?? [];

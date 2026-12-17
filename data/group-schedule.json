@@ -1,1023 +1,12 @@
 {
   "schemaVersion": 1,
   "timezone": "Asia/Yekaterinburg",
-  "generatedAt": "2026-12-17T12:56:39.337055+00:00",
+  "generatedAt": "2026-12-17T22:00:49.041718+00:00",
   "days": {
-    "2026-12-17": {
-      "date": "2026-12-17",
-      "source": "https://www.kistis.susu.ru/images/news/2026/12/17_12_26.pdf",
-      "bells": {
-        "1": {
-          "startTime": "08:30",
-          "endTime": "09:15"
-        },
-        "2": {
-          "startTime": "09:20",
-          "endTime": "10:05"
-        },
-        "3": {
-          "startTime": "10:25",
-          "endTime": "11:10"
-        },
-        "4": {
-          "startTime": "11:15",
-          "endTime": "12:00"
-        },
-        "5": {
-          "startTime": "12:30",
-          "endTime": "13:15"
-        }
-      },
-      "hasOwnBellSchedule": false,
-      "status": null,
-      "statusSource": null,
-      "statusReason": null,
-      "groups": {
-        "100": [
-          {
-            "number": 1,
-            "subject": "Математика Коростылева И.Е.",
-            "room": "308",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 3,
-            "subject": "ОБ и ЗР Семенюк А.И.",
-            "room": "314",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          }
-        ],
-        "101": [
-          {
-            "number": 2,
-            "subject": "География Никулина Т.Л.",
-            "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 4,
-            "subject": "315",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "102": [
-          {
-            "number": 1,
-            "subject": "Химия Мефодовская А.В.",
-            "room": "202",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Введение в спец. Коростылев В.Л.",
-            "room": "315",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Иностранный язык Уварова Г.П.",
-            "room": "401",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "109/2",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "103": [
-          {
-            "number": 1,
-            "subject": "Иностранный язык Уварова Г.П.",
-            "room": "401",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Обществознание Ахудьянов И.М.",
-            "room": "317",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Литература Коростылева Н.В.",
-            "room": "109/2",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "109/2",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "110": [
-          {
-            "number": 1,
-            "subject": "ПОО и суд. органы Ткач О.О.",
-            "room": "216",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Специальная техника Семенюк А.И.",
-            "room": "314",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Админ. право Санатин И.Ю.",
-            "room": "307",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          }
-        ],
-        "200": [
-          {
-            "number": 1,
-            "subject": "И и ИТ в ПД 1п/гр Смирнова Е.Э.",
-            "room": "201",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "И и ИТ в ПД 1п/гр Смирнова Е.Э.",
-            "room": "201",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "И и ИТ в ПД 2п/гр Смирнова Е.Э.",
-            "room": "201",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "И и ИТ в ПД 2п/гр Смирнова Е.Э.",
-            "room": "201",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "201": [
-          {
-            "number": 1,
-            "subject": "Теория гос.и права Тесленко С.В.",
-            "room": "402",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Физическая культ. Гузаиров А.В.",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "202": [
-          {
-            "number": 1,
-            "subject": "Огневая подготовка Семенюк А.И.",
-            "room": "314",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Теория гос.и права Тесленко С.В.",
-            "room": "402",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Псих. и этика ПД Почивалова Ж.Г.",
-            "room": "316",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          }
-        ],
-        "203": [
-          {
-            "number": 1,
-            "subject": "Огневая подготовка Семенюк А.И.",
-            "room": "314",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Псих. и этика ПД Почивалова Ж.Г.",
-            "room": "316",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Теория гос.и права Тесленко С.В.",
-            "room": "402",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Иностр. язык в ПД Насырова Н.Р.",
-            "room": "301",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "204": [
-          {
-            "number": 2,
-            "subject": "Админ. право Санатин И.Ю.",
-            "room": "307",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Такт.-спец. под. Коростылев В.Л.",
-            "room": "315",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Огневая подготовка Семенюк А.И.",
-            "room": "314",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "210": [
-          {
-            "number": 1,
-            "subject": "Физическая культ. Гузаиров А.В.",
-            "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Админ. деят. ОВД Ткач О.О.",
-            "room": "216",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Угол.-проц. право Ткач О.О.",
-            "room": "216",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "ПОО и суд. органы Ткач О.О.",
-            "room": "216",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "300": [
-          {
-            "number": 1,
-            "subject": "Проф. этика Сивачева А.Н.",
-            "room": "303",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Финансовое право Сторожук С.И.",
-            "room": "217",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Физическая культ. Гузаиров А.В.",
-            "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "17",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "301": [
-          {
-            "number": 1,
-            "subject": "Финансовое право Сторожук С.И.",
-            "room": "217",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Криминология и ПП Осокина О.П.",
-            "room": "215",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
-            "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Проф. этика Сивачева А.Н.",
-            "room": "303",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "302": [
-          {
-            "number": 1,
-            "subject": "Криминология и ПП Осокина О.П.",
-            "room": "215",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Уголовное право Агаркова Н.В.",
-            "room": "313",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Криминология и ПП Осокина О.П.",
-            "room": "215",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          }
-        ],
-        "303": [
-          {
-            "number": 2,
-            "subject": "Проф. этика Сивачева А.Н.",
-            "room": "303",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Криминология и ПП Осокина О.П.",
-            "room": "215",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Гр.право и ГП Обрезкова Е.А.",
-            "room": "214",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          },
-          {
-            "number": 5,
-            "subject": "Уголовный процесс Ткач О.О.",
-            "room": "216",
-            "startTime": "12:30",
-            "endTime": "13:15"
-          }
-        ],
-        "304": [
-          {
-            "number": 3,
-            "subject": "Уголовное право Агаркова Н.В.",
-            "room": "313",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Криминология и ПП Осокина О.П.",
-            "room": "215",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          },
-          {
-            "number": 5,
-            "subject": "Гр.право и ГП Обрезкова Е.А.",
-            "room": "214",
-            "startTime": "12:30",
-            "endTime": "13:15"
-          }
-        ],
-        "310": [],
-        "400": [],
-        "401": [],
-        "402": [],
-        "403": [],
-        "404": [],
-        "405": [],
-        "106": [
-          {
-            "number": 1,
-            "subject": "ОБ и ЗР Коростылев В.Л.",
-            "room": "315",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Физика Коростылева И.Е.",
-            "room": "308",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Обществознание Сторожук С.И.",
-            "room": "217",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "17",
-            "room": "217",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "107": [
-          {
-            "number": 2,
-            "subject": "Иностранный язык Насырова Н.Р.",
-            "room": "301",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Обществознание Сторожук С.И.",
-            "room": "217",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "217",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "112": [
-          {
-            "number": 2,
-            "subject": "Орган.обесп.ДОП Деньщикова Г.Н.",
-            "room": "218",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "История России Ковалева Е.В.",
-            "room": "404",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          }
-        ],
-        "206": [
-          {
-            "number": 3,
-            "subject": "Админ. право Обрезкова Е.А.",
-            "room": "214",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Иностр. язык в ПД Беляева Е.В.",
-            "room": "403",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          },
-          {
-            "number": 5,
-            "subject": "Теория гос.и права Тесленко С.В.",
-            "room": "402",
-            "startTime": "12:30",
-            "endTime": "13:15"
-          }
-        ],
-        "207": [
-          {
-            "number": 1,
-            "subject": "Админ. право Обрезкова Е.А.",
-            "room": "214",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Админ. право Обрезкова Е.А.",
-            "room": "214",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Суд-во и ПОО Деньщикова Г.Н.",
-            "room": "218",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Теория гос.и права Тесленко С.В.",
-            "room": "402",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "212": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "306": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "307": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "140": [
-          {
-            "number": 2,
-            "subject": "Русский язык Коростылева Н.В.",
-            "room": "109/2",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Математика Коростылева И.Е.",
-            "room": "308",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "317",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "340": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "350": [
-          {
-            "number": 2,
-            "subject": "Учебная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "440": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "120": [
-          {
-            "number": 1,
-            "subject": "Информатика 2п/гр Жигарева С.А.",
-            "room": "205",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Иностранный язык Уварова Г.П.",
-            "room": "401",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Математика Исаева Е.В.",
-            "room": "109/1",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Информатика 1п/гр Мешкова Ю.П.",
-            "room": "203",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "121": [
-          {
-            "number": 1,
-            "subject": "География Никулина Т.Л.",
-            "room": "105",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Химия Мефодовская А.В.",
-            "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Математика Исаева Е.В.",
-            "room": "109/1",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          }
-        ],
-        "220": [
-          {
-            "number": 1,
-            "subject": "ОРсК за ПУ ТиГ Плешакова А.В.",
-            "room": "213",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "ОРсК за ПУ ТиГ Плешакова А.В.",
-            "room": "213",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "ОРсК за ПУ ТиГ Плешакова А.В.",
-            "room": "213",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "ОРсК за ПУ ТиГ Плешакова А.В.",
-            "room": "213",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "221": [
-          {
-            "number": 1,
-            "subject": "ОРсК за ПУ ТиГ Плешакова А.В.",
-            "room": "213",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "ОРсК за ПУ ТиГ Плешакова А.В.",
-            "room": "213",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "ОРсК за ПУ ТиГ Плешакова А.В.",
-            "room": "213",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "ОРсК за ПУ ТиГ Плешакова А.В.",
-            "room": "213",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "230": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "320": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 4,
-            "subject": "17",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "321": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "160": [
-          {
-            "number": 2,
-            "subject": "Иностранный язык Беляева Е.В.",
-            "room": "403",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Литература Сивачева А.Н.",
-            "room": "303",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "Математика Исаева Е.В.",
-            "room": "109/1",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "161": [
-          {
-            "number": 4,
-            "subject": "Математика Исаева Е.В.",
-            "room": "109/1",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          },
-          {
-            "number": 5,
-            "subject": "Математика Исаева Е.В.",
-            "room": "109/1",
-            "startTime": "12:30",
-            "endTime": "13:15"
-          }
-        ],
-        "260": [
-          {
-            "number": 1,
-            "subject": "Внедр. и под. КС Мешкова Ю.П.",
-            "room": "203",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Элементы ВМ Мешкова Ю.П.",
-            "room": "203",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Элементы ВМ Мешкова Ю.П.",
-            "room": "203",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "История Ковалева Е.В.",
-            "room": "404",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "270": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "360": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 4,
-            "subject": "17",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "361": [
-          {
-            "number": 2,
-            "subject": "Производственная практика",
-            "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
-          }
-        ],
-        "370": [
-          {
-            "number": 1,
-            "subject": "Мат. моделирование Исаева Е.В.",
-            "room": "109/1",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Мат. моделирование Исаева Е.В.",
-            "room": "109/1",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Основы философии Ахудьянов И.М.",
-            "room": "317",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          }
-        ],
-        "460": [
-          {
-            "number": 1,
-            "subject": "Экономика отрасли Сажина О.В.",
-            "room": "310",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Экономика отрасли Сажина О.В.",
-            "room": "310",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Экономика отрасли Сажина О.В.",
-            "room": "310",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "ИС",
-            "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
-          }
-        ],
-        "461": [
-          {
-            "number": 3,
-            "subject": "Техн.разр.ПО Лапухина М.В.",
-            "room": "100",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          },
-          {
-            "number": 4,
-            "subject": "разработки ПО Лапухина М.В.",
-            "room": "100",
-            "startTime": "11:15",
-            "endTime": "12:00"
-          },
-          {
-            "number": 5,
-            "subject": "Менеджмент в ПД Плешакова А.В.",
-            "room": "213",
-            "startTime": "12:30",
-            "endTime": "13:15"
-          }
-        ],
-        "462": [
-          {
-            "number": 1,
-            "subject": "Мат. моделирование Исаева Е.В.",
-            "room": "109/1",
-            "startTime": "08:30",
-            "endTime": "09:15"
-          },
-          {
-            "number": 2,
-            "subject": "Техн.разр.ПО Лапухина М.В.",
-            "room": "100",
-            "startTime": "09:20",
-            "endTime": "10:05"
-          },
-          {
-            "number": 3,
-            "subject": "Иностр. язык в ПД Беляева Е.В.",
-            "room": "403",
-            "startTime": "10:25",
-            "endTime": "11:10"
-          }
-        ]
-      }
-    },
     "2026-12-18": {
       "date": "2026-12-18",
       "source": "https://www.kistis.susu.ru/images/news/2026/12/18_12_26.pdf",
-      "bells": {
-        "1": {
-          "startTime": "08:30",
-          "endTime": "09:15"
-        },
-        "2": {
-          "startTime": "09:20",
-          "endTime": "10:05"
-        },
-        "3": {
-          "startTime": "10:25",
-          "endTime": "11:10"
-        },
-        "4": {
-          "startTime": "11:15",
-          "endTime": "12:00"
-        },
-        "5": {
-          "startTime": "12:30",
-          "endTime": "13:15"
-        }
-      },
+      "bells": {},
       "hasOwnBellSchedule": false,
       "status": null,
       "statusSource": null,
@@ -1028,22 +17,22 @@
             "number": 1,
             "subject": "ОБ и ЗР Семенюк А.И.",
             "room": "314",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "101": [
@@ -1051,22 +40,22 @@
             "number": 1,
             "subject": "ОБ и ЗР Семенюк А.И.",
             "room": "314",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "102": [
@@ -1074,22 +63,22 @@
             "number": 1,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Введение в спец. Коростылев В.Л.",
             "room": "315",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Уварова Г.П.",
             "room": "401",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "103": [
@@ -1097,22 +86,22 @@
             "number": 3,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Иностранный язык Уварова Г.П.",
             "room": "401",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 5,
             "subject": "ОБ и ЗР Семенюк А.И.",
             "room": "314",
-            "startTime": "12:30",
-            "endTime": "13:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "110": [
@@ -1120,22 +109,22 @@
             "number": 1,
             "subject": "Такт.-спец. под. Коростылев В.Л.",
             "room": "315",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "ПОО и суд. органы Ткач О.О.",
             "room": "216",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "200": [
@@ -1143,29 +132,29 @@
             "number": 1,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Админ. право Санатин И.Ю.",
             "room": "307",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Огневая подготовка Семенюк А.И.",
             "room": "314",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "201": [
@@ -1173,22 +162,22 @@
             "number": 2,
             "subject": "Админ. право Санатин И.Ю.",
             "room": "307",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Огневая подготовка Семенюк А.И.",
             "room": "314",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Трудовое право Сажина О.В.",
             "room": "310",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "202": [
@@ -1196,22 +185,22 @@
             "number": 2,
             "subject": "Криминалистика Осокина О.П.",
             "room": "215",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Опер.-роз.деят.Осокина О.П.",
             "room": "215",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "203": [
@@ -1219,29 +208,29 @@
             "number": 1,
             "subject": "Теория гос.и права Тесленко С.В.",
             "room": "402",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Такт.-спец. под. Коростылев В.Л.",
             "room": "315",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Опер.-роз.деят.Осокина О.П.",
             "room": "215",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "204": [
@@ -1249,22 +238,22 @@
             "number": 3,
             "subject": "Админ. право Санатин И.Ю.",
             "room": "307",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Огневая подготовка Семенюк А.И.",
             "room": "314",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 5,
             "subject": "Трудовое право Сажина О.В.",
             "room": "310",
-            "startTime": "12:30",
-            "endTime": "13:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "210": [
@@ -1272,22 +261,22 @@
             "number": 3,
             "subject": "Уголовное право Ткач О.О.",
             "room": "216",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "ПОО и суд. органы Ткач О.О.",
             "room": "216",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 5,
             "subject": "ПОО и суд. органы Ткач О.О.",
             "room": "216",
-            "startTime": "12:30",
-            "endTime": "13:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "300": [
@@ -1295,22 +284,22 @@
             "number": 1,
             "subject": "Проф. этика Сивачева А.Н.",
             "room": "303",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Гр.право и ГП Обрезкова Е.А.",
             "room": "214",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Криминология и ПП Осокина О.П.",
             "room": "215",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "301": [
@@ -1318,29 +307,29 @@
             "number": 1,
             "subject": "Гр.право и ГП Обрезкова Е.А.",
             "room": "214",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Криминология и ПП Осокина О.П.",
             "room": "215",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Проф. этика Сивачева А.Н.",
             "room": "303",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "302": [
@@ -1348,22 +337,22 @@
             "number": 1,
             "subject": "Уголовный процесс Ткач О.О.",
             "room": "216",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Финансовое право Сторожук С.И.",
             "room": "217",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Уголовное право Агаркова Н.В.",
             "room": "313",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "303": [
@@ -1371,22 +360,22 @@
             "number": 1,
             "subject": "Криминология и ПП Осокина О.П.",
             "room": "215",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Проф. этика Сивачева А.Н.",
             "room": "303",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Уголовное право Агаркова Н.В.",
             "room": "313",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "304": [
@@ -1394,22 +383,22 @@
             "number": 2,
             "subject": "Уголовное право Агаркова Н.В.",
             "room": "313",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Гр.право и ГП Обрезкова Е.А.",
             "room": "214",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Гр.право и ГП Обрезкова Е.А.",
             "room": "214",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "310": [],
@@ -1418,8 +407,8 @@
             "number": 3,
             "subject": "18",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "401": [],
@@ -1432,22 +421,22 @@
             "number": 1,
             "subject": "2026 Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Обществознание Сторожук С.И.",
             "room": "217",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "107": [
@@ -1455,15 +444,15 @@
             "number": 2,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Обществознание Сторожук С.И.",
             "room": "217",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "112": [
@@ -1471,22 +460,22 @@
             "number": 2,
             "subject": "Безоп. жизнед. Семенюк А.И.",
             "room": "314",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Констит. право Тесленко С.В.",
             "room": "402",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Псих. и этика ПД Ахудьянов И.М.",
             "room": "317",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "206": [
@@ -1494,22 +483,22 @@
             "number": 2,
             "subject": "Теория гос.и права Тесленко С.В.",
             "room": "402",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Суд-во и ПОО Деньщикова Г.Н.",
             "room": "218",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Теория гос.и права Тесленко С.В.",
             "room": "402",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "207": [
@@ -1517,22 +506,22 @@
             "number": 2,
             "subject": "Орган.обесп.ДОП Деньщикова Г.Н.",
             "room": "218",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Суд-во и ПОО Деньщикова Г.Н.",
             "room": "218",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Теория гос.и права Тесленко С.В.",
             "room": "402",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "212": [
@@ -1540,8 +529,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "306": [
@@ -1549,15 +538,15 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "18",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "307": [
@@ -1565,8 +554,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "140": [
@@ -1574,22 +563,22 @@
             "number": 1,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "340": [
@@ -1597,8 +586,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "350": [
@@ -1606,8 +595,8 @@
             "number": 2,
             "subject": "Учебная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "440": [
@@ -1615,8 +604,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "120": [
@@ -1624,22 +613,22 @@
             "number": 2,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "ОБ и ЗР Коростылев В.Л.",
             "room": "315",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "121": [
@@ -1647,29 +636,29 @@
             "number": 1,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "ОБ и ЗР Коростылев В.Л.",
             "room": "315",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "220": [
@@ -1677,29 +666,29 @@
             "number": 1,
             "subject": "Иностр. язык в ПД Уварова Г.П.",
             "room": "401",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Пред. туропер. услуг Терре Н.С.",
             "room": "109/3",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Пред. туропер. услуг Терре Н.С.",
             "room": "219",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "ИиО под. экс. при ОЭУ Терре Н.С.",
             "room": "219",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "221": [
@@ -1707,29 +696,29 @@
             "number": 1,
             "subject": "Прав.и ДО в ТиГ Ахудьянов И.М.",
             "room": "317",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Иностр. язык в ПД Уварова Г.П.",
             "room": "401",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Пред. туропер. услуг Терре Н.С.",
             "room": "219",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "ИиО под. экс. при ОЭУ Терре Н.С.",
             "room": "219",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "230": [
@@ -1737,8 +726,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "320": [
@@ -1746,8 +735,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "321": [
@@ -1755,8 +744,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "160": [
@@ -1764,22 +753,22 @@
             "number": 3,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 5,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "12:30",
-            "endTime": "13:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "161": [
@@ -1787,15 +776,15 @@
             "number": 3,
             "subject": "Литература Сивачева А.Н.",
             "room": "303",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "260": [
@@ -1803,22 +792,22 @@
             "number": 1,
             "subject": "Внедр. и под. КС Мешкова Ю.П.",
             "room": "203",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Станд., серт. и ТД Мешкова Ю.П.",
             "room": "203",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Станд., серт. и ТД Мешкова Ю.П.",
             "room": "203",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "270": [
@@ -1826,8 +815,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "360": [
@@ -1835,8 +824,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "361": [
@@ -1844,8 +833,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "370": [
@@ -1853,22 +842,22 @@
             "number": 2,
             "subject": "Техн.разр.ПО Лапухина М.В.",
             "room": "100",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "302",
             "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "460": [
@@ -1876,22 +865,22 @@
             "number": 2,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Техн.разр.ПО Лапухина М.В.",
             "room": "100",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "461": [
@@ -1899,22 +888,22 @@
             "number": 1,
             "subject": "Экономика отрасли Сажина О.В.",
             "room": "310",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Экономика отрасли Сажина О.В.",
             "room": "310",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Экономика отрасли Сажина О.В.",
             "room": "310",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "462": [
@@ -1922,29 +911,29 @@
             "number": 1,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Основы философии Ахудьянов И.М.",
             "room": "317",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Основы философии Ахудьянов И.М.",
             "room": "317",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "302",
             "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ]
       }
@@ -1952,28 +941,7 @@
     "2026-12-19": {
       "date": "2026-12-19",
       "source": "https://www.kistis.susu.ru/images/news/2026/12/19_12_26.pdf",
-      "bells": {
-        "1": {
-          "startTime": "08:30",
-          "endTime": "09:15"
-        },
-        "2": {
-          "startTime": "09:20",
-          "endTime": "10:05"
-        },
-        "3": {
-          "startTime": "10:25",
-          "endTime": "11:10"
-        },
-        "4": {
-          "startTime": "11:15",
-          "endTime": "12:00"
-        },
-        "5": {
-          "startTime": "12:30",
-          "endTime": "13:15"
-        }
-      },
+      "bells": {},
       "hasOwnBellSchedule": false,
       "status": null,
       "statusSource": null,
@@ -1984,15 +952,15 @@
             "number": 1,
             "subject": "ОБ и ЗР Семенюк А.И.",
             "room": "314",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "101": [
@@ -2000,15 +968,15 @@
             "number": 1,
             "subject": "ОБ и ЗР Семенюк А.И.",
             "room": "314",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "102": [
@@ -2016,15 +984,15 @@
             "number": 1,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "103": [
@@ -2032,15 +1000,15 @@
             "number": 1,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "110": [
@@ -2048,15 +1016,15 @@
             "number": 1,
             "subject": "История России Ковалева Е.В.",
             "room": "404",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Костит. право Ахудьянов И.М.",
             "room": "317",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "200": [
@@ -2064,22 +1032,22 @@
             "number": 1,
             "subject": "Админ. право Санатин И.Ю.",
             "room": "307",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Огневая подготовка Семенюк А.И.",
             "room": "314",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Админ. право Санатин И.Ю.",
             "room": "307",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "201": [
@@ -2087,22 +1055,22 @@
             "number": 1,
             "subject": "Админ. право Санатин И.Ю.",
             "room": "307",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Огневая подготовка Семенюк А.И.",
             "room": "314",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Теория гос.и права Тесленко С.В.",
             "room": "402",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "202": [
@@ -2110,22 +1078,22 @@
             "number": 1,
             "subject": "Теория гос.и права Тесленко С.В.",
             "room": "402",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Админ. право Санатин И.Ю.",
             "room": "307",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Огневая подготовка Семенюк А.И.",
             "room": "314",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "203": [
@@ -2133,22 +1101,22 @@
             "number": 1,
             "subject": "Криминалистика Осокина О.П.",
             "room": "215",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Такт.-спец. под. Коростылев В.Л.",
             "room": "315",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Огневая подготовка Семенюк А.И.",
             "room": "314",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "204": [
@@ -2156,22 +1124,22 @@
             "number": 1,
             "subject": "Такт.-спец. под. Коростылев В.Л.",
             "room": "315",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Теория гос.и права Тесленко С.В.",
             "room": "402",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Трудовое право Сажина О.В.",
             "room": "310",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "210": [
@@ -2179,22 +1147,22 @@
             "number": 1,
             "subject": "Уголовное право Ткач О.О.",
             "room": "216",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Уголовное право Ткач О.О.",
             "room": "216",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Криминалистика Осокина О.П.",
             "room": "215",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "300": [
@@ -2202,22 +1170,22 @@
             "number": 1,
             "subject": "Уголовное право Агаркова Н.В.",
             "room": "313",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Криминалистика Осокина О.П.",
             "room": "215",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "301": [
@@ -2225,22 +1193,22 @@
             "number": 1,
             "subject": "Уголовное право Агаркова Н.В.",
             "room": "313",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Уголовное право Агаркова Н.В.",
             "room": "313",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "302": [
@@ -2248,22 +1216,22 @@
             "number": 1,
             "subject": "Гр.право и ГП Обрезкова Е.А.",
             "room": "214",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Трудовое право Сажина О.В.",
             "room": "310",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Уголовное право Агаркова Н.В.",
             "room": "313",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "303": [
@@ -2271,22 +1239,22 @@
             "number": 1,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Трудовое право Сажина О.В.",
             "room": "310",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Уголовный процесс Ткач О.О.",
             "room": "216",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "304": [
@@ -2294,22 +1262,22 @@
             "number": 1,
             "subject": "Трудовое право Сажина О.В.",
             "room": "310",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Гр.право и ГП Обрезкова Е.А.",
             "room": "214",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Финансовое право Сторожук С.И.",
             "room": "217",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "310": [],
@@ -2324,22 +1292,22 @@
             "number": 1,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "107": [
@@ -2347,22 +1315,22 @@
             "number": 1,
             "subject": "Обществознание Сторожук С.И.",
             "room": "217",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "112": [
@@ -2370,15 +1338,15 @@
             "number": 2,
             "subject": "Иностр. язык в ПД Уварова Г.П.",
             "room": "401",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "История России Ковалева Е.В.",
             "room": "404",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "206": [
@@ -2386,22 +1354,22 @@
             "number": 1,
             "subject": "Орган.обесп.ДОП Деньщикова Г.Н.",
             "room": "218",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Иностр. язык в ПД Беляева Е.В.",
             "room": "403",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Орган.обесп.ДОП Деньщикова Г.Н.",
             "room": "218",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "207": [
@@ -2409,22 +1377,22 @@
             "number": 1,
             "subject": "Иностр. язык в ПД Беляева Е.В.",
             "room": "403",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Орган.обесп.ДОП Деньщикова Г.Н.",
             "room": "218",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Админ. право Обрезкова Е.А.",
             "room": "214",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "212": [
@@ -2432,8 +1400,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "306": [
@@ -2441,15 +1409,15 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "307": [
@@ -2457,8 +1425,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "140": [
@@ -2466,22 +1434,22 @@
             "number": 1,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "340": [
@@ -2489,8 +1457,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "350": [
@@ -2498,8 +1466,8 @@
             "number": 2,
             "subject": "Учебная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "440": [
@@ -2507,8 +1475,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "120": [
@@ -2516,22 +1484,22 @@
             "number": 1,
             "subject": "2026 Иностранный язык Уварова Г.П.",
             "room": "401",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Обществознание Сторожук С.И.",
             "room": "217",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "121": [
@@ -2539,22 +1507,22 @@
             "number": 1,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Информатика Мешкова Ю.П.",
             "room": "203",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "220": [
@@ -2562,22 +1530,22 @@
             "number": 1,
             "subject": "Серв.деят. в ТиГ Грибкова Е.Б.",
             "room": "219",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Серв.деят. в ТиГ Грибкова Е.Б.",
             "room": "219",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностр. язык в ПД Уварова Г.П.",
             "room": "401",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "221": [
@@ -2585,22 +1553,22 @@
             "number": 1,
             "subject": "Серв.деят. в ТиГ Грибкова Е.Б.",
             "room": "219",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Истор.культ.НР Ковалева Е.В.",
             "room": "404",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Серв.деят. в ТиГ Грибкова Е.Б.",
             "room": "219",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "230": [
@@ -2608,8 +1576,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "320": [
@@ -2617,15 +1585,15 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "321": [
@@ -2633,8 +1601,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "160": [
@@ -2642,22 +1610,22 @@
             "number": 1,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Информатика Жигарева С.А.",
             "room": "208",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "161": [
@@ -2665,22 +1633,22 @@
             "number": 1,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Математика Исаева Е.В.",
             "room": "109/1",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "260": [
@@ -2688,22 +1656,22 @@
             "number": 1,
             "subject": "Псих. общения Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "ОС и среды Жигарева С.А.",
             "room": "205",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Внедр. и под. КС Мешкова Ю.П.",
             "room": "203",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "270": [
@@ -2711,8 +1679,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "360": [
@@ -2720,15 +1688,15 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "361": [
@@ -2736,8 +1704,8 @@
             "number": 2,
             "subject": "Производственная практика",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "370": [
@@ -2745,22 +1713,22 @@
             "number": 1,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Основы философии Ахудьянов И.М.",
             "room": "317",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "460": [
@@ -2768,22 +1736,22 @@
             "number": 1,
             "subject": "Основы философии Ахудьянов И.М.",
             "room": "317",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "461": [
@@ -2791,22 +1759,22 @@
             "number": 1,
             "subject": "Основы философии Ахудьянов И.М.",
             "room": "317",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "462": [
@@ -2814,22 +1782,22 @@
             "number": 1,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Менеджмент в ПД Плешакова А.В.",
             "room": "213",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ]
       }
@@ -2837,28 +1805,7 @@
     "2026-12-21": {
       "date": "2026-12-21",
       "source": "https://www.kistis.susu.ru/images/news/2026/12/21_12_26.pdf",
-      "bells": {
-        "1": {
-          "startTime": "08:30",
-          "endTime": "09:15"
-        },
-        "2": {
-          "startTime": "09:20",
-          "endTime": "10:05"
-        },
-        "3": {
-          "startTime": "10:25",
-          "endTime": "11:10"
-        },
-        "4": {
-          "startTime": "11:15",
-          "endTime": "12:00"
-        },
-        "5": {
-          "startTime": "12:30",
-          "endTime": "13:15"
-        }
-      },
+      "bells": {},
       "hasOwnBellSchedule": false,
       "status": null,
       "statusSource": null,
@@ -2869,22 +1816,22 @@
             "number": 2,
             "subject": "2026",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "понедельник Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 5,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "12:30",
-            "endTime": "13:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "101": [
@@ -2892,29 +1839,29 @@
             "number": 2,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Насырова Н.Р.",
             "room": "301",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 5,
             "subject": "406",
             "room": null,
-            "startTime": "12:30",
-            "endTime": "13:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "102": [
@@ -2922,22 +1869,22 @@
             "number": 1,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Русский язык Голощапова Т.Г.",
             "room": "406",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "103": [
@@ -2945,22 +1892,22 @@
             "number": 1,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Русский язык Голощапова Т.Г.",
             "room": "406",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "110": [],
@@ -2969,8 +1916,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "201": [],
@@ -2983,8 +1930,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "301": [],
@@ -2997,8 +1944,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "401": [],
@@ -3011,22 +1958,22 @@
             "number": 2,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Иностранный язык Насырова Н.Р.",
             "room": "301",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "107": [
@@ -3034,15 +1981,15 @@
             "number": 2,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "112": [],
@@ -3056,29 +2003,29 @@
             "number": 1,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "340": [],
@@ -3089,22 +2036,22 @@
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Химия Мефодовская А.В. (1 час)",
             "room": "202",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "121": [
@@ -3112,22 +2059,22 @@
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Химия Мефодовская А.В. (1 час)",
             "room": "202",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "220": [],
@@ -3138,8 +2085,8 @@
             "number": 3,
             "subject": "21",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "321": [],
@@ -3148,15 +2095,15 @@
             "number": 2,
             "subject": "Литература Сивачева А.Н.",
             "room": "303",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "161": [
@@ -3164,22 +2111,22 @@
             "number": 1,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Сивачева А.Н.",
             "room": "303",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "260": [],
@@ -3189,8 +2136,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "361": [],
@@ -3203,28 +2150,7 @@
     "2026-12-22": {
       "date": "2026-12-22",
       "source": "https://www.kistis.susu.ru/images/news/2026/12/22_12_26.pdf",
-      "bells": {
-        "1": {
-          "startTime": "08:30",
-          "endTime": "09:15"
-        },
-        "2": {
-          "startTime": "09:20",
-          "endTime": "10:05"
-        },
-        "3": {
-          "startTime": "10:25",
-          "endTime": "11:10"
-        },
-        "4": {
-          "startTime": "11:15",
-          "endTime": "12:00"
-        },
-        "5": {
-          "startTime": "12:30",
-          "endTime": "13:15"
-        }
-      },
+      "bells": {},
       "hasOwnBellSchedule": false,
       "status": null,
       "statusSource": null,
@@ -3235,22 +2161,22 @@
             "number": 1,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Введение в спец. Коростылев В.Л.",
             "room": "315",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "101": [
@@ -3258,22 +2184,22 @@
             "number": 1,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Введение в спец. Коростылев В.Л.",
             "room": "315",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "102": [
@@ -3281,29 +2207,29 @@
             "number": 1,
             "subject": "Введение в спец. Коростылев В.Л.",
             "room": "315",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "315",
             "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "103": [
@@ -3311,22 +2237,22 @@
             "number": 2,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "110": [],
@@ -3335,8 +2261,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "201": [],
@@ -3349,8 +2275,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "301": [],
@@ -3363,8 +2289,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "401": [],
@@ -3377,22 +2303,22 @@
             "number": 1,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "107": [
@@ -3400,22 +2326,22 @@
             "number": 1,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "112": [],
@@ -3427,8 +2353,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "307": [],
@@ -3437,22 +2363,22 @@
             "number": 1,
             "subject": "Русский язык Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Русский язык Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "340": [],
@@ -3463,22 +2389,22 @@
             "number": 2,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "121": [
@@ -3486,22 +2412,22 @@
             "number": 1,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "220": [],
@@ -3514,15 +2440,15 @@
             "number": 2,
             "subject": "Литература Сивачева А.Н.",
             "room": "303",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "161": [
@@ -3530,15 +2456,15 @@
             "number": 2,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "260": [],
@@ -3548,8 +2474,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "361": [],
@@ -3562,28 +2488,7 @@
     "2026-12-23": {
       "date": "2026-12-23",
       "source": "https://www.kistis.susu.ru/images/news/2026/12/23_12_26.pdf",
-      "bells": {
-        "1": {
-          "startTime": "08:30",
-          "endTime": "09:15"
-        },
-        "2": {
-          "startTime": "09:20",
-          "endTime": "10:05"
-        },
-        "3": {
-          "startTime": "10:25",
-          "endTime": "11:10"
-        },
-        "4": {
-          "startTime": "11:15",
-          "endTime": "12:00"
-        },
-        "5": {
-          "startTime": "12:30",
-          "endTime": "13:15"
-        }
-      },
+      "bells": {},
       "hasOwnBellSchedule": false,
       "status": null,
       "statusSource": null,
@@ -3594,22 +2499,22 @@
             "number": 1,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "101": [
@@ -3617,29 +2522,29 @@
             "number": 1,
             "subject": "Обществознание Шумакова А.О.",
             "room": "405",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "102": [
@@ -3647,15 +2552,15 @@
             "number": 2,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "103": [
@@ -3663,15 +2568,15 @@
             "number": 2,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культура Гареев Р.М.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "110": [],
@@ -3680,8 +2585,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "201": [],
@@ -3694,8 +2599,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "301": [],
@@ -3708,8 +2613,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "401": [],
@@ -3722,22 +2627,22 @@
             "number": 2,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Насырова Н.Р.",
             "room": "301",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "107": [
@@ -3745,22 +2650,22 @@
             "number": 2,
             "subject": "Иностранный язык Насырова Н.Р.",
             "room": "301",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "112": [],
@@ -3772,8 +2677,8 @@
             "number": 2,
             "subject": "среда сессия",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "307": [
@@ -3781,8 +2686,8 @@
             "number": 2,
             "subject": "сессия",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "140": [
@@ -3790,22 +2695,22 @@
             "number": 2,
             "subject": "Русский язык Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "340": [
@@ -3813,8 +2718,8 @@
             "number": 2,
             "subject": "сессия",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "350": [
@@ -3822,8 +2727,8 @@
             "number": 2,
             "subject": "сессия",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "440": [
@@ -3831,8 +2736,8 @@
             "number": 2,
             "subject": "сессия",
             "room": null,
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "120": [
@@ -3840,15 +2745,15 @@
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "121": [
@@ -3856,22 +2761,22 @@
             "number": 1,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "220": [],
@@ -3884,22 +2789,22 @@
             "number": 2,
             "subject": "Информатика Жигарева С.А.",
             "room": "205",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "403",
             "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "161": [
@@ -3907,22 +2812,22 @@
             "number": 1,
             "subject": "Информатика Жигарева С.А.",
             "room": "205",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Сивачева А.Н.",
             "room": "303",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "260": [],
@@ -3932,8 +2837,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "361": [],
@@ -3946,28 +2851,7 @@
     "2026-12-24": {
       "date": "2026-12-24",
       "source": "https://www.kistis.susu.ru/images/news/2026/12/24_12_26.pdf",
-      "bells": {
-        "1": {
-          "startTime": "08:30",
-          "endTime": "09:15"
-        },
-        "2": {
-          "startTime": "09:20",
-          "endTime": "10:05"
-        },
-        "3": {
-          "startTime": "10:25",
-          "endTime": "11:10"
-        },
-        "4": {
-          "startTime": "11:15",
-          "endTime": "12:00"
-        },
-        "5": {
-          "startTime": "12:30",
-          "endTime": "13:15"
-        }
-      },
+      "bells": {},
       "hasOwnBellSchedule": false,
       "status": null,
       "statusSource": null,
@@ -3978,22 +2862,22 @@
             "number": 1,
             "subject": "Обществознание Шумакова А.О.",
             "room": "405",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "101": [
@@ -4001,22 +2885,22 @@
             "number": 2,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Обществознание Шумакова А.О.",
             "room": "405",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "102": [
@@ -4024,15 +2908,15 @@
             "number": 2,
             "subject": "Русский язык Голощапова Т.Г.",
             "room": "406",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Уварова Г.П.",
             "room": "401",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "103": [
@@ -4040,15 +2924,15 @@
             "number": 2,
             "subject": "Иностранный язык Уварова Г.П.",
             "room": "401",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "110": [],
@@ -4057,8 +2941,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "201": [],
@@ -4071,8 +2955,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "301": [],
@@ -4085,8 +2969,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "401": [],
@@ -4099,22 +2983,22 @@
             "number": 1,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "107": [
@@ -4122,22 +3006,22 @@
             "number": 1,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Физическая культ. Гузаиров А.В.",
             "room": null,
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "112": [],
@@ -4151,29 +3035,29 @@
             "number": 1,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Русский язык Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "109/2",
             "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "340": [],
@@ -4184,22 +3068,22 @@
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Иностранный язык Уварова Г.П.",
             "room": "401",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "121": [
@@ -4207,22 +3091,22 @@
             "number": 1,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "История Шумакова А.О.",
             "room": "405",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "220": [],
@@ -4235,22 +3119,22 @@
             "number": 1,
             "subject": "Обществознание Ахудьянов И.М.",
             "room": "317",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Обществознание Ахудьянов И.М.",
             "room": "317",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "161": [
@@ -4258,22 +3142,22 @@
             "number": 2,
             "subject": "Обществознание Ахудьянов И.М.",
             "room": "317",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "403",
             "room": null,
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "260": [],
@@ -4283,8 +3167,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "361": [],
@@ -4297,28 +3181,7 @@
     "2026-12-25": {
       "date": "2026-12-25",
       "source": "https://www.kistis.susu.ru/images/news/2026/12/25_12_26.pdf",
-      "bells": {
-        "1": {
-          "startTime": "08:30",
-          "endTime": "09:15"
-        },
-        "2": {
-          "startTime": "09:20",
-          "endTime": "10:05"
-        },
-        "3": {
-          "startTime": "10:25",
-          "endTime": "11:10"
-        },
-        "4": {
-          "startTime": "11:15",
-          "endTime": "12:00"
-        },
-        "5": {
-          "startTime": "12:30",
-          "endTime": "13:15"
-        }
-      },
+      "bells": {},
       "hasOwnBellSchedule": false,
       "status": null,
       "statusSource": null,
@@ -4329,15 +3192,15 @@
             "number": 2,
             "subject": "Введение в спец. Коростылев В.Л.",
             "room": "315",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "101": [
@@ -4345,22 +3208,22 @@
             "number": 1,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Введение в спец. Коростылев В.Л.",
             "room": "315",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "102": [
@@ -4368,22 +3231,22 @@
             "number": 3,
             "subject": "Математика Коростылева И.Е.",
             "room": "308",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 5,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "12:30",
-            "endTime": "13:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "103": [
@@ -4391,22 +3254,22 @@
             "number": 1,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "География Никулина Т.Л.",
             "room": "105",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Уварова Г.П.",
             "room": "401",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "110": [],
@@ -4415,8 +3278,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "201": [],
@@ -4429,8 +3292,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "301": [],
@@ -4443,8 +3306,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "401": [],
@@ -4457,29 +3320,29 @@
             "number": 1,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Обществознание Сторожук С.И.",
             "room": "217",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Насырова Н.Р.",
             "room": "301",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "107": [
@@ -4487,29 +3350,29 @@
             "number": 1,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Иностранный язык Насырова Н.Р.",
             "room": "301",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Обществознание Сторожук С.И.",
             "room": "217",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Физика Коростылева И.Е.",
             "room": "308",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "112": [],
@@ -4523,22 +3386,22 @@
             "number": 1,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Литература Коростылева Н.В.",
             "room": "109/2",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "340": [],
@@ -4549,22 +3412,22 @@
             "number": 1,
             "subject": "ОБ и ЗР Коростылев В.Л.",
             "room": "315",
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 2,
             "subject": "Иностранный язык Уварова Г.П.",
             "room": "401",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "121": [
@@ -4572,15 +3435,15 @@
             "number": 2,
             "subject": "Иностранный язык Беляева Е.В.",
             "room": "403",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Прир. и обесп. ЭБ Никулина Т.Л.",
             "room": "105",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "220": [],
@@ -4593,22 +3456,22 @@
             "number": 2,
             "subject": "Литература Сивачева А.Н.",
             "room": "303",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Литература Сивачева А.Н. (1 час)",
             "room": "303",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "161": [
@@ -4616,22 +3479,22 @@
             "number": 2,
             "subject": "Химия Мефодовская А.В.",
             "room": "202",
-            "startTime": "09:20",
-            "endTime": "10:05"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 3,
             "subject": "Литература Сивачева А.Н.",
             "room": "303",
-            "startTime": "10:25",
-            "endTime": "11:10"
+            "startTime": null,
+            "endTime": null
           },
           {
             "number": 4,
             "subject": "Литература Сивачева А.Н. (1 час)",
             "room": "303",
-            "startTime": "11:15",
-            "endTime": "12:00"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "260": [],
@@ -4641,8 +3504,8 @@
             "number": 1,
             "subject": "2026",
             "room": null,
-            "startTime": "08:30",
-            "endTime": "09:15"
+            "startTime": null,
+            "endTime": null
           }
         ],
         "361": [],

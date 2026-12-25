@@ -1,7 +1,7 @@
 export const MINI_APP_HTML = String.raw`<!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090d16"><title>ISTIS</title>
+<meta name="theme-color" content="#071323"><title>ISTIS</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#090d16;--panel:#111827;--panel2:#151e2e;--line:#253247;--text:#f4f7fc;--muted:#8795aa;--blue:#79a9ff;--blue2:#3e78d8;--green:#69d6a5;--red:#ff7f8e;--gold:#e5bd75}
@@ -409,6 +409,50 @@ body{background:radial-gradient(ellipse at 80% 0%,#193b66 0%,transparent 42%),#0
 .schedule-day-status.is-holiday{color:#c3e3ff;background:#235c8c55;border-color:#80c8ff60}
 .schedule-day-status{font-size:11px}.schedule-no-lessons{font-size:12px;line-height:1.45}
 button:focus-visible,select:focus-visible{outline:2px solid #9cc9ff;outline-offset:3px}
+
+/* IstiS 3.0.1 UI Polish — scoped, responsive navigation and access tiles. */
+:root{--ui-bottom-safe:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px),var(--tg-content-safe-area-inset-bottom,0px));--ui-icon:#b8d7ff}
+body{padding-top:0;padding-bottom:calc(78px + var(--ui-bottom-safe));-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.app{padding-top:max(18px,env(safe-area-inset-top,0px),var(--tg-content-safe-area-inset-top,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.ui-icon{display:block;width:22px;height:22px;flex:none;color:inherit}
+.quick{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:12px}
+.quick-card{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:12px;padding:14px;min-height:120px;min-width:0;width:100%;max-width:100%;border-radius:18px;background:linear-gradient(150deg,#18304d,#112139 80%);border:1px solid #6b93c33d;box-shadow:0 6px 18px #02091633;text-align:left}
+.quick-card .quick-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;color:var(--ui-icon);background:linear-gradient(145deg,#2c5687,#1a3456);border:1px solid #9ac8ff30;box-shadow:inset 0 1px #b4d2ff12}
+.quick-card .quick-icon .ui-icon{width:21px;height:21px}
+.quick-copy{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;min-width:0}
+.quick-title,.quick-sub{display:block;max-width:100%;min-width:0;white-space:normal;overflow-wrap:break-word;word-break:normal;overflow:visible;text-overflow:clip}
+.quick-title{font-size:14px;line-height:1.28;letter-spacing:-.02em;color:#ecf4ff;font-weight:720}
+.quick-sub{margin:0;font-size:12px;line-height:1.35;color:#a6bad5;font-weight:400}
+.quick-card:active{transform:scale(.975);border-color:#9dccff70}
+.quick-card:active .quick-icon{transform:none}
+.quick-card:after{display:none}
+.stat-label,.item-subject{white-space:normal;overflow-wrap:anywhere;overflow:visible;text-overflow:clip}
+.stat-label{line-height:1.3}
+.tabs{padding:7px max(5px,env(safe-area-inset-right,0px)) calc(7px + var(--ui-bottom-safe)) max(5px,env(safe-area-inset-left,0px));background:#0b1729!important;border-top:1px solid #77a5e02f;box-shadow:0 -8px 26px #02091640}
+.tabbar{grid-template-columns:repeat(7,minmax(0,1fr));gap:0;align-items:stretch;width:100%;max-width:740px}
+.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:56px;padding:7px 1px 5px;border-radius:11px;color:#a0b6d2;font-size:10px;font-weight:600;letter-spacing:-.025em;line-height:1.15;box-shadow:none}
+.tab .ico{display:grid;place-items:center;width:25px;height:25px;line-height:1;color:inherit}
+.tab .ui-icon{width:21px;height:21px}
+.tab-label{display:block;max-width:100%;white-space:nowrap;line-height:1.15;text-align:center}
+.tab-label-compact{display:none}
+.tab.active{color:#d7eaff;background:#1a3557;box-shadow:inset 0 0 0 1px #8dbaff24}
+.tab.active:after{display:none}
+.tab.active .ico{transform:none;color:#b8d9ff}
+.tab:active{transform:scale(.94)}
+.schedule-heading-icon .ui-icon,.schedule-group-icon .ui-icon{width:22px;height:22px}
+@media(max-width:374px){
+ .app{padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+ .quick{gap:9px}.quick-card{padding:12px;gap:10px;min-height:114px}.quick-title{font-size:13px}.quick-sub{font-size:11px}
+ .tabs{padding-left: max(4px,env(safe-area-inset-left,0px));padding-right:max(4px,env(safe-area-inset-right,0px))}
+ .tab{font-size:9px;min-height:54px}.tab .ui-icon{width:20px;height:20px}
+ .tab-label-full{display:none}.tab-label-compact{display:block}
+}
+@media(min-width:680px){
+ .quick{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .app{padding-left:28px;padding-right:28px}
+ .tab{font-size:11px;gap:4px}
+}
+@media(prefers-reduced-motion:reduce){.quick-card:active,.tab:active{transform:none}}
 </style></head>
 <body><main class="app">
 <header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник">↻</button><div class="avatar" id="avatar">I</div></div></header>
@@ -420,7 +464,16 @@ button:focus-visible,select:focus-visible{outline:2px solid #9cc9ff;outline-offs
 <div class="section-head"><div class="section-title">Динамика оценок</div><span class="muted">по месяцам</span></div><div class="panel" id="gradeTrend"><div class="empty">Динамика появится после накопления оценок</div></div>
 <div class="section-head"><div class="section-title">Распределение оценок</div><span class="muted">всего</span></div><div class="panel" id="gradeDistribution"><div class="empty">Распределение появится после загрузки оценок</div></div>
 <div class="section-head"><div class="section-title">Быстрый доступ</div></div>
-<div class="quick"><button class="quick-card" data-go="schedule"><span class="quick-icon">▦</span><span><span class="quick-title">Расписание</span><span class="quick-sub">Занятия и аудитории</span></span></button><button class="quick-card" data-go="grades"><span class="quick-icon">✧</span><span><span class="quick-title">Оценки</span><span class="quick-sub">История результатов</span></span></button><button class="quick-card" data-go="tasks"><span class="quick-icon">✓</span><span><span class="quick-title">Задания</span><span class="quick-sub">Что нужно выполнить</span></span></button><button class="quick-card" data-go="ai"><span class="quick-icon">✳</span><span><span class="quick-title">ИИ-помощник</span><span class="quick-sub">Задать вопрос</span></span></button><button class="quick-card" data-go="mail"><span class="quick-icon">✉</span><span><span class="quick-title">Почта</span><span class="quick-sub">Письма NetCity</span></span></button><button class="quick-card" data-go="calendar"><span class="quick-icon">▦</span><span><span class="quick-title">Календарь</span><span class="quick-sub">Пары по датам</span></span></button><button class="quick-card" data-go="notifications"><span class="quick-icon">◉</span><span><span class="quick-title">Центр уведомлений</span><span class="quick-sub">Новые события и история</span></span></button></div>
+<div class="quick">
+<button type="button" class="quick-card" data-go="schedule"><span class="quick-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M7 2v4m10-4v4M3 9h18M7 13h3m4 0h3m-10 4h3m4 0h3"/></svg></span><span class="quick-copy"><span class="quick-title">Расписание</span><span class="quick-sub">Занятия и аудитории</span></span></button>
+<button type="button" class="quick-card" data-go="grades"><span class="quick-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 19V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z"/><path d="m8 13 3-3 3 2 3-4M8 17h8"/></svg></span><span class="quick-copy"><span class="quick-title">Оценки</span><span class="quick-sub">История результатов</span></span></button>
+<button type="button" class="quick-card" data-go="tasks"><span class="quick-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8.5 13 2 2L15.5 10m-7 8h7"/></svg></span><span class="quick-copy"><span class="quick-title">Задания</span><span class="quick-sub">Список дел</span></span></button>
+<button type="button" class="quick-card" data-go="ai"><span class="quick-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3Z"/><path d="M19 3v4m-2-2h4M5 18v4m-2-2h4"/></svg></span><span class="quick-copy"><span class="quick-title">ИИ-помощник</span><span class="quick-sub">Задать вопрос</span></span></button>
+<button type="button" class="quick-card" data-go="mail"><span class="quick-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span><span class="quick-copy"><span class="quick-title">Почта</span><span class="quick-sub">Письма NetCity</span></span></button>
+<button type="button" class="quick-card" data-go="calendar"><span class="quick-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M7 2v4m10-4v4M3 9h18"/><circle cx="12" cy="15" r="2.5"/></svg></span><span class="quick-copy"><span class="quick-title">Календарь</span><span class="quick-sub">Пары по датам</span></span></button>
+<button type="button" class="quick-card" data-go="notifications"><span class="quick-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 19a2 2 0 0 0 4 0"/></svg></span><span class="quick-copy"><span class="quick-title">Уведомления</span><span class="quick-sub">Новые события</span></span></button>
+<button type="button" class="quick-card" data-go="profile"><span class="quick-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a6.5 6.5 0 0 1 6.5-6.5h2a6.5 6.5 0 0 1 6.5 6.5V20"/></svg></span><span class="quick-copy"><span class="quick-title">Профиль</span><span class="quick-sub">Аккаунт и настройки</span></span></button>
+</div>
 <div class="section-head"><div class="section-title">Ближайшие занятия</div><button class="section-link" data-go="schedule">Все →</button></div><div class="panel" id="homeLessons"><div class="loader"></div></div>
 <div class="section-head"><div class="section-title">Ближайшие задания</div><button class="section-link" data-go="tasks">Все →</button></div><div class="panel" id="homeTasks"><div class="empty">Загрузка заданий</div></div>
 </section>
@@ -428,9 +481,9 @@ button:focus-visible,select:focus-visible{outline:2px solid #9cc9ff;outline-offs
 <section id="notifications" class="screen"><button class="back" data-go="home">← Главная</button><div class="row"><h1 class="heading" style="margin-bottom:10px">Центр уведомлений</h1><button class="tool-btn" id="markNotificationsRead">Прочитать всё</button></div><div class="panel"><div class="row"><span class="row-title">История событий</span><span class="muted" id="notificationCount">Загрузка…</span></div><div id="notificationList"><div class="loader"></div></div></div></section>
 <section id="schedule" class="screen schedule-screen">
 <button class="back" data-go="home">← Главная</button>
-<div class="schedule-heading"><div><div class="schedule-eyebrow">ТВОЙ УЧЕБНЫЙ ПЛАН</div><h1 class="heading">Расписание</h1></div><div class="schedule-heading-icon">✦</div></div>
+<div class="schedule-heading"><div><div class="schedule-eyebrow">ТВОЙ УЧЕБНЫЙ ПЛАН</div><h1 class="heading">Расписание</h1></div><div class="schedule-heading-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M7 2v4m10-4v4M3 9h18M7 13h3m4 0h3m-10 4h3m4 0h3"/></svg></div></div>
 <div class="schedule-group-card">
-<div class="schedule-group-top"><span class="schedule-group-icon">🎓</span><div><div class="schedule-group-label">МОЯ ГРУППА</div><div class="schedule-group-caption" id="groupScheduleMeta">Официальное расписание колледжа</div></div></div>
+<div class="schedule-group-top"><span class="schedule-group-icon"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m2 9 10-5 10 5-10 5-10-5Zm4 2v5c3 3 9 3 12 0v-5m4-2v7"/></svg></span><div><div class="schedule-group-label">МОЯ ГРУППА</div><div class="schedule-group-caption" id="groupScheduleMeta">Официальное расписание колледжа</div></div></div>
 <select id="groupScheduleSelect" class="mail-field schedule-group-select" aria-label="Выбрать учебную группу"><option value="">Загрузка списка групп…</option></select>
 </div>
 <div class="schedule-week-card">
@@ -446,11 +499,19 @@ button:focus-visible,select:focus-visible{outline:2px solid #9cc9ff;outline-offs
 <section id="profile" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Профиль</h1><div class="panel"><div class="row"><span class="muted">Аккаунт Telegram</span><strong class="profile-value" id="profileName">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">ID аккаунта</span><strong class="profile-value" id="profileId">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Школа / организация</span><strong class="profile-value" id="profileSchool">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Мониторинг</span><strong class="profile-value" id="profileStatus" style="color:var(--green)">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Последняя проверка</span><strong class="profile-value" id="profileLastCheck">—</strong></div></div><div class="panel"><div class="row-title">Настройки уведомлений</div><div class="settings-list"><label class="setting-row">Новые оценки<input class="switch" type="checkbox" id="settingMarks" checked></label><label class="setting-row">Новые точки<input class="switch" type="checkbox" id="settingDots" checked></label><label class="setting-row">Пропуски<input class="switch" type="checkbox" id="settingAbsences" checked></label><label class="setting-row">Утренний обзор<input class="switch" type="checkbox" id="settingMorning" checked></label><label class="setting-row">Вечерний обзор<input class="switch" type="checkbox" id="settingEvening"></label><label class="setting-row">Напоминание о следующей паре<input class="switch" type="checkbox" id="settingNextLesson" checked></label><label class="setting-row">Тихие часы<input class="switch" type="checkbox" id="settingQuiet"></label></div><div class="row" style="margin-top:12px"><span class="muted">Начало тихих часов</span><input class="mail-field" style="width:115px" id="quietStart" type="time" value="22:00"></div><div class="row" style="margin-top:8px"><span class="muted">Окончание</span><input class="mail-field" style="width:115px" id="quietEnd" type="time" value="07:00"></div><button class="mail-action" style="width:100%;margin-top:14px" id="saveSettings">Сохранить настройки</button><div class="save-status" id="settingsStatus"></div></div><div class="panel"><div class="row-title">IstiS · Digital student service</div><p class="muted" style="line-height:1.5;margin:7px 0 0">Твой учебный кабинет в Telegram.</p></div></section>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </main>
-<nav class="tabs"><div class="tabbar"><button class="tab active" data-tab="home"><span class="ico">⌂</span>Главная</button><button class="tab" data-tab="calendar"><span class="ico">▦</span>Календарь</button><button class="tab" data-tab="grades"><span class="ico">✧</span>Оценки</button><button class="tab" data-tab="tasks"><span class="ico">✓</span>Задания</button><button class="tab" data-tab="mail"><span class="ico">✉</span>Почта</button><button class="tab" data-tab="notifications"><span class="ico">◉</span>Уведомления</button><button class="tab" data-tab="profile"><span class="ico">◉</span>Профиль</button></div></nav>
+<nav class="tabs" aria-label="Основная навигация"><div class="tabbar">
+<button type="button" class="tab active" data-tab="home" aria-label="Главная" aria-current="page"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></span><span class="tab-label">Главная</span></button>
+<button type="button" class="tab" data-tab="calendar" aria-label="Календарь"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M7 2v4m10-4v4M3 9h18"/><circle cx="12" cy="15" r="2.5"/></svg></span><span class="tab-label tab-label-full">Календарь</span><span class="tab-label tab-label-compact" aria-hidden="true">Даты</span></button>
+<button type="button" class="tab" data-tab="grades" aria-label="Оценки"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 19V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2Z"/><path d="m8 13 3-3 3 2 3-4M8 17h8"/></svg></span><span class="tab-label">Оценки</span></button>
+<button type="button" class="tab" data-tab="tasks" aria-label="Задания"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="5" width="14" height="16" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m8.5 13 2 2L15.5 10m-7 8h7"/></svg></span><span class="tab-label">Задания</span></button>
+<button type="button" class="tab" data-tab="mail" aria-label="Почта"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span><span class="tab-label">Почта</span></button>
+<button type="button" class="tab" data-tab="notifications" aria-label="Уведомления"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 19a2 2 0 0 0 4 0"/></svg></span><span class="tab-label">События</span></button>
+<button type="button" class="tab" data-tab="profile" aria-label="Профиль"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a6.5 6.5 0 0 1 6.5-6.5h2a6.5 6.5 0 0 1 6.5 6.5V20"/></svg></span><span class="tab-label">Профиль</span></button>
+</div></nav>
 <script>
 (function(){
 const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
-if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#090d16");tg.setBackgroundColor("#090d16")}catch(e){}}
+if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#071323");tg.setBackgroundColor("#071323")}catch(e){}}
 const data={marks:[],dots:[],absences:[],assignments:[],schedule:[]};
 let scheduleWeekIndex=0;
 let groupScheduleDays=[];
@@ -470,7 +531,7 @@ function showToast(message,type="info"){
 function dateLabel(value){if(!value)return "";const p=String(value).split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:String(value)}
 function localDateKey(value=new Date()){return new Date(value.getTime()+5*3600000).toISOString().slice(0,10)}
 function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));window.scrollTo(0,0);if(name==="ai"&&viewNeedsRefresh("ai"))loadAIHistory();if(name==="mail"&&viewNeedsRefresh("mail"))loadMail();if(name==="calendar")renderCalendar();if(name==="notifications"&&viewNeedsRefresh("notifications"))loadNotifications();if(name==="profile"&&viewNeedsRefresh("profile"))loadSettings();if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}
+function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>{const active=x.dataset.tab===name;x.classList.toggle("active",active);if(active)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});window.scrollTo(0,0);if(name==="ai"&&viewNeedsRefresh("ai"))loadAIHistory();if(name==="mail"&&viewNeedsRefresh("mail"))loadMail();if(name==="calendar")renderCalendar();if(name==="notifications"&&viewNeedsRefresh("notifications"))loadNotifications();if(name==="profile"&&viewNeedsRefresh("profile"))loadSettings();if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 function renderSchedule(){

@@ -7,7 +7,7 @@ import { getSubjectGradeStats, buildGradeAnalytics } from "./grade-stats.js";
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
-const RELEASE_VERSION = "3.0.0";
+const RELEASE_VERSION = "3.0.1";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 

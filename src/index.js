@@ -1,12 +1,13 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 import { MINI_APP_HTML } from "./miniapp.js";
 import { buildGroupPicker, getGroup, GROUPS } from "./group-catalog.js";
-import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, chelyabinskDateKey, groupScheduleDates, resolveGroupScheduleDay, getOfficialHoliday } from "./group-schedule.js";
-import { getSubjectGradeStats } from "./grade-stats.js";
+import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, buildGroupCalendar, chelyabinskDateKey, getOfficialHoliday } from "./group-schedule.js";
+import { getSubjectGradeStats, buildGradeAnalytics } from "./grade-stats.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
+const RELEASE_VERSION = "3.0.0";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
@@ -21,7 +22,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, service: "IstiS Diary Bot", status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
+      return json({ ok: true, service: "IstiS Diary Bot", version: RELEASE_VERSION, status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
     }
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "GET" && url.pathname === "/miniapp") return new Response(MINI_APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -261,21 +262,10 @@ async function miniAppAI(request, env) {
   if (!prompt) return json({ ok: false, error: "Напиши вопрос." }, 400);
   if (!env.AI?.run) return json({ ok: false, error: "ИИ сейчас не подключён к Worker." }, 503);
   const snapshot = await loadJournalSnapshot(env, userId);
-  const subjectTotals = {};
-  for (const item of snapshot?.marks ?? []) {
-    const value = Number(item.mark);
-    if (!Number.isFinite(value) || value <= 0) continue;
-    const key = String(item.subject ?? "Без предмета");
-    if (!subjectTotals[key]) subjectTotals[key] = { sum: 0, count: 0, recent: [] };
-    subjectTotals[key].sum += value;
-    subjectTotals[key].count++;
-    subjectTotals[key].recent.push({ date: item.date, mark: value });
-  }
-  const subjectStats = Object.entries(subjectTotals).map(([subject, value]) => ({
-    subject, average: Number((value.sum / value.count).toFixed(2)), count: value.count,
-    recent: value.recent.slice(-5)
-  })).sort((a, b) => a.average - b.average);
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const subjectStats = getSubjectGradeStats(snapshot?.marks ?? []).map(row => ({
+    ...row, average: Number(row.average.toFixed(2))
+  }));
+  const todayKey = chelyabinskDateKey();
   const compact = snapshot ? {
     marks: (snapshot.marks ?? []).slice(-80).map(x => ({ date:x.date, subject:x.subject, mark:x.mark, type:x.type })),
     subjectStats,
@@ -326,12 +316,9 @@ async function miniAppGroupSchedule(request, env) {
     const selected = getGroup(selectedData.group);
     const data = await fetchOfficialGroupSchedule(env);
     const today = chelyabinskDateKey();
-    const dates = groupScheduleDates(today);
-    const schedule = selected ? dates.map(date => {
-      const { status, statusSource, statusReason, hasOfficialGroupEntry, lessons: rawLessons } = resolveGroupScheduleDay(data, date, selected.code);
-      const lessons = rawLessons.map(lesson => ({ number: String(lesson.number ?? ""), startTime: String(lesson.startTime ?? ""), endTime: String(lesson.endTime ?? ""), subject: String(lesson.subject ?? ""), room: String(lesson.room ?? "") }));
-      return { date, status, statusSource, statusReason, hasOfficialGroupEntry, lessons };
-    }) : [];
+    const schedule = selected ? buildGroupCalendar(data, selected.code, today).map(day => ({
+      ...day, lessons: day.lessons.map(lesson => ({ number: String(lesson.number ?? ""), startTime: String(lesson.startTime ?? ""), endTime: String(lesson.endTime ?? ""), subject: String(lesson.subject ?? ""), room: String(lesson.room ?? "") }))
+    })) : [];
     return json({ ok: true, groups: GROUPS.map(group => ({ code: group.code, course: group.course, specialty: group.specialty })), selectedGroup: selected ? { code: selected.code, course: selected.course, specialty: selected.specialty } : null, schedule, generatedAt: data.generatedAt ?? null });
   } catch (error) {
     console.error("Mini App group schedule error:", error?.message ?? "unknown error");
@@ -364,6 +351,7 @@ async function miniAppData(request, env, ctx = null) {
   }
   const safeSnapshot = {
     marks: (snapshot.marks ?? []).slice(-100),
+    analytics: buildGradeAnalytics(snapshot.marks ?? []),
     dots: (snapshot.dots ?? []).slice(-100),
     absences: (snapshot.absences ?? []).slice(-100),
     assignments: (snapshot.assignments ?? []).slice(-100),
@@ -1455,7 +1443,7 @@ async function sendDiaryExport(env, chatId, snapshot) {
   if (!response.ok || !result.ok) throw new Error("Не удалось отправить экспорт");
 }
 
-async function buildAdminScreen(stub) {
+async function buildAdminScreen(stub, page = 0, errorsOnly = false) {
   const response = await stub.fetch("https://diary-state/users");
   const data = await response.json();
   const users = data.users ?? [];
@@ -1467,26 +1455,36 @@ async function buildAdminScreen(stub) {
   const recent = connected.filter(user=>Number(user.createdAt)>=weekAgo).length;
   const errors = active.filter(user=>user.lastError).length;
   const checked = active.filter(user=>user.lastSuccessAt).length;
+  const stale = active.filter(user => !user.lastSuccessAt || Date.now() - Number(user.lastSuccessAt) > 60 * 60 * 1000).length;
+  const filtered = (errorsOnly ? connected.filter(user => user.lastError) : connected).slice().reverse();
+  const pages = Math.max(1, Math.ceil(filtered.length / 5));
+  page = Math.max(0, Math.min(pages - 1, Math.trunc(Number(page)) || 0));
   const eventsResponse = await stub.fetch("https://diary-state/admin-events");
   const events = (await eventsResponse.json()).events ?? [];
   const eventLabels = { connected: "подключил дневник", connect_failed: "не смог подключить дневник", deleted: "удалил дневник", paused: "мониторинг на паузе", resumed: "мониторинг возобновлён" };
-  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"Успешно проверены: "+checked,"С ошибками последней проверки: "+errors,"","<b>Последние события:</b>"];
-  for (const event of events.slice(-12).reverse()) {
+  const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"Успешно проверены: "+checked,"С ошибками последней проверки: "+errors,"Без успешной проверки за час: "+stale,"","<b>Последние события:</b>"];
+  for (const event of events.slice(-5).reverse()) {
     lines.push("• "+escapeHtml(event.username || event.userId)+" — "+(eventLabels[event.type] || event.type)+" ("+new Date(event.at).toLocaleString("ru-RU")+")");
-    if (event.type === "connect_failed" && event.reason) lines.push("   Причина: "+escapeHtml(event.reason));
+    if (event.type === "connect_failed" && event.reason) lines.push("   Причина: "+escapeHtml(String(event.reason).slice(0,100)));
   }
   if (!events.length) lines.push("Пока событий нет.");
   lines.push("", "<b>Пользователи (последние проверки):</b>");
   const keyboard = [];
-  for (const user of connected.slice(-15).reverse()) {
+  lines.push("Страница " + (page + 1) + "/" + pages + (errorsOnly ? " · Только ошибки" : ""));
+  for (const user of filtered.slice(page * 5, page * 5 + 5)) {
     const status = user.active ? "🟢" : "⏸";
     const detail = user.lastError ? "ошибка" : user.lastSuccessAt ? "проверен" : "ожидает проверки";
     lines.push(status+" "+escapeHtml(user.username || user.userId)+" — "+detail);
     lines.push("   Последняя попытка: "+(user.lastCheckedAt ? new Date(user.lastCheckedAt).toLocaleString("ru-RU") : "ещё не было"));
     lines.push("   Успешная проверка: "+(user.lastSuccessAt ? new Date(user.lastSuccessAt).toLocaleString("ru-RU") : "пока не было"));
-    if (user.lastError) lines.push("   ⚠️ Ошибка ("+(user.consecutiveErrors ?? 1)+" подряд): "+escapeHtml(user.lastError));
+    if (user.lastError) lines.push("   ⚠️ Ошибка ("+(user.consecutiveErrors ?? 1)+" подряд): "+escapeHtml(String(user.lastError).slice(0,140)));
     keyboard.push([{ text: (user.active ? "⏸ Пауза " : "▶️ Включить ") + String(user.username || user.userId).slice(0,24), callback_data: "a|toggle|" + user.userId }]);
   }
+  keyboard.push([{text:"Все",callback_data:"a|page|0|all"},{text:"Ошибки",callback_data:"a|page|0|errors"}]);
+  const nav = [];
+  if (page > 0) nav.push({text:"←",callback_data:"a|page|"+(page-1)+"|"+(errorsOnly?"errors":"all")});
+  if (page+1 < pages) nav.push({text:"→",callback_data:"a|page|"+(page+1)+"|"+(errorsOnly?"errors":"all")});
+  if(nav.length) keyboard.push(nav);
   keyboard.push([{ text: "📨 Обращения пользователей", callback_data: "t|list" }]);
   keyboard.push([{ text: "🔄 Обновить статистику", callback_data: "a|refresh" }]);
   return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
@@ -1506,7 +1504,7 @@ async function handleAdminCallback(callback, env) {
     const target = users.find(user=>String(user.userId)===String(parts[2]));
     if (target) await stub.fetch("https://diary-state/user-monitoring", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({userId:target.userId,active:!target.active}) });
   }
-  const screen = await buildAdminScreen(stub);
+  const screen = await buildAdminScreen(stub, parts[1] === "page" ? parts[2] : 0, parts[3] === "errors");
   await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: screen.text, parse_mode:"HTML", reply_markup:screen.reply_markup });
   await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
 }
@@ -1669,13 +1667,15 @@ async function answerWithAI(env, userId, chatId, prompt) {
   const history = Array.isArray(historyData.messages) ? historyData.messages.slice(-10) : [];
   const snapshot = await loadJournalSnapshot(env, userId);
   const compact = snapshot ? {
+    analytics: buildGradeAnalytics(snapshot.marks ?? []),
+    today: chelyabinskDateKey(),
     marks: (snapshot.marks ?? []).slice(-60).map(x => ({ date:x.date, subject:x.subject, mark:x.mark, type:x.type })),
     dots: (snapshot.dots ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, title:x.title })),
     absences: (snapshot.absences ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, reason:x.reason })),
     assignments: (snapshot.assignments ?? []).slice(-30).map(x => ({ dueDate:x.dueDate, subject:x.subject, title:x.title, mark:x.mark })),
     schedule: (snapshot.schedule ?? []).slice(0,14).map(day => ({ date:day.date, lessons:(day.lessons ?? []).map(x => ({ subject:x.subject, startTime:x.startTime, endTime:x.endTime, room:x.room })) }))
   } : null;
-  const system = "Ты — ИИ-помощник Telegram-бота IstiS. Отвечай по-русски, естественно, прямо и по существу. Сначала дай ответ именно на заданный вопрос, не уходи в сторону. По умолчанию отвечай кратко: обычно 1–4 предложения; раскрывай подробности, только если пользователь просит объяснить подробнее, привести примеры или составить конспект. Не начинай ответ с общих вступлений. Не добавляй шаблонные заключения, рекламу своих возможностей, фразы вроде «эта тема наверняка встретится на занятиях», «если будут вопросы — спрашивай» и навязчивые предложения продолжить разговор. Не используй эмодзи без необходимости. Не повторяй вопрос пользователя. Если вопрос неоднозначный, уточни только необходимое. Помогай с учёбой и обычными вопросами. Если вопрос касается оценок, точек, пропусков, расписания или заданий, используй только переданные данные дневника. Не придумывай отсутствующие записи и прямо говори, если данных нет или они могут быть устаревшими. Не утверждай, что выполнил действия в NetCity или изменил дневник. Не проси пароли, токены и другие секреты. Форматируй ответ обычным текстом Telegram, без Markdown-таблиц. Данные дневника (JSON): " + JSON.stringify(compact);
+  const system = "Ты — ИИ-помощник Telegram-бота IstiS. Отвечай по-русски, естественно, прямо и по существу. Сначала дай ответ именно на заданный вопрос, не уходи в сторону. По умолчанию отвечай кратко: обычно 1–4 предложения; раскрывай подробности, только если пользователь просит объяснить подробнее, привести примеры или составить конспект. Не начинай ответ с общих вступлений. Не добавляй шаблонные заключения, рекламу своих возможностей, фразы вроде «эта тема наверняка встретится на занятиях», «если будут вопросы — спрашивай» и навязчивые предложения продолжить разговор. Не используй эмодзи без необходимости. Не повторяй вопрос пользователя. Если вопрос неоднозначный, уточни только необходимое. Помогай с учёбой и обычными вопросами. Если вопрос касается оценок, точек, пропусков, расписания или заданий, используй только переданные данные дневника. Для средних баллов используй полную агрегированную аналитику, а не только последние записи. Не придумывай отсутствующие записи и прямо говори, если данных нет или они могут быть устаревшими. Не утверждай, что выполнил действия в NetCity или изменил дневник. Не проси пароли, токены и другие секреты. Форматируй ответ обычным текстом Telegram, без Markdown-таблиц. Данные дневника (JSON): " + JSON.stringify(compact);
   try {
     await telegram(env, "sendChatAction", { chat_id: chatId, action: "typing" });
     const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
@@ -2336,6 +2336,8 @@ async function healthCheck(env) {
     return json({
       ok: true,
       service: "IstiS Diary Bot",
+      version: RELEASE_VERSION,
+      ai_configured: Boolean(env.AI?.run),
       configured,
       telegram_api: "connected",
       diary_monitor: configured.netcity_login && configured.netcity_password && configured.persistent_state ? "ready" : "waiting_for_credentials",

@@ -149,6 +149,7 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str, fallback_bells: di
     bells = {**(fallback_bells or {}), **bells}
 
     groups: dict[str, list[dict]] = {}
+    group_statuses = {}
     for page in [node for node in root.iter() if local_name(node.tag) == "page"]:
         page_words = []
         for node in page.iter():
@@ -226,6 +227,9 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str, fallback_bells: di
                     cell_text = SPACE_RE.sub(" ", " ".join(word["text"] for word in cell_words)).strip(" -–—|")
                     if not cell_text:
                         continue
+                    if re.fullmatch(r"(?:зимние |летние |весенние |осенние )?каникулы", cell_text.casefold()):
+                        group_statuses[group_word["text"]] = "holiday"
+                        continue
                     tokens = cell_text.split()
                     room = None
                     if tokens and ROOM_RE.fullmatch(tokens[-1]):
@@ -248,7 +252,7 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str, fallback_bells: di
 
     for lessons in groups.values():
         lessons.sort(key=lambda item: item["number"])
-    if (not groups or not any(groups.values())) and day_status["status"] not in {"cancelled", "free"}:
+    if (not groups or not any(groups.values())) and not group_statuses and day_status["status"] not in {"cancelled", "free"}:
         raise ValueError(f"No lesson rows or explicit no-class notice could be extracted from {pdf_path.name}")
 
     return {
@@ -258,6 +262,7 @@ def parse_pdf(pdf_path: Path, date_key: str, source_url: str, fallback_bells: di
         "hasOwnBellSchedule": bool(daily_bells),
         **day_status,
         "groups": groups,
+        "groupStatuses": group_statuses,
     }
 
 

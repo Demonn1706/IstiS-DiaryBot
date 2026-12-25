@@ -24,30 +24,6 @@ export function groupScheduleDates(today, dayCount = 21) {
   return Array.from({ length: dayCount }, (_, index) => addDays(today, index));
 }
 
-export function resolveGroupScheduleDay(data, date, groupCode) {
-  const holiday = getOfficialHoliday(date);
-  if (holiday) {
-    return { date, status: "holiday", statusSource: holiday.source,
-      statusReason: "Зимние каникулы до 10 января включительно. Учёба с 11 января.",
-      hasOfficialGroupEntry: false, lessons: [], documentMissing: false };
-  }
-  const day = data?.days?.[date];
-  const documentMissing = !day || !day.groups || typeof day.groups !== "object";
-  const hasOfficialGroupEntry = Array.isArray(day?.groups?.[groupCode]);
-  const lessons = hasOfficialGroupEntry ? day.groups[groupCode] : [];
-  const rawStatus = String(day?.status ?? "").toLowerCase();
-  // A group without a column is unknown, even when other groups have classes.
-  // An explicit college-wide cancellation is an exception.
-  const status = rawStatus === "cancelled" ? "cancelled"
-    : !hasOfficialGroupEntry ? "unknown"
-    : rawStatus === "unknown" ? "unknown"
-    : !lessons.length ? "free"
-    : rawStatus === "shortened" ? "shortened" : "study";
-  return { date, status, statusSource: day?.statusSource ?? null,
-    statusReason: day?.statusReason ?? null, hasOfficialGroupEntry,
-    lessons: status === "cancelled" ? [] : lessons, documentMissing };
-}
-
 function dateKeyAtOffset(timestamp = Date.now(), offsetHours = CHELYABINSK_OFFSET_HOURS) {
   const shifted = new Date(timestamp + offsetHours * 60 * 60 * 1000);
   return shifted.getUTCFullYear() + "-" +
@@ -103,6 +79,36 @@ export async function fetchOfficialGroupSchedule(env) {
   return data;
 }
 
+// A published empty group column is not evidence of holidays.
+export function resolveGroupDay(data, date, groupCode) {
+  const holidayNotice = getOfficialHoliday(date);
+  if (holidayNotice) return { date, status:"holiday", statusSource:holidayNotice.source,
+    statusReason:"Зимние каникулы до 10 января включительно. Учёба с 11 января.",
+    hasOfficialGroupEntry:false, lessons:[], documentMissing:false };
+  const day = data?.days?.[date];
+  const hasOfficialGroupEntry = Array.isArray(day?.groups?.[groupCode]);
+  const raw = hasOfficialGroupEntry ? day.groups[groupCode] : [];
+  const isHolidayMarker = item => /^(?:зимние |летние |весенние |осенние )?каникулы$/iu.test(String(item?.subject ?? "").trim());
+  const lessons = raw.filter(item => !isHolidayMarker(item));
+  const groupStatus = day?.groupStatuses?.[groupCode];
+  const rawStatus = String(day?.status ?? "").toLowerCase();
+  const holiday = !lessons.length && (groupStatus === "holiday" || raw.some(isHolidayMarker)
+    || (rawStatus === "holiday" && day?.statusSource === "official_notice"));
+  const status = holiday ? "holiday"
+    : rawStatus === "cancelled" ? "cancelled"
+    : !hasOfficialGroupEntry || rawStatus === "unknown" ? "unknown"
+    : lessons.length ? (rawStatus === "shortened" ? "shortened" : "study") : "free";
+  return { date, status, statusSource: day?.statusSource ?? null, statusReason: day?.statusReason ?? null,
+    hasOfficialGroupEntry, lessons: status === "cancelled" || status === "unknown" ? [] : lessons, documentMissing: !day || !day.groups || typeof day.groups !== "object" };
+}
+
+export const resolveGroupScheduleDay = resolveGroupDay;
+
+export function buildGroupCalendar(data, groupCode, today, count = 21) {
+  // Ensure the next 21 days are present, including the first day after holidays.
+  return groupScheduleDates(today, count).map(date => resolveGroupDay(data, date, groupCode));
+}
+
 export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = Date.now()) {
   const group = getGroup(groupCode);
   if (!group) {
@@ -122,7 +128,7 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
   // silently disappearing from the week and looking like a free day.
   const dates = targetDate
     ? [targetDate]
-    : groupScheduleDates(today, 7);
+    : Array.from({ length: 7 }, (_, index) => addDays(today, index));
 
   const lines = [
     "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
@@ -136,16 +142,15 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     lines.push("На запрошенный период нет дат для отображения.");
   } else {
     for (const date of dates) {
-      const day = resolveGroupScheduleDay(data, date, group.code);
-      if (day.documentMissing && day.status === "unknown") {
+      const { lessons, status, documentMissing } = resolveGroupDay(data, date, group.code);
+      if (documentMissing && status === "unknown") {
         lines.push("🔹 <b>" + escapeHtml(formatDate(date)) + "</b>");
         lines.push("⚪ Официальный ежедневный документ на эту дату не найден.");
         lines.push("<i>Это не означает, что занятий нет или они отменены.</i>", "");
         continue;
       }
-      const { status, lessons } = day;
       const statusLabels = {
-        holiday: "❄️ Зимние каникулы. Учёба с 11 января.",
+        holiday: getOfficialHoliday(date) ? "❄️ Зимние каникулы. Учёба с 11 января." : "❄️ Каникулы по официальному расписанию.",
         cancelled: "🔴 Пары отменены по официальному уведомлению.",
         shortened: "🟡 Сокращённые пары по официальному расписанию.",
         study: "🟢 Учебный день.",
@@ -180,10 +185,8 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     lines.push("<i>Данные обновлены: " + escapeHtml(new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Yekaterinburg", dateStyle: "short", timeStyle: "short" }).format(new Date(generatedAt))) + " (ЕКБ)</i>");
   }
   lines.push("", "<i>Источник: официальные ежедневные расписания колледжа.</i>");
-  if (dates.some(date => getOfficialHoliday(date))) {
-    lines.push('<a href="' + WINTER_BREAK.source + '">Официальное объявление о каникулах</a>');
-  }
 
+  if (dates.some(date => getOfficialHoliday(date))) lines.push('<a href="' + WINTER_BREAK.source + '">Официальное объявление о каникулах</a>');
   const keyboard = [];
   if (targetDate) {
     keyboard.push([

@@ -221,7 +221,6 @@ input,select,textarea{accent-color:#78aaff}
 .schedule-day-status.is-study{color:#8ee0b6;background:#28564035;border-color:#70d5a044}
 .schedule-day-status.is-short{color:#f0ca82;background:#6a4b2038;border-color:#e5bd7555}
 .schedule-day-status.is-cancelled{color:#ff9daa;background:#642d3738;border-color:#ff879355}
-.schedule-day-status.is-holiday{color:#a9d8ff;background:#284d7838;border-color:#76b9ff55}
 .schedule-day-status.is-free{color:#aab8ca;background:#ffffff08;border-color:#ffffff12}
 .schedule-day-status.is-unknown{color:#b4bfd0;background:#ffffff06;border-color:#ffffff0b}
 .schedule-lesson-short{font-size:9px;color:#f0ca82;background:#6a4b2038;border:1px solid #e5bd7555;border-radius:7px;padding:4px 6px}
@@ -402,6 +401,14 @@ button:disabled{opacity:.48;transform:none!important}
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 
+/* IstiS 3: release candidate palette and readable calendar states */
+:root{--bg:#071323;--panel:#102139;--panel2:#142a45;--text:#edf5ff;--muted:#a9bdd7;--blue:#8ebeff}
+body{background:radial-gradient(ellipse at 80% 0%,#193b66 0%,transparent 42%),#071323}
+.hero{background:linear-gradient(125deg,#203f68,#10263f 70%,#102139);border-color:#5b85bb65}
+.panel,.stat,.quick-card{border:1px solid #6b93c32b;box-shadow:0 6px 24px #02091632}
+.schedule-day-status.is-holiday{color:#c3e3ff;background:#235c8c55;border-color:#80c8ff60}
+.schedule-day-status{font-size:11px}.schedule-no-lessons{font-size:12px;line-height:1.45}
+button:focus-visible,select:focus-visible{outline:2px solid #9cc9ff;outline-offset:3px}
 </style></head>
 <body><main class="app">
 <header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник">↻</button><div class="avatar" id="avatar">I</div></div></header>
@@ -461,7 +468,7 @@ function showToast(message,type="info"){
 }
 
 function dateLabel(value){if(!value)return "";const p=String(value).split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:String(value)}
-function localDateKey(value=new Date()){return value.getFullYear()+"-"+String(value.getMonth()+1).padStart(2,"0")+"-"+String(value.getDate()).padStart(2,"0")}
+function localDateKey(value=new Date()){return new Date(value.getTime()+5*3600000).toISOString().slice(0,10)}
 function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x.dataset.tab===name));window.scrollTo(0,0);if(name==="ai"&&viewNeedsRefresh("ai"))loadAIHistory();if(name==="mail"&&viewNeedsRefresh("mail"))loadMail();if(name==="calendar")renderCalendar();if(name==="notifications"&&viewNeedsRefresh("notifications"))loadNotifications();if(name==="profile"&&viewNeedsRefresh("profile"))loadSettings();if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
@@ -472,7 +479,7 @@ const weekMap=new Map();
 days.forEach(day=>{const date=new Date(day.date+"T00:00:00Z");const monday=new Date(date);monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));const key=monday.toISOString().slice(0,10);if(!weekMap.has(key))weekMap.set(key,[]);weekMap.get(key).push(day)});
 const weeks=[...weekMap.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
 const list=$("scheduleList"),label=$("scheduleWeekLabel"),count=$("scheduleWeekCount"),prev=$("schedulePrev"),next=$("scheduleNext");
-if(!weeks.length){label.textContent="Пока пусто";count.textContent="";list.innerHTML=selectedScheduleGroup?'<div class="schedule-empty"><div class="schedule-empty-icon">☁️</div><strong>Расписание пока недоступно</strong><span>Как только колледж опубликует расписание, оно появится здесь.</span></div>':'<div class="schedule-empty"><div class="schedule-empty-icon">🎒</div><strong>Сначала выбери свою группу</strong><span>Подберём расписание именно для тебя.</span></div>';prev.disabled=true;next.disabled=true;return}
+if(!weeks.length){label.textContent="Пока пусто";count.textContent="";list.innerHTML=selectedScheduleGroup?'<div class="schedule-empty"><div class="schedule-empty-icon">☁️</div><strong>Расписание пока не опубликовано</strong><span>Как только колледж опубликует расписание, оно появится здесь.</span></div>':'<div class="schedule-empty"><div class="schedule-empty-icon">🎒</div><strong>Сначала выбери свою группу</strong><span>Подберём расписание именно для тебя.</span></div>';prev.disabled=true;next.disabled=true;return}
 const today=localDateKey();let current=weeks.findIndex(([start,items])=>items.some(day=>day.date===today));if(current<0)current=weeks.findIndex(([start])=>start>=today);if(current<0)current=0;
 scheduleWeekIndex=Math.max(0,Math.min(weeks.length-1,scheduleWeekIndex));if(!renderSchedule.initialized){scheduleWeekIndex=current;renderSchedule.initialized=true}
 const [weekStart,weekDays]=weeks[scheduleWeekIndex];const startDate=new Date(weekStart+"T00:00:00Z"),endDate=new Date(startDate);endDate.setUTCDate(endDate.getUTCDate()+6);
@@ -513,43 +520,44 @@ $("schedulePrev").addEventListener("click",()=>{scheduleWeekIndex=Math.max(0,sch
 $("scheduleNext").addEventListener("click",()=>{const weeks=new Set((selectedScheduleGroup?groupScheduleDays:data.schedule||[]).map(day=>{const d=new Date(day.date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}));scheduleWeekIndex=Math.min(scheduleWeekIndex+1,Math.max(0,weeks.size-1));renderSchedule()});
 function render(){
 const marks=data.marks||[],dots=data.dots||[],abs=data.absences||[],tasks=data.assignments||[],days=data.schedule||[];
-const avg=marks.map(x=>Number(String(x.mark??"").trim().replace(",","."))).filter(x=>Number.isFinite(x)&&x>=1&&x<=5);$("average").textContent=avg.length?(avg.reduce((a,b)=>a+b,0)/avg.length).toFixed(2).replace(".",","):"—";
+const avg=marks.map(x=>Number(String(x.mark??"").trim().replace(",","."))).filter(x=>Number.isFinite(x)&&x>=1&&x<=5);$("average").textContent=data.analytics?.average!=null?data.analytics.average.toFixed(2).replace(".",","):avg.length?(avg.reduce((a,b)=>a+b,0)/avg.length).toFixed(2).replace(".",","):"—";
 $("dots").textContent=dots.length;$("absences").textContent=abs.length;$("gradeTotal").textContent=marks.length+" записей";
-const groups={};marks.forEach(x=>{const v=Number(String(x.mark??"").trim().replace(",","."));if(Number.isFinite(v)&&v>=1&&v<=5){const k=x.subject||"Без предмета";(groups[k]??=[]).push(v)}});
-const subjects=Object.entries(groups).map(([name,values])=>({name,avg:values.reduce((a,b)=>a+b,0)/values.length,count:values.length})).sort((a,b)=>b.avg-a.avg);
-$("subjectStats").innerHTML=subjects.length?subjects.slice(0,8).map(x=>'<div style="padding:10px 0;border-bottom:1px solid #ffffff0d"><div class="row"><span class="subject">'+esc(x.name)+'</span><span class="row-title">'+x.avg.toFixed(2).replace(".",",")+'</span></div><div style="height:5px;border-radius:8px;background:#253349;margin-top:8px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,x.avg/5*100)+'%;background:linear-gradient(90deg,#477fe0,#80b2ff);border-radius:8px"></div></div><div class="muted" style="margin-top:4px">'+x.count+' оценок</div></div>').join(""):'<div class="empty">Оценок для статистики пока нет</div>';
+const groups=Object.create(null);marks.forEach(x=>{const v=Number(String(x.mark??"").trim().replace(",","."));if(Number.isFinite(v)&&v>=1&&v<=5){const k=x.subject||"Без предмета";(groups[k]??=[]).push(v)}});
+const subjects=data.analytics?.subjects?.map(x=>({name:x.subject,avg:x.average,count:x.count}))||Object.entries(groups).map(([name,values])=>({name,avg:values.reduce((a,b)=>a+b,0)/values.length,count:values.length})).sort((a,b)=>b.avg-a.avg);
+$("subjectStats").innerHTML=subjects.length?subjects.map(x=>'<div style="padding:10px 0;border-bottom:1px solid #ffffff0d"><div class="row"><span class="subject">'+esc(x.name)+'</span><span class="row-title">'+x.avg.toFixed(2).replace(".",",")+'</span></div><div style="height:5px;border-radius:8px;background:#253349;margin-top:8px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,x.avg/5*100)+'%;background:linear-gradient(90deg,#477fe0,#80b2ff);border-radius:8px"></div></div><div class="muted" style="margin-top:4px">'+x.count+' оценок</div></div>').join(""):'<div class="empty">Оценок для статистики пока нет</div>';
 const monthly={};
 marks.forEach(x=>{
-const value=Number(x.mark);if(!Number.isFinite(value)||value<=0)return;
+const value=Number(x.mark);if(!Number.isFinite(value)||value<1||value>5)return;
 const raw=String(x.date||"");
 let match=raw.match(/^(\\d{4})-(\\d{2})/);
 if(!match){const d=raw.match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})/);if(d)match=[null,d[3],d[2]]}
 if(!match)return;
 const key=match[1]+"-"+match[2];(monthly[key]??=[]).push(value);
 });
-const trend=Object.entries(monthly).sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
+const trend=data.analytics?.monthly?.map(x=>[x.month,{length:x.count,average:x.average}])||Object.entries(monthly).sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
 $("gradeTrend").innerHTML=trend.length?'<div style="display:grid;grid-template-columns:repeat('+trend.length+',minmax(0,1fr));gap:9px;align-items:end;min-height:112px">'+trend.map(([month,values])=>{
-const value=values.reduce((a,b)=>a+b,0)/values.length;
+const value=values.average??values.reduce((a,b)=>a+b,0)/values.length;
 const label=new Intl.DateTimeFormat("ru-RU",{month:"short"}).format(new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1));
 return '<div style="text-align:center;min-width:0"><div class="row-title" style="font-size:12px;margin-bottom:7px">'+value.toFixed(2).replace(".",",")+'</div><div style="height:66px;display:flex;align-items:end;background:#253349;border-radius:9px;overflow:hidden"><div style="width:100%;height:'+Math.max(4,Math.min(100,value/5*100))+'%;background:linear-gradient(180deg,#8bbaff,#3974c8);border-radius:8px 8px 0 0"></div></div><div class="muted" style="margin-top:7px;text-transform:capitalize">'+label+'</div><div class="muted">'+values.length+' шт.</div></div>'
 }).join("")+'</div><div class="muted" style="margin-top:12px">Средний балл за каждый месяц · последние '+trend.length+' месяцев с оценками</div>':'<div class="empty">Пока недостаточно датированных оценок для графика</div>';
 
 const gradeCounts={2:0,3:0,4:0,5:0};
 marks.forEach(x=>{const value=Number(x.mark);if(Number.isInteger(value)&&Object.prototype.hasOwnProperty.call(gradeCounts,value))gradeCounts[value]++});
+if(data.analytics?.distribution)for(const g of [2,3,4,5])gradeCounts[g]=data.analytics.distribution[g]||0;
 const gradeCountTotal=Object.values(gradeCounts).reduce((a,b)=>a+b,0);
 $("gradeDistribution").innerHTML=gradeCountTotal?'<div style="display:flex;height:13px;border-radius:9px;overflow:hidden;background:#253349;margin-bottom:15px">'+[2,3,4,5].map(g=>'<div style="width:'+(gradeCounts[g]/gradeCountTotal*100)+'%;background:'+({2:"#d66d7c",3:"#d6a35d",4:"#6598dc",5:"#65c99b"}[g])+'"></div>').join("")+'</div>'+[5,4,3,2].map(g=>'<div style="display:flex;align-items:center;gap:10px;padding:7px 0"><span style="width:22px;font-size:13px;font-weight:800;color:'+({2:"#ff9daa",3:"#e5bd75",4:"#8bbaff",5:"#79ddb0"}[g])+'">'+g+'</span><div style="height:7px;flex:1;background:#253349;border-radius:8px;overflow:hidden"><div style="height:100%;width:'+(gradeCounts[g]/gradeCountTotal*100)+'%;background:'+({2:"#d66d7c",3:"#d6a35d",4:"#6598dc",5:"#65c99b"}[g])+';border-radius:8px"></div></div><span class="muted" style="width:74px;text-align:right">'+gradeCounts[g]+' · '+Math.round(gradeCounts[g]/gradeCountTotal*100)+'%</span></div>').join("")+'<div class="muted" style="margin-top:9px">Учтено оценок: '+gradeCountTotal+' · без учёта точек и других отметок</div>':'<div class="empty">Пока нет обычных оценок от 2 до 5</div>';
 const lessons=[];days.forEach(day=>(day.lessons||[]).forEach(item=>lessons.push({date:day.date,...item})));
 lessons.sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime));
 $("taskCount").textContent="Заданий: "+tasks.length;$("scheduleCount").textContent="Пар: "+lessons.length;
 const now=new Date(),today=localDateKey(now);
-const parseLessonTime=(date,time)=>{const match=String(time||"").match(/^(\d{1,2}):(\d{2})/);if(!match)return null;const value=new Date(date+"T00:00:00");value.setHours(Number(match[1]),Number(match[2]),0,0);return Number.isNaN(value.getTime())?null:value};
+const parseLessonTime=(date,time)=>{const match=String(time||"").match(/^(\d{1,2}):(\d{2})/);if(!match)return null;const value=new Date(date+"T"+match[1].padStart(2,"0")+":"+match[2]+":00+05:00");return Number.isNaN(value.getTime())?null:value};
 const activeLesson=lessons.find(x=>{if(x.date!==today)return false;const start=parseLessonTime(x.date,x.startTime),end=parseLessonTime(x.date,x.endTime);return start&&end&&start<=now&&end>now});
 const nextLesson=activeLesson||lessons.find(x=>{const start=parseLessonTime(x.date,x.startTime);return start&&start>now});
 $("heroLabel").textContent=activeLesson?"СЕЙЧАС · ИДЁТ ПАРА":"БЛИЖАЙШАЯ ПАРА";
-$("nextTitle").textContent=nextLesson?(nextLesson.subject||"Занятие"):"Ближайших занятий нет";
+$("nextTitle").textContent=nextLesson?(nextLesson.subject||"Занятие"):"Нет данных о ближайшей паре";
 $("nextMeta").textContent=nextLesson?((nextLesson.date===today?"Сегодня":dateLabel(nextLesson.date))+" · "+(nextLesson.startTime||"Время не указано")+" · ауд. "+(nextLesson.room||"—")):"В доступном расписании больше нет занятий";
 $("welcome").textContent="Твой учебный день";$("greeting").textContent=new Intl.DateTimeFormat("ru-RU",{weekday:"long",day:"numeric",month:"long"}).format(now).toUpperCase();
-const lessonHtml=lessons.slice(0,4).map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(dateLabel(x.date))+' · '+esc(x.startTime||"")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");
+const lessonHtml=lessons.filter(x=>x.date>=today).slice(0,4).map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(dateLabel(x.date))+' · '+esc(x.startTime||"")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");
 $("homeLessons").innerHTML=lessonHtml||'<div class="empty">Расписание пока не найдено</div>';
 const upcomingTasks=tasks.filter(x=>x.dueDate&&String(x.dueDate)>=today).slice().sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate))).slice(0,3);
 $("homeTasks").innerHTML=upcomingTasks.length?upcomingTasks.map(x=>'<div class="item"><div class="notice-icon">✓</div><div class="item-main"><div class="item-subject">' + esc(x.title||"Задание") + '</div><div class="item-date">' + esc(x.subject||"Предмет") + ' · срок до ' + esc(dateLabel(x.dueDate)) + '</div></div></div>').join(""):'<div class="empty">Нет заданий с ближайшим сроком</div>';
@@ -732,8 +740,8 @@ async function loadGroupSchedule(action="get",group=""){
   const result=await groupScheduleRequest(action,group);
   scheduleGroups=result.groups||[];selectedScheduleGroup=result.selectedGroup||null;groupScheduleDays=result.schedule||[];
   if(select){select.innerHTML='<option value="">Выбери группу</option>'+scheduleGroups.map(g=>'<option value="'+esc(g.code)+'">МпК-'+esc(g.code)+' · '+g.course+' курс</option>').join("");select.value=selectedScheduleGroup?.code||""}
-  if(meta)meta.textContent=selectedScheduleGroup?("МпК-"+selectedScheduleGroup.code+" · "+selectedScheduleGroup.specialty+" · официальный источник"):"Выбери свою группу, чтобы увидеть пары и аудитории.";
-  scheduleWeekIndex=0;renderSchedule();
+  if(meta)meta.textContent=selectedScheduleGroup?("МпК-"+selectedScheduleGroup.code+" · "+selectedScheduleGroup.specialty+" · "+(result.generatedAt?("Обновлено "+new Date(result.generatedAt).toLocaleString("ru-RU",{timeZone:"Asia/Yekaterinburg"})):"Дата обновления неизвестна")):"Выбери свою группу, чтобы увидеть пары и аудитории.";
+  scheduleWeekIndex=0;renderSchedule.initialized=false;renderSchedule();
  }catch(error){if(meta)meta.textContent=error.message;if($("scheduleList"))$("scheduleList").innerHTML='<div class="error">'+esc(error.message)+'</div>'}
 }
 $("groupScheduleSelect")?.addEventListener("change",event=>{const code=event.target.value;if(code)loadGroupSchedule("save",code);else{selectedScheduleGroup=null;groupScheduleDays=[];renderSchedule()}});

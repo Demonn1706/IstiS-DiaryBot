@@ -5,6 +5,25 @@ import { getGroup } from "./group-catalog.js";
 const DEFAULT_DATA_URL = "https://raw.githubusercontent.com/Demonn1706/IstiS-DiaryBot/feature/group-timetables/data/group-schedule.json";
 const CHELYABINSK_OFFSET_HOURS = 5;
 
+// Official, date-bounded college announcement (published 23 December 2026).
+// Do not infer holidays from a missing daily PDF; after the end date, require
+// normal timetable evidence again.
+const WINTER_BREAK = Object.freeze({
+  start: "2026-12-28",
+  end: "2027-01-10",
+  resume: "2027-01-11",
+  source: "https://www.kistis.susu.ru/index.php/1752-zimnie-kanikuly-43"
+});
+
+export function getOfficialHoliday(date) {
+  return date >= WINTER_BREAK.start && date <= WINTER_BREAK.end
+    ? WINTER_BREAK : null;
+}
+
+export function groupScheduleDates(today, dayCount = 21) {
+  return Array.from({ length: dayCount }, (_, index) => addDays(today, index));
+}
+
 function dateKeyAtOffset(timestamp = Date.now(), offsetHours = CHELYABINSK_OFFSET_HOURS) {
   const shifted = new Date(timestamp + offsetHours * 60 * 60 * 1000);
   return shifted.getUTCFullYear() + "-" +
@@ -62,28 +81,32 @@ export async function fetchOfficialGroupSchedule(env) {
 
 // A published empty group column is not evidence of holidays.
 export function resolveGroupDay(data, date, groupCode) {
+  const holidayNotice = getOfficialHoliday(date);
+  if (holidayNotice) return { date, status:"holiday", statusSource:holidayNotice.source,
+    statusReason:"Зимние каникулы до 10 января включительно. Учёба с 11 января.",
+    hasOfficialGroupEntry:false, lessons:[], documentMissing:false };
   const day = data?.days?.[date];
   const hasOfficialGroupEntry = Array.isArray(day?.groups?.[groupCode]);
   const raw = hasOfficialGroupEntry ? day.groups[groupCode] : [];
   const isHolidayMarker = item => /^(?:зимние |летние |весенние |осенние )?каникулы$/iu.test(String(item?.subject ?? "").trim());
   const lessons = raw.filter(item => !isHolidayMarker(item));
   const groupStatus = day?.groupStatuses?.[groupCode];
-  const rawStatus = day?.status;
+  const rawStatus = String(day?.status ?? "").toLowerCase();
   const holiday = !lessons.length && (groupStatus === "holiday" || raw.some(isHolidayMarker)
     || (rawStatus === "holiday" && day?.statusSource === "official_notice"));
   const status = holiday ? "holiday"
     : rawStatus === "cancelled" ? "cancelled"
-    : lessons.length ? (rawStatus === "shortened" ? "shortened" : "study")
-    : hasOfficialGroupEntry || rawStatus === "free" ? "free" : "unknown";
+    : !hasOfficialGroupEntry || rawStatus === "unknown" ? "unknown"
+    : lessons.length ? (rawStatus === "shortened" ? "shortened" : "study") : "free";
   return { date, status, statusSource: day?.statusSource ?? null, statusReason: day?.statusReason ?? null,
-    hasOfficialGroupEntry, lessons: status === "cancelled" ? [] : lessons };
+    hasOfficialGroupEntry, lessons: status === "cancelled" || status === "unknown" ? [] : lessons, documentMissing: !day || !day.groups || typeof day.groups !== "object" };
 }
 
+export const resolveGroupScheduleDay = resolveGroupDay;
+
 export function buildGroupCalendar(data, groupCode, today, count = 21) {
-  // Start on Monday so the first week is complete. Always expose missing days.
-  const weekday = new Date(today + "T00:00:00Z").getUTCDay();
-  const start = addDays(today, -((weekday + 6) % 7));
-  return Array.from({ length: count }, (_, i) => resolveGroupDay(data, addDays(start, i), groupCode));
+  // Ensure the next 21 days are present, including the first day after holidays.
+  return groupScheduleDates(today, count).map(date => resolveGroupDay(data, date, groupCode));
 }
 
 export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = Date.now()) {
@@ -119,15 +142,15 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     lines.push("На запрошенный период нет дат для отображения.");
   } else {
     for (const date of dates) {
-      const { lessons, status } = resolveGroupDay(data, date, group.code);
-      if (!data?.days?.[date] && status === "unknown") {
+      const { lessons, status, documentMissing } = resolveGroupDay(data, date, group.code);
+      if (documentMissing && status === "unknown") {
         lines.push("🔹 <b>" + escapeHtml(formatDate(date)) + "</b>");
         lines.push("⚪ Официальный ежедневный документ на эту дату не найден.");
         lines.push("<i>Это не означает, что занятий нет или они отменены.</i>", "");
         continue;
       }
       const statusLabels = {
-        holiday: "❄️ Каникулы по официальному расписанию.",
+        holiday: getOfficialHoliday(date) ? "❄️ Зимние каникулы. Учёба с 11 января." : "❄️ Каникулы по официальному расписанию.",
         cancelled: "🔴 Пары отменены по официальному уведомлению.",
         shortened: "🟡 Сокращённые пары по официальному расписанию.",
         study: "🟢 Учебный день.",
@@ -163,6 +186,7 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
   }
   lines.push("", "<i>Источник: официальные ежедневные расписания колледжа.</i>");
 
+  if (dates.some(date => getOfficialHoliday(date))) lines.push('<a href="' + WINTER_BREAK.source + '">Официальное объявление о каникулах</a>');
   const keyboard = [];
   if (targetDate) {
     keyboard.push([

@@ -17,3 +17,6 @@ No production deployment, webhook modification, migration, reset, or broadcast.
 - `npm test`: 29 JS and 6 Python tests pass (includes mocked signed Mini App API, calendar/holiday distinctions, full analytics and partial Telegram delivery).
 - `npx wrangler deploy --dry-run --outdir /tmp/istis-v3-bundle`: bundles successfully, no deployment.
 - Before merging: verify real official holiday date ranges, live PDF notice format, a dedicated test bot's Telegram delivery and Mini App, and real Workers AI response using isolated Cloudflare storage and test credentials. Confirm user-specific historical data remains intact. No production broadcast or automatic publishing from this branch.
+
+## Release integration
+The main branch advanced with an independently implemented official winter break announcement (28 December–10 January, classes resume 11 January). Preserve that date-bounded rule, the signed Mini App and renderer tests, and the RC notification/analytics work. The 21-day calendar starts today rather than Monday to keep the first post-break class visible. The release workflow checks production version, Telegram webhook, storage and AI binding, Mini App HTML and unauthenticated access denial. These checks do not prove live AI answers or real student portal authentication.

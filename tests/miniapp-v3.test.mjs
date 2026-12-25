@@ -23,3 +23,23 @@ test("authenticated Mini App returns complete schedule; invalid signature cannot
   assert.equal(result.schedule.find(x=>x.date===today).status,"holiday");
   assert.equal((await worker.fetch(req("invalid"),env)).status,401);
 });
+
+test("AI endpoint uses only the authorized account and complete subject statistics", async()=>{
+  const marks=Array.from({length:120},(_,i)=>({subject:"История",mark:i<20?2:5,date:"2026-12-01"}));
+  let saved=false, invoked=false;
+  const env={TELEGRAM_BOT_TOKEN:token,DIARY_STATE:{idFromName:()=>1,get:()=>({fetch:async(url,opts)=>{
+    assert.match(url,/\b(?:id|userId)=123$/);
+    if(url.includes("user-snapshot"))return Response.json({marks});
+    if(opts?.method==="PUT"){saved=true;return Response.json({ok:true});}
+    return Response.json({messages:[]});
+  }})},AI:{run:async(model,input)=>{
+    invoked=true; assert.match(input.messages[0].content,/"average":4.5,"count":120/);
+    return {response:"Средний балл 4,5"};
+  }}};
+  const req=initData=>new Request("https://worker.test/api/miniapp/ai",{method:"POST",body:JSON.stringify({initData,message:"Средний балл?"})});
+  assert.equal((await worker.fetch(req("invalid"),env)).status,401);
+  assert.equal(invoked,false);
+  const r=await worker.fetch(req(signed(123)),env);
+  assert.equal(r.status,200);assert.equal(invoked,true);assert.equal(saved,true);
+  assert.equal((await r.json()).messages.at(-1).content,"Средний балл 4,5");
+});

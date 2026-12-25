@@ -1,12 +1,13 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 import { MINI_APP_HTML } from "./miniapp.js";
 import { buildGroupPicker, getGroup, GROUPS } from "./group-catalog.js";
-import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, buildGroupCalendar, chelyabinskDateKey } from "./group-schedule.js";
+import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, buildGroupCalendar, chelyabinskDateKey, getOfficialHoliday } from "./group-schedule.js";
 import { getSubjectGradeStats, buildGradeAnalytics } from "./grade-stats.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
+const RELEASE_VERSION = "3.0.0";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
@@ -21,7 +22,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/") {
-      return json({ ok: true, service: "IstiS Diary Bot", status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
+      return json({ ok: true, service: "IstiS Diary Bot", version: RELEASE_VERSION, status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
     }
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "GET" && url.pathname === "/miniapp") return new Response(MINI_APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -1193,6 +1194,12 @@ async function handleMenuCallback(callback, env, ctx) {
 }
 
 function buildScheduleText(snapshot, mode = "week") {
+  const scheduleDate = mode === "today" ? chelyabinskDateKey()
+    : mode === "tomorrow" ? chelyabinskDateKey(Date.now() + 86400000)
+    : /^\d{4}-\d{2}-\d{2}$/.test(mode) ? mode : null;
+  if (scheduleDate && getOfficialHoliday(scheduleDate)) {
+    return "❄️ <b>Зимние каникулы</b>\nЗанятий нет до 10 января включительно. Учёба с 11 января.";
+  }
   const schedule = snapshot?.schedule ?? [];
   if (!schedule.length) {
     return snapshot?.scheduleError
@@ -2329,6 +2336,8 @@ async function healthCheck(env) {
     return json({
       ok: true,
       service: "IstiS Diary Bot",
+      version: RELEASE_VERSION,
+      ai_configured: Boolean(env.AI?.run),
       configured,
       telegram_api: "connected",
       diary_monitor: configured.netcity_login && configured.netcity_password && configured.persistent_state ? "ready" : "waiting_for_credentials",

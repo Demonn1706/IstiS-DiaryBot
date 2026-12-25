@@ -1,7 +1,7 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 import { MINI_APP_HTML } from "./miniapp.js";
 import { buildGroupPicker, getGroup, GROUPS } from "./group-catalog.js";
-import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, chelyabinskDateKey } from "./group-schedule.js";
+import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, chelyabinskDateKey, groupScheduleDates, resolveGroupScheduleDay, getOfficialHoliday } from "./group-schedule.js";
 import { getSubjectGradeStats } from "./grade-stats.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
@@ -326,14 +326,11 @@ async function miniAppGroupSchedule(request, env) {
     const selected = getGroup(selectedData.group);
     const data = await fetchOfficialGroupSchedule(env);
     const today = chelyabinskDateKey();
-    const dates = Object.keys(data.days).filter(date => date >= today).sort().slice(0, 21);
+    const dates = groupScheduleDates(today);
     const schedule = selected ? dates.map(date => {
-      const day = data.days[date] ?? {};
-      const hasOfficialGroupEntry = Array.isArray(day.groups?.[selected.code]);
-      const rawLessons = hasOfficialGroupEntry ? day.groups[selected.code] : [];
+      const { status, statusSource, statusReason, hasOfficialGroupEntry, lessons: rawLessons } = resolveGroupScheduleDay(data, date, selected.code);
       const lessons = rawLessons.map(lesson => ({ number: String(lesson.number ?? ""), startTime: String(lesson.startTime ?? ""), endTime: String(lesson.endTime ?? ""), subject: String(lesson.subject ?? ""), room: String(lesson.room ?? "") }));
-      const status = day.status || (lessons.length ? "study" : hasOfficialGroupEntry ? "free" : "unknown");
-      return { date, status, statusSource: day.statusSource ?? null, statusReason: day.statusReason ?? null, hasOfficialGroupEntry, lessons };
+      return { date, status, statusSource, statusReason, hasOfficialGroupEntry, lessons };
     }) : [];
     return json({ ok: true, groups: GROUPS.map(group => ({ code: group.code, course: group.course, specialty: group.specialty })), selectedGroup: selected ? { code: selected.code, course: selected.course, specialty: selected.specialty } : null, schedule, generatedAt: data.generatedAt ?? null });
   } catch (error) {
@@ -1209,6 +1206,12 @@ async function handleMenuCallback(callback, env, ctx) {
 }
 
 function buildScheduleText(snapshot, mode = "week") {
+  const scheduleDate = mode === "today" ? chelyabinskDateKey()
+    : mode === "tomorrow" ? chelyabinskDateKey(Date.now() + 86400000)
+    : /^\d{4}-\d{2}-\d{2}$/.test(mode) ? mode : null;
+  if (scheduleDate && getOfficialHoliday(scheduleDate)) {
+    return "❄️ <b>Зимние каникулы</b>\nЗанятий нет до 10 января включительно. Учёба с 11 января.";
+  }
   const schedule = snapshot?.schedule ?? [];
   if (!schedule.length) {
     return snapshot?.scheduleError

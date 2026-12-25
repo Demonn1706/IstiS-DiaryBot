@@ -5,6 +5,49 @@ import { getGroup } from "./group-catalog.js";
 const DEFAULT_DATA_URL = "https://raw.githubusercontent.com/Demonn1706/IstiS-DiaryBot/feature/group-timetables/data/group-schedule.json";
 const CHELYABINSK_OFFSET_HOURS = 5;
 
+// Official, date-bounded college announcement (published 23 December 2026).
+// Do not infer holidays from a missing daily PDF; after the end date, require
+// normal timetable evidence again.
+const WINTER_BREAK = Object.freeze({
+  start: "2026-12-28",
+  end: "2027-01-10",
+  resume: "2027-01-11",
+  source: "https://www.kistis.susu.ru/index.php/1752-zimnie-kanikuly-43"
+});
+
+export function getOfficialHoliday(date) {
+  return date >= WINTER_BREAK.start && date <= WINTER_BREAK.end
+    ? WINTER_BREAK : null;
+}
+
+export function groupScheduleDates(today, dayCount = 21) {
+  return Array.from({ length: dayCount }, (_, index) => addDays(today, index));
+}
+
+export function resolveGroupScheduleDay(data, date, groupCode) {
+  const holiday = getOfficialHoliday(date);
+  if (holiday) {
+    return { date, status: "holiday", statusSource: holiday.source,
+      statusReason: "Зимние каникулы до 10 января включительно. Учёба с 11 января.",
+      hasOfficialGroupEntry: false, lessons: [], documentMissing: false };
+  }
+  const day = data?.days?.[date];
+  const documentMissing = !day || !day.groups || typeof day.groups !== "object";
+  const hasOfficialGroupEntry = Array.isArray(day?.groups?.[groupCode]);
+  const lessons = hasOfficialGroupEntry ? day.groups[groupCode] : [];
+  const rawStatus = String(day?.status ?? "").toLowerCase();
+  // A group without a column is unknown, even when other groups have classes.
+  // An explicit college-wide cancellation is an exception.
+  const status = rawStatus === "cancelled" ? "cancelled"
+    : !hasOfficialGroupEntry ? "unknown"
+    : rawStatus === "unknown" ? "unknown"
+    : !lessons.length ? "free"
+    : rawStatus === "shortened" ? "shortened" : "study";
+  return { date, status, statusSource: day?.statusSource ?? null,
+    statusReason: day?.statusReason ?? null, hasOfficialGroupEntry,
+    lessons: status === "cancelled" ? [] : lessons, documentMissing };
+}
+
 function dateKeyAtOffset(timestamp = Date.now(), offsetHours = CHELYABINSK_OFFSET_HOURS) {
   const shifted = new Date(timestamp + offsetHours * 60 * 60 * 1000);
   return shifted.getUTCFullYear() + "-" +
@@ -79,7 +122,7 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
   // silently disappearing from the week and looking like a free day.
   const dates = targetDate
     ? [targetDate]
-    : Array.from({ length: 7 }, (_, index) => addDays(today, index));
+    : groupScheduleDates(today, 7);
 
   const lines = [
     "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
@@ -93,20 +136,16 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     lines.push("На запрошенный период нет дат для отображения.");
   } else {
     for (const date of dates) {
-      const day = data?.days?.[date];
-      if (!day || !day.groups || typeof day.groups !== "object") {
+      const day = resolveGroupScheduleDay(data, date, group.code);
+      if (day.documentMissing && day.status === "unknown") {
         lines.push("🔹 <b>" + escapeHtml(formatDate(date)) + "</b>");
         lines.push("⚪ Официальный ежедневный документ на эту дату не найден.");
         lines.push("<i>Это не означает, что занятий нет или они отменены.</i>", "");
         continue;
       }
-      const hasOfficialGroupEntry = Array.isArray(day?.groups?.[group.code]);
-      const lessons = hasOfficialGroupEntry ? day.groups[group.code] : [];
-      const rawStatus = String(day?.status ?? "").toLowerCase();
-      const status = ["cancelled", "shortened", "study", "free", "unknown"].includes(rawStatus)
-        ? rawStatus
-        : lessons.length ? "study" : hasOfficialGroupEntry ? "free" : "unknown";
+      const { status, lessons } = day;
       const statusLabels = {
+        holiday: "❄️ Зимние каникулы. Учёба с 11 января.",
         cancelled: "🔴 Пары отменены по официальному уведомлению.",
         shortened: "🟡 Сокращённые пары по официальному расписанию.",
         study: "🟢 Учебный день.",
@@ -141,6 +180,9 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     lines.push("<i>Данные обновлены: " + escapeHtml(new Intl.DateTimeFormat("ru-RU", { timeZone: "Asia/Yekaterinburg", dateStyle: "short", timeStyle: "short" }).format(new Date(generatedAt))) + " (ЕКБ)</i>");
   }
   lines.push("", "<i>Источник: официальные ежедневные расписания колледжа.</i>");
+  if (dates.some(date => getOfficialHoliday(date))) {
+    lines.push('<a href="' + WINTER_BREAK.source + '">Официальное объявление о каникулах</a>');
+  }
 
   const keyboard = [];
   if (targetDate) {

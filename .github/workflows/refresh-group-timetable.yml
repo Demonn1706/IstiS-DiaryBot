@@ -3,7 +3,7 @@ name: Refresh official group timetable
 on:
   push:
     branches:
-      - feature/group-timetables
+      - main
     paths:
       - scripts/group_timetable.py
       - .github/workflows/refresh-group-timetable.yml
@@ -35,7 +35,9 @@ jobs:
           fi
       - name: Generate official group timetable JSON
         run: |
-          python3 scripts/group_timetable.py --fetch-days 14 --output data/group-schedule.json
+          git fetch origin main
+          git show FETCH_HEAD:scripts/group_timetable.py > /tmp/istis-group-timetable.py
+          python3 /tmp/istis-group-timetable.py --fetch-days 14 --output data/group-schedule.json
       - name: Commit refreshed timetable data
         run: |
           git config user.name "github-actions[bot]"

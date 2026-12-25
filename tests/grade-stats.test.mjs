@@ -42,3 +42,14 @@ test("uses a safe fallback label and stable Russian alphabetical tie-break", () 
 test("returns an empty list when there are no numeric grades", () => {
   assert.deepEqual(getSubjectGradeStats([{ subject: "История", mark: "." }]), []);
 });
+
+test("analytics includes all saved grades, not just the latest 100", async () => {
+  const { buildGradeAnalytics } = await import("../src/grade-stats.js");
+  const grades = Array.from({length: 120}, (_, i) => ({ subject: "История", date: "2026-12-01", mark: i < 20 ? "2" : "5" }));
+  const result = buildGradeAnalytics([...grades, {mark: "."}, {mark: "6"}]);
+  assert.equal(result.count,120);
+  assert.equal(result.average,4.5);
+  assert.equal(result.subjects[0].count,120);
+  assert.equal(result.monthly[0].average,4.5);
+  assert.equal(result.distribution[2],20);
+});

@@ -60,6 +60,32 @@ export async function fetchOfficialGroupSchedule(env) {
   return data;
 }
 
+// A published empty group column is not evidence of holidays.
+export function resolveGroupDay(data, date, groupCode) {
+  const day = data?.days?.[date];
+  const hasOfficialGroupEntry = Array.isArray(day?.groups?.[groupCode]);
+  const raw = hasOfficialGroupEntry ? day.groups[groupCode] : [];
+  const isHolidayMarker = item => /^(?:зимние |летние |весенние |осенние )?каникулы$/iu.test(String(item?.subject ?? "").trim());
+  const lessons = raw.filter(item => !isHolidayMarker(item));
+  const groupStatus = day?.groupStatuses?.[groupCode];
+  const rawStatus = day?.status;
+  const holiday = !lessons.length && (groupStatus === "holiday" || raw.some(isHolidayMarker)
+    || (rawStatus === "holiday" && day?.statusSource === "official_notice"));
+  const status = holiday ? "holiday"
+    : rawStatus === "cancelled" ? "cancelled"
+    : lessons.length ? (rawStatus === "shortened" ? "shortened" : "study")
+    : hasOfficialGroupEntry || rawStatus === "free" ? "free" : "unknown";
+  return { date, status, statusSource: day?.statusSource ?? null, statusReason: day?.statusReason ?? null,
+    hasOfficialGroupEntry, lessons: status === "cancelled" ? [] : lessons };
+}
+
+export function buildGroupCalendar(data, groupCode, today, count = 21) {
+  // Start on Monday so the first week is complete. Always expose missing days.
+  const weekday = new Date(today + "T00:00:00Z").getUTCDay();
+  const start = addDays(today, -((weekday + 6) % 7));
+  return Array.from({ length: count }, (_, i) => resolveGroupDay(data, addDays(start, i), groupCode));
+}
+
 export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = Date.now()) {
   const group = getGroup(groupCode);
   if (!group) {
@@ -93,20 +119,15 @@ export function buildGroupScheduleScreen(data, groupCode, mode = "week", now = D
     lines.push("На запрошенный период нет дат для отображения.");
   } else {
     for (const date of dates) {
-      const day = data?.days?.[date];
-      if (!day || !day.groups || typeof day.groups !== "object") {
+      const { lessons, status } = resolveGroupDay(data, date, group.code);
+      if (!data?.days?.[date] && status === "unknown") {
         lines.push("🔹 <b>" + escapeHtml(formatDate(date)) + "</b>");
         lines.push("⚪ Официальный ежедневный документ на эту дату не найден.");
         lines.push("<i>Это не означает, что занятий нет или они отменены.</i>", "");
         continue;
       }
-      const hasOfficialGroupEntry = Array.isArray(day?.groups?.[group.code]);
-      const lessons = hasOfficialGroupEntry ? day.groups[group.code] : [];
-      const rawStatus = String(day?.status ?? "").toLowerCase();
-      const status = ["cancelled", "shortened", "study", "free", "unknown"].includes(rawStatus)
-        ? rawStatus
-        : lessons.length ? "study" : hasOfficialGroupEntry ? "free" : "unknown";
       const statusLabels = {
+        holiday: "❄️ Каникулы по официальному расписанию.",
         cancelled: "🔴 Пары отменены по официальному уведомлению.",
         shortened: "🟡 Сокращённые пары по официальному расписанию.",
         study: "🟢 Учебный день.",

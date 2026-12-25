@@ -13,3 +13,18 @@ export function getSubjectGradeStats(marks = []) {
     .map(([subject, total]) => ({ subject, average: total.sum / total.count, count: total.count }))
     .sort((a, b) => b.average - a.average || a.subject.localeCompare(b.subject, "ru"));
 }
+
+// Full saved snapshot, independent of the capped list sent to the browser.
+export function buildGradeAnalytics(marks = []) {
+  const valid = marks.map(item => ({ ...item, value: Number(String(item?.mark ?? "").trim().replace(",", ".")) }))
+    .filter(item => Number.isFinite(item.value) && item.value >= 1 && item.value <= 5);
+  const average = values => values.length ? values.reduce((a,b) => a+b, 0) / values.length : null;
+  const months = new Map(), distribution = {1:0,2:0,3:0,4:0,5:0};
+  for (const item of valid) {
+    if (Number.isInteger(item.value)) distribution[item.value]++;
+    const month = String(item.date ?? "").match(/^([0-9]{4}-[0-9]{2})-[0-9]{2}$/)?.[1];
+    if (month) { if (!months.has(month)) months.set(month, []); months.get(month).push(item.value); }
+  }
+  return { count: valid.length, average: average(valid.map(x => x.value)), subjects: getSubjectGradeStats(marks),
+    monthly: [...months].sort(([a],[b]) => a.localeCompare(b)).slice(-6).map(([month, values]) => ({month, average: average(values), count: values.length})), distribution };
+}

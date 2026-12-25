@@ -201,3 +201,21 @@ test("group selection is stored per Telegram user and survives diary deletion", 
   await request(api, "/user?id=101", "DELETE");
   assert.equal((await request(api, "/group-selection?id=101")).data.group, "220");
 });
+
+test("partial Telegram failure acknowledges only sent batches, not failed or unclaimed events", async t => {
+  const { sendDiaryNotifications } = await import("../src/netcity.js");
+  const events = Array.from({length:20},(_,i)=>({kind:"mark",item:{key:String(i),subject:"Предмет ".repeat(35),date:"2026-12-25",mark:5}}));
+  const {api} = makeState();
+  const claim = await request(api,"/diary-notifications","POST",{userId:"student",baselineKeys:["old"],keys:events.map(x=>"mark|"+x.item.key)});
+  const outstanding = new Set(claim.data.allowedKeys);
+  let attempts=0, acknowledged=0;
+  t.mock.method(globalThis,"fetch",async()=>Response.json({ok:++attempts===1}));
+  await assert.rejects(sendDiaryNotifications({TELEGRAM_BOT_TOKEN:"test"},"student",events,batch=>{
+    acknowledged+=batch.length;
+    for(const ev of batch)outstanding.delete("mark|"+ev.item.key);
+  }));
+  assert.ok(acknowledged>0 && acknowledged<events.length);
+  await request(api,"/diary-notifications/release","POST",{userId:"student",keys:[...outstanding]});
+  const retry=await request(api,"/diary-notifications","POST",{userId:"student",keys:["old",...events.map(x=>"mark|"+x.item.key)]});
+  assert.deepEqual(retry.data.allowedKeys,[...outstanding]);
+});

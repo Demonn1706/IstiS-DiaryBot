@@ -75,3 +75,21 @@ test("stale timetable data is clearly marked", () => {
   const screen = buildGroupScheduleScreen(stale, "220", "today", now);
   assert.match(screen.text, /давно не обновлялся/);
 });
+
+test("complete calendar distinguishes explicit holidays, missing files and an empty column", async () => {
+  const { buildGroupCalendar, resolveGroupDay } = await import("../src/group-schedule.js");
+  const fixture = { days: {
+    "2026-12-21": { groups: { "220": [] }, groupStatuses: { "220": "holiday" } },
+    "2026-12-22": { groups: { "220": [] } },
+    "2026-12-24": { groups: { "221": [] }, status: "study" },
+    "2026-12-25": { groups: { "220": [{ subject: "Каникулы" }] } },
+    "2026-12-26": { groups: { "220": [{ subject: "История" }] }, status: "shortened" }
+  }};
+  const calendar = buildGroupCalendar(fixture, "220", "2026-12-23");
+  assert.equal(calendar.length, 21);
+  assert.equal(calendar[0].date, "2026-12-21");
+  assert.deepEqual(calendar.slice(0,6).map(x=>x.status), ["holiday","free","unknown","unknown","holiday","shortened"]);
+  assert.equal(resolveGroupDay(fixture,"2026-12-25","220").lessons.length,0);
+  assert.equal(resolveGroupDay(fixture,"2026-12-21","221").status,"unknown");
+  assert.match(buildGroupScheduleScreen(fixture,"220","2026-12-21",now).text,/Каникулы/);
+});

@@ -1402,7 +1402,7 @@ async function persistUserNotifications(env, userId, events) {
   await multiStateRequest(env, "/notifications?userId=" + encodeURIComponent(String(userId)), "POST", { notifications });
 }
 
-async function sendDiaryNotifications(env, chatId, events) {
+export async function sendDiaryNotifications(env, chatId, events, onDelivered = () => {}) {
   if (!events.length) return;
 
   const html = value => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -1415,20 +1415,22 @@ async function sendDiaryNotifications(env, chatId, events) {
   });
 
   const chunks = [];
-  let chunk = "";
-  for (const line of lines) {
-    if ((chunk + "\n" + line).length > 3500) {
-      chunks.push(chunk);
-      chunk = line;
+  let chunk = "", items = [];
+  for (const [index, line] of lines.entries()) {
+    if (chunk && (chunk + "\n" + line).length > 3500) {
+      chunks.push({text:chunk,events:items});
+      chunk = line; items = [];
     } else {
       chunk = chunk ? chunk + "\n" + line : line;
     }
+    items.push(events[index]);
   }
-  if (chunk) chunks.push(chunk);
+  if (chunk) chunks.push({text:chunk,events:items});
 
   try {
-    for (const text of chunks) {
-      await sendTelegramText(env, chatId, text, "HTML");
+    for (const chunk of chunks) {
+      await sendTelegramText(env, chatId, chunk.text, "HTML");
+      onDelivered(chunk.events);
     }
   } catch (error) {
     console.error("Telegram notification error:", error?.message ?? "unknown error");
@@ -1678,21 +1680,25 @@ async function monitorUser(env, user) {
     const deliverablePending = pending.filter(event =>
       !diaryKinds.has(event.kind) || allowed.has(event.kind + "|" + eventIdentity(event))
     );
+    const outstanding = new Set(allowed);
+    const delivered = [];
     try {
-      await sendDiaryNotifications(env, user.chatId, deliverablePending);
-      await persistUserNotifications(env, user.userId, deliverablePending);
-    } catch (error) {
-      const release = await stub.fetch("https://diary-state/diary-notifications/release", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId: String(user.userId),
-          keys: diaryPending.map(event => event.kind + "|" + eventIdentity(event))
-        })
+      await sendDiaryNotifications(env, user.chatId, deliverablePending, batch => {
+        delivered.push(...batch);
+        for (const event of batch) outstanding.delete(event.kind + "|" + eventIdentity(event));
       });
-      if (!release.ok) console.error("Could not release failed diary notification claims");
+    } catch (error) {
+      // Release only claims acquired by this run that Telegram has not acknowledged.
+      const release = await stub.fetch("https://diary-state/diary-notifications/release", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: String(user.userId), keys: [...outstanding] })
+      });
+      if (!release.ok) console.error("Could not release failed notification claims");
+      if (delivered.length) await persistUserNotifications(env, String(user.userId), delivered).catch(() => {});
       throw error;
     }
+    // A Mini App history write failure must never re-enable sent Telegram alerts.
+    await persistUserNotifications(env, String(user.userId), delivered).catch(error => console.warn("Notification history write failed:", error?.message));
   }
   if (!isQuietTime(preferences)) {
     if (current.scheduleChangePending) {
@@ -1851,18 +1857,25 @@ async function monitorLegacyOwner(env) {
     const claim = await claimResponse.json();
     const allowed = new Set(claim.allowedKeys ?? []);
     const deliverablePending = pending.filter(event => !diaryKinds.has(event.kind) || allowed.has(event.kind + "|" + eventIdentity(event)));
+    const outstanding = new Set(allowed);
+    const delivered = [];
     try {
-      await sendDiaryNotifications(env, ownerId, deliverablePending);
-      await persistUserNotifications(env, ownerId, deliverablePending);
-    } catch (error) {
-      const release = await ledger.fetch("https://diary-state/diary-notifications/release", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: ownerId, keys: diaryPending.map(event => event.kind + "|" + eventIdentity(event)) })
+      await sendDiaryNotifications(env, ownerId, deliverablePending, batch => {
+        delivered.push(...batch);
+        for (const event of batch) outstanding.delete(event.kind + "|" + eventIdentity(event));
       });
-      if (!release.ok) console.error("Could not release failed legacy diary notification claims");
+    } catch (error) {
+      // Release only claims acquired by this run that Telegram has not acknowledged.
+      const release = await ledger.fetch("https://diary-state/diary-notifications/release", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: ownerId, keys: [...outstanding] })
+      });
+      if (!release.ok) console.error("Could not release failed notification claims");
+      if (delivered.length) await persistUserNotifications(env, ownerId, delivered).catch(() => {});
       throw error;
     }
+    // A Mini App history write failure must never re-enable sent Telegram alerts.
+    await persistUserNotifications(env, ownerId, delivered).catch(error => console.warn("Notification history write failed:", error?.message));
     if (current.scheduleChangePending) {
       try {
         await sendTelegramText(env, ownerId, "📅 Расписание изменилось. Проверь актуальные пары командой /schedule или открой /today.");

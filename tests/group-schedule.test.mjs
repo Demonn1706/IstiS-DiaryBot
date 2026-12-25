@@ -75,3 +75,36 @@ test("stale timetable data is clearly marked", () => {
   const screen = buildGroupScheduleScreen(stale, "220", "today", now);
   assert.match(screen.text, /давно не обновлялся/);
 });
+
+test("official winter break spans the year boundary without inventing lessons", async () => {
+  const { getOfficialHoliday, resolveGroupScheduleDay, groupScheduleDates } = await import("../src/group-schedule.js");
+  const fixture = { schemaVersion: 1, generatedAt: "2026-12-27T18:00:00Z", days: {
+    "2026-12-28": { status: "study", groups: { "220": [{ subject: "Устаревшая пара" }] } },
+    "2027-01-11": { status: "study", groups: { "220": [{ subject: "Туризм" }] } }
+  } };
+  assert.equal(getOfficialHoliday("2026-12-27"), null);
+  assert.equal(getOfficialHoliday("2026-12-28").resume, "2027-01-11");
+  assert.ok(getOfficialHoliday("2027-01-10"));
+  assert.equal(getOfficialHoliday("2027-01-11"), null);
+  const dates = groupScheduleDates("2026-12-26");
+  assert.equal(dates.length, 21);
+  assert.ok(dates.includes("2027-01-11"));
+  const holidays = dates.map(date => resolveGroupScheduleDay(fixture, date, "220")).filter(day => day.status === "holiday");
+  assert.equal(holidays.length, 14);
+  assert.ok(holidays.every(day => day.lessons.length === 0 && day.statusSource.includes("zimnie-kanikuly")));
+  assert.equal(resolveGroupScheduleDay(fixture, "2026-12-27", "220").status, "unknown");
+  assert.equal(resolveGroupScheduleDay(fixture, "2027-01-11", "220").status, "study");
+  assert.equal(resolveGroupScheduleDay({days:{}}, "2027-01-11", "220").status, "unknown");
+  const week = buildGroupScheduleScreen(fixture, "220", "week", Date.parse("2026-12-27T19:00:00Z"));
+  assert.equal((week.text.match(/Зимние каникулы/g)||[]).length, 7);
+  assert.doesNotMatch(week.text, /Устаревшая пара|Официальный ежедневный документ/);
+  assert.match(week.text, /Официальное объявление о каникулах/);
+  assert.equal(chelyabinskDateKey(Date.parse("2027-01-10T19:00:00Z")), "2027-01-11");
+});
+
+test("global study status must not mark a group lacking a column as studying", async () => {
+  const { resolveGroupScheduleDay } = await import("../src/group-schedule.js");
+  const fixture = { days: { "2027-01-11": { status: "study", groups: { "221": [], "220": [] } } } };
+  assert.equal(resolveGroupScheduleDay(fixture, "2027-01-11", "220").status, "free");
+  assert.equal(resolveGroupScheduleDay(fixture, "2027-01-11", "230").status, "unknown");
+});

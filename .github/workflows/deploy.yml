@@ -45,8 +45,18 @@ jobs:
       - name: Verify deployed Worker status
         run: |
           base=https://istis-diary-monitor.demoonaqw.workers.dev
-          curl -fsS --retry 5 --retry-delay 2 "$base/health" -o /tmp/worker-health.json
-          node -e 'const h=require("/tmp/worker-health.json"); console.log(JSON.stringify({version:h.version,ok:h.ok,telegram_api:h.telegram_api,diary_monitor:h.diary_monitor,configured:h.configured,webhook_configured:h.webhook?.configured,ai_configured:h.ai_configured},null,2)); if(!h.ok||h.version!==require("./package.json").version||h.telegram_api!=="connected"||!h.webhook?.configured||!h.configured?.persistent_state||!h.ai_configured) process.exit(1)'
+          # Cloudflare may briefly serve the previous revision after upload.
+          expected=$(node -p 'require("./package.json").version')
+          ready=0
+          for attempt in $(seq 1 12); do
+            if curl -fsS --connect-timeout 10 --max-time 25 "$base/health" -o /tmp/worker-health.json && EXPECTED="$expected" node -e 'const h=require("/tmp/worker-health.json"); console.log(JSON.stringify({version:h.version,ok:h.ok,telegram_api:h.telegram_api,diary_monitor:h.diary_monitor,configured:h.configured,webhook_configured:h.webhook?.configured,ai_configured:h.ai_configured},null,2)); if(!h.ok||h.version!==process.env.EXPECTED||h.telegram_api!=="connected"||!h.webhook?.configured||!h.configured?.persistent_state||!h.ai_configured) process.exit(1)'; then
+              ready=1
+              break
+            fi
+            echo "Waiting for deployed revision (attempt $attempt/12)"
+            sleep 5
+          done
+          test "$ready" = 1
           curl -fsS --retry 3 "$base/miniapp" -o /tmp/miniapp.html
           grep -q 'id="scheduleList"' /tmp/miniapp.html
           code=$(curl -sS -o /dev/null -w "%{http_code}" -H "Content-Type: application/json" -d '{}' "$base/api/miniapp/group-schedule")

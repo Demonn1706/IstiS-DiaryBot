@@ -2,12 +2,12 @@ import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, f
 import { MINI_APP_HTML } from "./miniapp.js";
 import { buildGroupPicker, getGroup, GROUPS } from "./group-catalog.js";
 import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, buildGroupCalendar, chelyabinskDateKey, getOfficialHoliday } from "./group-schedule.js";
-import { getSubjectGradeStats, buildGradeAnalytics } from "./grade-stats.js";
+import { buildSnapshotGradeAnalytics } from "./grade-stats.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
-const RELEASE_VERSION = "3.0.1";
+const RELEASE_VERSION = "3.0.2";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
@@ -262,9 +262,7 @@ async function miniAppAI(request, env) {
   if (!prompt) return json({ ok: false, error: "Напиши вопрос." }, 400);
   if (!env.AI?.run) return json({ ok: false, error: "ИИ сейчас не подключён к Worker." }, 503);
   const snapshot = await loadJournalSnapshot(env, userId);
-  const subjectStats = getSubjectGradeStats(snapshot?.marks ?? []).map(row => ({
-    ...row, average: Number(row.average.toFixed(2))
-  }));
+  const subjectStats = buildSnapshotGradeAnalytics(snapshot ?? {}).subjects;
   const todayKey = chelyabinskDateKey();
   const compact = snapshot ? {
     marks: (snapshot.marks ?? []).slice(-80).map(x => ({ date:x.date, subject:x.subject, mark:x.mark, type:x.type })),
@@ -275,7 +273,7 @@ async function miniAppAI(request, env) {
     upcomingAssignments: (snapshot.assignments ?? []).filter(x => x.dueDate && x.dueDate >= todayKey && x.mark == null).sort((a,b) => String(a.dueDate).localeCompare(String(b.dueDate))).slice(0, 15).map(x => ({ dueDate:x.dueDate, subject:x.subject, title:x.title })),
     schedule: (snapshot.schedule ?? []).slice(0,21).map(day => ({ date:day.date, lessons:(day.lessons ?? []).map(x => ({ subject:x.subject, startTime:x.startTime, endTime:x.endTime, room:x.room })) }))
   } : null;
-  const system = "Ты — ИИ-помощник IstiS для студента колледжа. Отвечай по-русски, естественно, без канцелярита. Сначала дай прямой ответ; обычно 1–4 предложения, но расчёты и планы раскрывай достаточно, чтобы ими можно было пользоваться. Не начинай с фраз «Конечно» и не заканчивай шаблонным предложением задать ещё вопрос. Для анализа успеваемости опирайся на subjectStats и marks: сравни предметы, выдели сильные и слабые стороны, не делай вывод по одной оценке. При расчётах указывай, какие записи учитываешь, и не смешивай средний балл с точками. Для планирования используй реальные даты заданий и расписания; сначала ближайшие невыполненные задания. Объясняй учебные темы структурно и простыми словами, при необходимости добавляй короткий пример. По вопросам дневника используй только переданные данные, не выдумывай оценки, пропуски или пары; укажи, если данных недостаточно или они могут быть устаревшими. Не утверждай, что изменил NetCity. Данные дневника (JSON): " + JSON.stringify(compact);
+  const system = "Ты — ИИ-помощник IstiS для студента колледжа. Отвечай по-русски, естественно, без канцелярита. Сначала дай прямой ответ; обычно 1–4 предложения, но расчёты и планы раскрывай достаточно, чтобы ими можно было пользоваться. Не начинай с фраз «Конечно» и не заканчивай шаблонным предложением задать ещё вопрос. Для анализа успеваемости опирайся на subjectStats и marks: сравни предметы, выдели сильные и слабые стороны, не делай вывод по одной оценке. Для балла NetCity используй только portalAverages: weighted — явно средневзвешенный, configured — официальный балл с настройками колледжа, arithmetic — обычный. Если данных нет, не подменяй их ordinaryAverage; это отдельный обычный средний только по полученным оценкам. При нескольких периодах не объединяй баллы. Просроченные обязательные точки учитываются в NetCity по весу задания и минимальной оценке колледжа; не выдумывай веса, сроки или минимальную оценку. Для планирования используй реальные даты заданий и расписания; сначала ближайшие невыполненные задания. Объясняй учебные темы структурно и простыми словами, при необходимости добавляй короткий пример. По вопросам дневника используй только переданные данные, не выдумывай оценки, пропуски или пары; укажи, если данных недостаточно или они могут быть устаревшими. Не утверждай, что изменил NetCity. Данные дневника (JSON): " + JSON.stringify(compact);
   try {
     const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
       messages: [{ role: "system", content: system }, ...history, { role: "user", content: prompt }],
@@ -351,7 +349,7 @@ async function miniAppData(request, env, ctx = null) {
   }
   const safeSnapshot = {
     marks: (snapshot.marks ?? []).slice(-100),
-    analytics: buildGradeAnalytics(snapshot.marks ?? []),
+    analytics: buildSnapshotGradeAnalytics(snapshot),
     dots: (snapshot.dots ?? []).slice(-100),
     absences: (snapshot.absences ?? []).slice(-100),
     assignments: (snapshot.assignments ?? []).slice(-100),
@@ -819,11 +817,11 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
   const marks = snapshot?.marks ?? [];
   const dots = snapshot?.dots ?? [];
   const absences = snapshot?.absences ?? [];
-  const subjectStats = getSubjectGradeStats(marks);
+  const subjectStats = buildSnapshotGradeAnalytics(snapshot ?? {}).subjects;
   const subjectSummary = subjectStats.length
-    ? subjectStats.slice(0, 4).map(row => "   • " + escapeHtml(row.subject) + ": <b>" + row.average.toFixed(2) + "</b>").join("\n") +
+    ? subjectStats.slice(0, 4).map(row => "   • " + escapeHtml(row.subject) + ": <b>" + formatPortalAverage(row) + "</b>").join("\n") +
       (subjectStats.length > 4 ? "\n   <i>Остальные предметы — в разделе «Успеваемость»</i>" : "")
-    : "   <i>Пока нет числовых оценок.</i>";
+    : "   <i>Пока нет данных по предметам.</i>";
   const recent = [...marks].sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
   const lines = [
     "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
@@ -834,7 +832,7 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
     "",
     "🔹 <b>ТВОЯ УЧЁБА</b>",
     "┌ Оценок в истории: <b>" + marks.length + "</b>",
-    "├ Средний балл по предметам:",
+    "├ Баллы NetCity по предметам:",
     subjectSummary,
     "├ Точек: <b>" + dots.length + "</b>",
     "└ Пропусков: <b>" + absences.length + "</b>",
@@ -1381,12 +1379,18 @@ async function handleSettingsCallback(callback, env) {
   await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
 }
 
+function formatPortalAverage(row, includeLabel = false) {
+  if (!row.portalAverages.length) return "нет данных NetCity";
+  return row.portalAverages.map(item => item.value.toFixed(2).replace(".", ",") +
+    (includeLabel || row.portalAverages.length > 1 ? " (" + escapeHtml(item.label) + ")" : "")).join(" · ");
+}
+
 function buildStatsText(snapshot) {
   const marks = snapshot.marks ?? [], absences = snapshot.absences ?? [], dots = snapshot.dots ?? [];
   const lessonsCount = (snapshot.schedule ?? []).reduce((sum, day) => sum + (day.lessons?.length ?? 0), 0);
   const todayKey = new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString().slice(0,10);
   const upcomingTasks = (snapshot.assignments ?? []).filter(item => item.dueDate && item.dueDate >= todayKey && item.mark === null).length;
-  const rows = getSubjectGradeStats(marks);
+  const rows = buildSnapshotGradeAnalytics(snapshot).subjects;
   const monthly = new Map();
   for (const item of marks) {
     const key = String(item.date ?? "").slice(0,7);
@@ -1404,19 +1408,19 @@ function buildStatsText(snapshot) {
   const recentAverage = recentValues.length ? recentValues.reduce((a,b)=>a+b,0)/recentValues.length : null;
   const previousAverage = previousValues.length ? previousValues.reduce((a,b)=>a+b,0)/previousValues.length : null;
   const comparison = recentAverage===null ? "недостаточно данных" : previousAverage===null ? "нет данных за предыдущую неделю" : (recentAverage-previousAverage>=0?"+":"")+(recentAverage-previousAverage).toFixed(2)+" к прошлой неделе";
-  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"Занятий в расписании (2 недели): " + lessonsCount,"Предстоящих заданий без оценки: " + upcomingTasks,"","<b>Сравнение с прошлой неделей:</b>","За 7 дней: "+(recentAverage===null?"нет оценок":recentAverage.toFixed(2))+" ("+recentValues.length+" оценок)","За предыдущие 7 дней: "+(previousAverage===null?"нет оценок":previousAverage.toFixed(2)),"Изменение: <b>"+comparison+"</b>",""];
+  const lines = ["📊 <b>Успеваемость IstiS</b>","", "Оценок: " + marks.length,"Точек: " + dots.length,"Отметок посещаемости: " + absences.length,"Занятий в расписании (2 недели): " + lessonsCount,"Предстоящих заданий без оценки: " + upcomingTasks,"","<b>Сравнение обычных оценок (без весов и точек):</b>","За 7 дней: "+(recentAverage===null?"нет оценок":recentAverage.toFixed(2))+" ("+recentValues.length+" оценок)","За предыдущие 7 дней: "+(previousAverage===null?"нет оценок":previousAverage.toFixed(2)),"Изменение: <b>"+comparison+"</b>",""];
   if (monthly.size) {
-    lines.push("<b>Динамика среднего балла:</b>");
+    lines.push("<b>Динамика обычного среднего (без весов):</b>");
     for (const [month, monthValues] of [...monthly.entries()].sort((a,b)=>a[0].localeCompare(b[0])).slice(-6)) {
       const monthAverage = monthValues.reduce((sum,value)=>sum+value,0)/monthValues.length;
       lines.push(month.slice(5) + "  " + "▰".repeat(Math.max(1,Math.round(monthAverage*2))) + " " + monthAverage.toFixed(2));
     }
   }
-  lines.push("", "<b>Средний балл по каждому предмету:</b>");
-  for (const row of rows.slice(0,40)) lines.push("• " + escapeHtml(row.subject) + ": <b>" + row.average.toFixed(2) + "</b> (" + row.count + " оценок)");
+  lines.push("", "<b>Баллы по предметам из NetCity:</b>");
+  for (const row of rows.slice(0,40)) lines.push("• " + escapeHtml(row.subject) + ": <b>" + formatPortalAverage(row, true) + "</b> (" + row.count + " оценок, " + row.dots + " точек)");
   if (rows.length > 40) lines.push("<i>Показаны первые 40 предметов.</i>");
-  if (!rows.length) lines.push("Пока нет оценок для расчёта.");
-  lines.push("","<i>Расчёт сделан по оценкам, которые присутствуют в сохранённом отчёте NetCity.</i>");
+  if (!rows.length) lines.push("Пока нет данных по предметам.");
+  lines.push("","<i>Баллы берутся из отчёта NetCity за его учебный период, с настройками колледжа. Просроченные обязательные точки учитываются системой по весу задания. Если NetCity не вернул балл, мы его не угадываем.</i>");
   return lines.join("\n");
 }
 
@@ -1667,7 +1671,7 @@ async function answerWithAI(env, userId, chatId, prompt) {
   const history = Array.isArray(historyData.messages) ? historyData.messages.slice(-10) : [];
   const snapshot = await loadJournalSnapshot(env, userId);
   const compact = snapshot ? {
-    analytics: buildGradeAnalytics(snapshot.marks ?? []),
+    analytics: buildSnapshotGradeAnalytics(snapshot),
     today: chelyabinskDateKey(),
     marks: (snapshot.marks ?? []).slice(-60).map(x => ({ date:x.date, subject:x.subject, mark:x.mark, type:x.type })),
     dots: (snapshot.dots ?? []).slice(-30).map(x => ({ date:x.date, subject:x.subject, value:x.value, title:x.title })),
@@ -1675,7 +1679,7 @@ async function answerWithAI(env, userId, chatId, prompt) {
     assignments: (snapshot.assignments ?? []).slice(-30).map(x => ({ dueDate:x.dueDate, subject:x.subject, title:x.title, mark:x.mark })),
     schedule: (snapshot.schedule ?? []).slice(0,14).map(day => ({ date:day.date, lessons:(day.lessons ?? []).map(x => ({ subject:x.subject, startTime:x.startTime, endTime:x.endTime, room:x.room })) }))
   } : null;
-  const system = "Ты — ИИ-помощник Telegram-бота IstiS. Отвечай по-русски, естественно, прямо и по существу. Сначала дай ответ именно на заданный вопрос, не уходи в сторону. По умолчанию отвечай кратко: обычно 1–4 предложения; раскрывай подробности, только если пользователь просит объяснить подробнее, привести примеры или составить конспект. Не начинай ответ с общих вступлений. Не добавляй шаблонные заключения, рекламу своих возможностей, фразы вроде «эта тема наверняка встретится на занятиях», «если будут вопросы — спрашивай» и навязчивые предложения продолжить разговор. Не используй эмодзи без необходимости. Не повторяй вопрос пользователя. Если вопрос неоднозначный, уточни только необходимое. Помогай с учёбой и обычными вопросами. Если вопрос касается оценок, точек, пропусков, расписания или заданий, используй только переданные данные дневника. Для средних баллов используй полную агрегированную аналитику, а не только последние записи. Не придумывай отсутствующие записи и прямо говори, если данных нет или они могут быть устаревшими. Не утверждай, что выполнил действия в NetCity или изменил дневник. Не проси пароли, токены и другие секреты. Форматируй ответ обычным текстом Telegram, без Markdown-таблиц. Данные дневника (JSON): " + JSON.stringify(compact);
+  const system = "Ты — ИИ-помощник Telegram-бота IstiS. Отвечай по-русски, естественно, прямо и по существу. Сначала дай ответ именно на заданный вопрос, не уходи в сторону. По умолчанию отвечай кратко: обычно 1–4 предложения; раскрывай подробности, только если пользователь просит объяснить подробнее, привести примеры или составить конспект. Не начинай ответ с общих вступлений. Не добавляй шаблонные заключения, рекламу своих возможностей, фразы вроде «эта тема наверняка встретится на занятиях», «если будут вопросы — спрашивай» и навязчивые предложения продолжить разговор. Не используй эмодзи без необходимости. Не повторяй вопрос пользователя. Если вопрос неоднозначный, уточни только необходимое. Помогай с учёбой и обычными вопросами. Если вопрос касается оценок, точек, пропусков, расписания или заданий, используй только переданные данные дневника. Для баллов NetCity используй только analytics.subjects[].portalAverages, с отдельными периодами и указанным видом (weighted — явно средневзвешенный, configured — настроенный в NetCity, arithmetic — обычный). analytics.average и ordinaryAverage — обычный средний по полученным оценкам, без весов и точек; не подменяй им балл NetCity. Просроченные обязательные точки учитываются по весу задания и минимальной оценке колледжа; не выдумывай веса, сроки или минимальную оценку. Не придумывай отсутствующие записи и прямо говори, если данных нет или они могут быть устаревшими. Не утверждай, что выполнил действия в NetCity или изменил дневник. Не проси пароли, токены и другие секреты. Форматируй ответ обычным текстом Telegram, без Markdown-таблиц. Данные дневника (JSON): " + JSON.stringify(compact);
   try {
     await telegram(env, "sendChatAction", { chat_id: chatId, action: "typing" });
     const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {

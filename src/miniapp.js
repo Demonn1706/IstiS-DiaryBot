@@ -459,8 +459,8 @@ body{padding-top:0;padding-bottom:calc(78px + var(--ui-bottom-safe));-webkit-tex
 <section id="home" class="screen active"><p class="greeting" id="greeting">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</p><h1 class="heading" id="welcome">Добро пожаловать</h1>
 <div class="hero"><div class="hero-label" id="heroLabel">БЛИЖАЙШАЯ ПАРА</div><div class="hero-main" id="nextTitle">Загружаем расписание</div><div class="hero-meta" id="nextMeta">Секунду, получаем данные дневника</div><div class="hero-foot"><span class="pill" id="scheduleCount">Расписание</span><span class="pill" id="taskCount">Задания</span></div></div>
 <div class="section-head"><div class="section-title">Успеваемость</div><button class="section-link" data-go="grades">Все оценки →</button></div>
-<div class="grid"><div class="stat"><div class="stat-label">Средний балл</div><div class="stat-value" id="average">—</div><div class="stat-note">по оценкам</div></div><div class="stat"><div class="stat-label">Точки</div><div class="stat-value" id="dots">—</div><div class="stat-note">в дневнике</div></div><div class="stat"><div class="stat-label">Пропуски</div><div class="stat-value" id="absences">—</div><div class="stat-note">записей</div></div></div>
-<div class="section-head"><div class="section-title">По предметам</div></div><div class="panel" id="subjectStats"><div class="empty">Статистика появится после загрузки оценок</div></div>
+<div class="grid"><div class="stat"><div class="stat-label">Обычный средний</div><div class="stat-value" id="average">—</div><div class="stat-note">без весов и точек</div></div><div class="stat"><div class="stat-label">Точки</div><div class="stat-value" id="dots">—</div><div class="stat-note">в дневнике</div></div><div class="stat"><div class="stat-label">Пропуски</div><div class="stat-value" id="absences">—</div><div class="stat-note">записей</div></div></div>
+<div class="section-head"><div class="section-title">Баллы по предметам · NetCity</div></div><div class="panel"><div class="muted" style="margin-bottom:8px">Баллы из отчёта NetCity: просроченные обязательные точки учитываются по весу задания, согласно настройкам колледжа.</div><div id="subjectStats"><div class="empty">Статистика появится после загрузки отчёта</div></div></div>
 <div class="section-head"><div class="section-title">Динамика оценок</div><span class="muted">по месяцам</span></div><div class="panel" id="gradeTrend"><div class="empty">Динамика появится после накопления оценок</div></div>
 <div class="section-head"><div class="section-title">Распределение оценок</div><span class="muted">всего</span></div><div class="panel" id="gradeDistribution"><div class="empty">Распределение появится после загрузки оценок</div></div>
 <div class="section-head"><div class="section-title">Быстрый доступ</div></div>
@@ -582,10 +582,14 @@ $("scheduleNext").addEventListener("click",()=>{const weeks=new Set((selectedSch
 function render(){
 const marks=data.marks||[],dots=data.dots||[],abs=data.absences||[],tasks=data.assignments||[],days=data.schedule||[];
 const avg=marks.map(x=>Number(String(x.mark??"").trim().replace(",","."))).filter(x=>Number.isFinite(x)&&x>=1&&x<=5);$("average").textContent=data.analytics?.average!=null?data.analytics.average.toFixed(2).replace(".",","):avg.length?(avg.reduce((a,b)=>a+b,0)/avg.length).toFixed(2).replace(".",","):"—";
-$("dots").textContent=dots.length;$("absences").textContent=abs.length;$("gradeTotal").textContent=marks.length+" записей";
-const groups=Object.create(null);marks.forEach(x=>{const v=Number(String(x.mark??"").trim().replace(",","."));if(Number.isFinite(v)&&v>=1&&v<=5){const k=x.subject||"Без предмета";(groups[k]??=[]).push(v)}});
-const subjects=data.analytics?.subjects?.map(x=>({name:x.subject,avg:x.average,count:x.count}))||Object.entries(groups).map(([name,values])=>({name,avg:values.reduce((a,b)=>a+b,0)/values.length,count:values.length})).sort((a,b)=>b.avg-a.avg);
-$("subjectStats").innerHTML=subjects.length?subjects.map(x=>'<div style="padding:10px 0;border-bottom:1px solid #ffffff0d"><div class="row"><span class="subject">'+esc(x.name)+'</span><span class="row-title">'+x.avg.toFixed(2).replace(".",",")+'</span></div><div style="height:5px;border-radius:8px;background:#253349;margin-top:8px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,x.avg/5*100)+'%;background:linear-gradient(90deg,#477fe0,#80b2ff);border-radius:8px"></div></div><div class="muted" style="margin-top:4px">'+x.count+' оценок</div></div>').join(""):'<div class="empty">Оценок для статистики пока нет</div>';
+$("dots").textContent=data.analytics?.dotCount??dots.length;$("absences").textContent=abs.length;$("gradeTotal").textContent=marks.length+" записей";
+const groups=Object.create(null);marks.forEach(x=>{const k=x.subject||"Без предмета";(groups[k]??={subject:k,count:0,dots:0,portalAverages:[]}).count++});dots.forEach(x=>{const k=x.subject||"Без предмета";(groups[k]??={subject:k,count:0,dots:0,portalAverages:[]}).dots++});
+const subjects=data.analytics?.subjects||Object.values(groups);
+$("subjectStats").innerHTML=subjects.length?subjects.map(x=>{
+const values=x.portalAverages||[];
+const scores=values.length?values.map(v=>'<div class="row" style="gap:8px;margin-top:5px"><span class="muted" style="overflow-wrap:anywhere">'+esc(v.label||"Балл из NetCity")+'</span><span class="row-title">'+v.value.toFixed(2).replace(".",",")+'</span></div><div style="height:5px;border-radius:8px;background:#253349;margin-top:6px;overflow:hidden"><div style="height:100%;width:'+Math.min(100,v.value/5*100)+'%;background:linear-gradient(90deg,#477fe0,#80b2ff);border-radius:8px"></div></div>').join(""):'<div class="muted" style="margin-top:5px">Балл NetCity пока недоступен</div>';
+return '<div style="padding:10px 0;border-bottom:1px solid #ffffff0d"><div class="subject" style="overflow-wrap:anywhere">'+esc(x.subject)+'</div>'+scores+'<div class="muted" style="margin-top:6px">'+x.count+' оценок · '+(x.dots??0)+' точек</div></div>';
+}).join(""):'<div class="empty">Данных по предметам пока нет</div>';
 const monthly={};
 marks.forEach(x=>{
 const value=Number(x.mark);if(!Number.isFinite(value)||value<1||value>5)return;
@@ -600,7 +604,7 @@ $("gradeTrend").innerHTML=trend.length?'<div style="display:grid;grid-template-c
 const value=values.average??values.reduce((a,b)=>a+b,0)/values.length;
 const label=new Intl.DateTimeFormat("ru-RU",{month:"short"}).format(new Date(Number(month.slice(0,4)),Number(month.slice(5,7))-1,1));
 return '<div style="text-align:center;min-width:0"><div class="row-title" style="font-size:12px;margin-bottom:7px">'+value.toFixed(2).replace(".",",")+'</div><div style="height:66px;display:flex;align-items:end;background:#253349;border-radius:9px;overflow:hidden"><div style="width:100%;height:'+Math.max(4,Math.min(100,value/5*100))+'%;background:linear-gradient(180deg,#8bbaff,#3974c8);border-radius:8px 8px 0 0"></div></div><div class="muted" style="margin-top:7px;text-transform:capitalize">'+label+'</div><div class="muted">'+values.length+' шт.</div></div>'
-}).join("")+'</div><div class="muted" style="margin-top:12px">Средний балл за каждый месяц · последние '+trend.length+' месяцев с оценками</div>':'<div class="empty">Пока недостаточно датированных оценок для графика</div>';
+}).join("")+'</div><div class="muted" style="margin-top:12px">Обычный средний без весов и точек · последние '+trend.length+' месяцев с оценками</div>':'<div class="empty">Пока недостаточно датированных оценок для графика</div>';
 
 const gradeCounts={2:0,3:0,4:0,5:0};
 marks.forEach(x=>{const value=Number(x.mark);if(Number.isInteger(value)&&Object.prototype.hasOwnProperty.call(gradeCounts,value))gradeCounts[value]++});

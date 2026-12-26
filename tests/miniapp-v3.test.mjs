@@ -33,7 +33,7 @@ test("AI endpoint uses only the authorized account and complete subject statisti
     if(opts?.method==="PUT"){saved=true;return Response.json({ok:true});}
     return Response.json({messages:[]});
   }})},AI:{run:async(model,input)=>{
-    invoked=true; assert.match(input.messages[0].content,/"average":4.5,"count":120/);
+    invoked=true; assert.match(input.messages[0].content,/"average":null,"count":120,"ordinaryAverage":4.5/);
     return {response:"Средний балл 4,5"};
   }}};
   const req=initData=>new Request("https://worker.test/api/miniapp/ai",{method:"POST",body:JSON.stringify({initData,message:"Средний балл?"})});
@@ -42,4 +42,24 @@ test("AI endpoint uses only the authorized account and complete subject statisti
   const r=await worker.fetch(req(signed(123)),env);
   assert.equal(r.status,200);assert.equal(invoked,true);assert.equal(saved,true);
   assert.equal((await r.json()).messages.at(-1).content,"Средний балл 4,5");
+});
+
+
+test("authenticated data returns official full-snapshot average, not ordinary mark average", async()=>{
+  const marks=Array.from({length:120},()=>({subject:"История",mark:5,date:"2026-12-01"}));
+  const snapshot={marks,dots:[{subject:"История",date:"2026-12-02"}],portalAverages:[{subject:"История",values:[{kind:"configured",label:"Средн. оценка 1 семестр",value:3.75}]}],scheduleAttemptedAt:Date.now()};
+  const env={TELEGRAM_BOT_TOKEN:token,DIARY_STATE:{idFromName:()=>1,get:()=>({fetch:async(url,opts)=>{
+    assert.match(url,/\bid=123$/); assert.ok(!opts?.method||opts.method==="GET");
+    return Response.json(url.includes("user-snapshot")?snapshot:{});
+  }})}};
+  const req=initData=>new Request("https://worker.test/api/miniapp/data",{method:"POST",body:JSON.stringify({initData})});
+  assert.equal((await worker.fetch(req("invalid"),env)).status,401);
+  const res=await worker.fetch(req(signed(123)),env);
+  assert.equal(res.status,200);
+  const {snapshot:result}=await res.json();
+  assert.equal(result.marks.length,100);
+  assert.equal(result.analytics.subjects[0].count,120);
+  assert.equal(result.analytics.subjects[0].average,3.75);
+  assert.equal(result.analytics.subjects[0].ordinaryAverage,5);
+  assert.equal(result.analytics.subjects[0].dots,1);
 });

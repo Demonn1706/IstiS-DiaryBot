@@ -1,13 +1,14 @@
-import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailAttachment, fetchMailMessageAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
+import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailMessageAttachment, probeMailAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 import { MINI_APP_HTML } from "./miniapp.js";
 import { buildGroupPicker, getGroup, GROUPS } from "./group-catalog.js";
 import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, buildGroupCalendar, chelyabinskDateKey, getOfficialHoliday } from "./group-schedule.js";
 import { buildSnapshotGradeAnalytics } from "./grade-stats.js";
+import { attachmentName, safeAttachmentFilename, contentDisposition, createDownloadTicket, verifyDownloadTicket } from "./mail-files.js";
 
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
-const RELEASE_VERSION = "3.0.2";
+const RELEASE_VERSION = "3.0.3";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
@@ -30,6 +31,7 @@ export default {
     if (request.method === "POST" && url.pathname === "/api/miniapp/group-schedule") return miniAppGroupSchedule(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/mail") return miniAppMail(request, env);
+    if (["GET", "HEAD"].includes(request.method) && url.pathname.startsWith("/api/miniapp/mail-download/")) return miniAppMailDownload(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/settings") return miniAppSettings(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/notifications") return miniAppNotifications(request, env);
     if (request.method === "GET" && url.pathname === "/connect") return new Response(CONNECT_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -110,25 +112,29 @@ async function miniAppMail(request, env) {
         sent: item?.sent ?? null,
         text: String(item?.text ?? item?.body ?? "").slice(0, 12000),
         attachments: (item?.fileAttachments ?? []).slice(0, 20).map((file, index) => ({
-          index, name: String(file.name ?? file.fileName ?? file.originalFileName ?? "Файл").slice(0, 180),
+          index, name: attachmentName(file),
           size: Number(file.size ?? file.fileSize ?? 0)
         }))
       };
       return json({ ok: true, message: safe });
     }
-    if (action === "attachment") {
+    if (["attachment", "attachment-send", "attachment-ticket"].includes(action)) {
       const messageId = String(body.messageId || "").slice(0, 100);
       const index = Number(body.index);
-      if (!messageId || !Number.isInteger(index) || index < 0 || index > 19) return json({ ok: false, error: "Некорректное вложение." }, 400);
+      if (!messageId || body.index === null || body.index === undefined || !Number.isInteger(index) || index < 0 || index > 19) return json({ ok: false, error: "Некорректное вложение." }, 400);
+      if (action === "attachment-ticket") {
+        // Never expose Telegram initData or portal credentials in a download URL.
+        const name = safeAttachmentFilename(body.name);
+        const ticket = await createDownloadTicket(env.WEBHOOK_SECRET, {userId,messageId,index,name});
+        return new Response(JSON.stringify({ok:true,url:new URL("/api/miniapp/mail-download/"+ticket, MINI_APP_URL).href,filename:name}),{headers:{"content-type":"application/json; charset=utf-8","cache-control":"private, no-store"}});
+      }
       const { item, file } = await fetchMailMessageAttachment(env, userId, messageId, index);
-      const filename = safeAttachmentFilename(item.name || item.fileName || item.originalFileName || file.filename || "attachment");
-      const safeHeaderName = filename.replace(/[\r\n"\\]/g, "_");
-      return new Response(file.bytes, { headers: {
-        "content-type": file.contentType || "application/octet-stream",
-        "content-disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(safeHeaderName),
-        "cache-control": "private, no-store",
-        "x-content-type-options": "nosniff"
-      }});
+      const filename = attachmentName(item, file.filename);
+      if (action === "attachment-send") {
+        await telegramDocument(env, userId, file.bytes, filename, file.contentType, "📎 Вложение из Сетевого города: " + filename);
+        return json({ok:true,filename});
+      }
+      return mailFileResponse(file, filename);
     }
     if (action === "reply") {
       const messageId = String(body.messageId || "").slice(0, 100);
@@ -169,6 +175,28 @@ async function miniAppMail(request, env) {
   } catch (error) {
     console.error("Mini App mail error:", error?.message ?? "unknown error");
     return json({ ok: false, error: String(error?.message ?? "Ошибка почты").slice(0, 240) }, 502);
+  }
+}
+
+function mailFileResponse(file, filename, head = false) {
+  return new Response(head ? null : file.bytes, {headers:{
+    "content-type": file.contentType || "application/octet-stream",
+    "content-disposition": contentDisposition(filename),
+    "cache-control":"private, no-store", "x-content-type-options":"nosniff",
+    "referrer-policy":"no-referrer", "access-control-allow-origin":"https://web.telegram.org",
+    ...(!head && file.bytes ? {"content-length":String(file.bytes.byteLength)} : {})
+  }});
+}
+async function miniAppMailDownload(request, env) {
+  const token = new URL(request.url).pathname.split("/").at(-1);
+  const ticket = await verifyDownloadTicket(env.WEBHOOK_SECRET, token);
+  if (!ticket) return new Response("Ссылка недействительна или истекла. Открой письмо заново.",{status:401,headers:{"cache-control":"no-store","content-type":"text/plain; charset=utf-8"}});
+  try {
+    if (request.method === "HEAD") return mailFileResponse({},ticket.name,true);
+    const {item,file}=await fetchMailMessageAttachment(env,ticket.userId,ticket.messageId,ticket.index);
+    return mailFileResponse(file,attachmentName(item,file.filename));
+  } catch (error) {
+    return new Response(String(error?.message||"Не удалось скачать вложение."),{status:502,headers:{"cache-control":"no-store","content-type":"text/plain; charset=utf-8","x-content-type-options":"nosniff"}});
   }
 }
 
@@ -990,10 +1018,10 @@ function buildMailMessageScreen(message, folder, page) {
   if (attachments.length) {
     lines.push("", "<b>Вложения · " + attachments.length + "</b>");
     attachments.slice(0, 20).forEach((item, index) => {
-      const name = item.name || item.fileName || item.originalFileName || "Файл";
+      const name = attachmentName(item);
       const size = Number(item.size ?? item.fileSize ?? 0);
       lines.push("📎 " + escapeHtml(name) + (size > 0 ? " · " + (size / 1024).toFixed(0) + " КБ" : ""));
-      keyboard.push([{ text: "⬇️ Открыть: " + String(name).slice(0, 38), callback_data: "e|attachment|" + message.id + "|" + index + "|" + folder + "|" + page }]);
+      keyboard.push([{ text: "⬇️ Получить: " + String(name).slice(0, 38), callback_data: "e|attachment|" + message.id + "|" + index }]);
     });
     if (attachments.length > 20) lines.push("Показаны первые 20 вложений.");
   }
@@ -1022,7 +1050,7 @@ async function handleMailCallback(callback, env) {
     } else if (action === "open") {
       const folder = parts[3] || "Inbox", page = Number(parts[4] || 1);
       const item = await fetchMailMessage(env, userId, parts[2]);
-      screen = buildMailMessageScreen(item, folder, page);
+      screen = buildMailMessageScreen({ ...item, id: item?.id ?? parts[2] }, folder, page);
     } else if (action === "attachment") {
       const messageId = parts[2];
       const attachmentIndex = Number(parts[3]);
@@ -1030,7 +1058,7 @@ async function handleMailCallback(callback, env) {
         throw new Error("Некорректный номер вложения.");
       }
       const { item, file } = await fetchMailMessageAttachment(env, userId, messageId, attachmentIndex);
-      const filename = safeAttachmentFilename(item.name || item.fileName || item.originalFileName || file.filename);
+      const filename = attachmentName(item, file.filename);
       await telegramDocument(env, message.chat.id, file.bytes, filename, file.contentType,
         "📎 Вложение из Сетевого города: " + filename);
       // The document is sent as a separate Telegram message. Do not edit the
@@ -2248,12 +2276,6 @@ async function telegramDocument(env, chatId, bytes, filename, contentType, capti
   return data.result;
 }
 
-function safeAttachmentFilename(value) {
-  const name = String(value || "attachment.bin").split(/[\\/]/).pop()
-    .replace(/[\x00-\x1f:*?"<>|]/g, "_").trim().slice(0, 120);
-  return name || "attachment.bin";
-}
-
 async function telegram(env, method, payload) {
   if (method === "answerCallbackQuery" && ACKNOWLEDGED_CALLBACKS.has(String(payload.callback_query_id))) {
     return { ok: true, result: true };
@@ -2282,33 +2304,37 @@ async function runMailSmokeTest(env) {
   try {
     const statusResponse = await stub.fetch("https://diary-state/mail-smoke-status");
     const previous = (await statusResponse.json()).status;
-    if (previous?.completed) return false;
+    if (previous?.completed && previous.attachmentProbeVersion === 1) return false;
 
     const usersResponse = await stub.fetch("https://diary-state/users/monitor");
     const users = (await usersResponse.json()).users ?? [];
     const selected = users.find(user => String(user.userId) === String(env.TELEGRAM_USER_ID)) ?? null;
     if (!selected) {
-      const status = { completed: true, ok: false, skipped: true, reason: "Собственный аккаунт владельца не подключён", checkedAt: Date.now() };
+      const status = { completed: true, attachmentProbeVersion: 1, ok: false, skipped: true, reason: "Собственный аккаунт владельца не подключён", checkedAt: Date.now() };
       await stub.fetch("https://diary-state/mail-smoke-status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(status) });
       try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "✉️ IstiS: автоматическая проверка почты пропущена — собственный аккаунт владельца не подключён." }); } catch {}
       return true;
     }
 
     try {
-      const inbox = await fetchMailList(env, selected.userId, "Inbox", 1, 1);
+      const inbox = await fetchMailList(env, selected.userId, "Inbox", 1, 15);
       const recipients = await fetchMailRecipients(env, selected.userId, 4);
-      const status = { completed: true, ok: true, checkedAt: Date.now(), userId: String(selected.userId), inboxAccessible: true, recipientsAccessible: Array.isArray(recipients) };
+      const readIds = inbox.unreadAvailable ? inbox.rows.map(row=>String(row.id??row.messageId??"")).filter(id=>id&&!inbox.unreadIds.includes(id)) : [];
+      const sent = await fetchMailList(env,selected.userId,"Sent",1,5);
+      const candidates = [...readIds.slice(0,4),...sent.rows.map(row=>String(row.id??row.messageId??"")).filter(Boolean).slice(0,5-readIds.slice(0,4).length)];
+      const attachmentAccessible = candidates.length ? await probeMailAttachment(env,selected.userId,candidates) : false;
+      const status = { completed: true, attachmentProbeVersion:1, ok: true, checkedAt: Date.now(), userId: String(selected.userId), inboxAccessible: true, recipientsAccessible: Array.isArray(recipients), attachmentAccessible };
       await stub.fetch("https://diary-state/mail-smoke-status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(status) });
       try {
         await telegram(env, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
-          text: "✉️ IstiS · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n\nПроверка выполнена на подключённом аккаунте. Тестовое письмо не отправлял, чтобы не посылать сообщение без твоего текста. Отправка в боте будет только после твоего подтверждения."
+          text: "✉️ IstiS 3.0.3 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
         });
       } catch {}
       return true;
     } catch (error) {
       const reason = String(error?.message ?? "Неизвестная ошибка").replace(/[<>]/g, "").slice(0, 220);
-      const status = { completed: true, ok: false, checkedAt: Date.now(), userId: String(selected.userId), reason };
+      const status = { completed: true, attachmentProbeVersion:1, ok: false, checkedAt: Date.now(), userId: String(selected.userId), reason };
       await stub.fetch("https://diary-state/mail-smoke-status", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(status) });
       try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "⚠️ IstiS · Проверка почты NetCity не прошла\n\n" + reason }); } catch {}
       return true;

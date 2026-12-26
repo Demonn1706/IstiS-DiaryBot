@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import iconv from "iconv-lite";
 import { parse } from "node-html-parser";
+import { attachmentId, attachmentName, readAttachmentBytes } from "./mail-files.js";
 
 const PORTAL = "https://poo.susu.ru";
 const SCHOOL_ID = 2;
@@ -790,9 +791,9 @@ export async function fetchMailList(env, userId, folder = "Inbox", page = 1, pag
           order: { fieldId: "sent", ascending: false }
         }
       }),
-      portalJson(session, "mail/messages/unread", { params: { userId: studentId } }).catch(() => [])
+      portalJson(session, "mail/messages/unread", { params: { userId: studentId } }).catch(() => null)
     ]);
-    return { rows: Array.isArray(result?.rows) ? result.rows : [], page: Number(result?.page ?? page), totalItems: Number(result?.totalItems ?? 0), unreadIds: Array.isArray(unread) ? unread.map(String) : [] };
+    return { rows: Array.isArray(result?.rows) ? result.rows : [], page: Number(result?.page ?? page), totalItems: Number(result?.totalItems ?? 0), unreadIds: Array.isArray(unread) ? unread.map(String) : [], unreadAvailable: Array.isArray(unread) };
   });
 }
 
@@ -802,25 +803,38 @@ export async function fetchMailMessage(env, userId, messageId) {
   );
 }
 
-async function downloadMailAttachmentWithSession(session, attachmentId) {
-  const id = String(attachmentId ?? "").trim();
-  if (!/^\\d+$/.test(id)) throw new Error("У вложения некорректный идентификатор.");
-  const result = await requestPortal(session, "attachments/" + encodeURIComponent(id), { rawResponse: true });
-  const maxBytes = 8 * 1024 * 1024;
-  const declaredSize = Number(result.response.headers.get("content-length") ?? 0);
-  if (declaredSize > maxBytes || result.bytes.byteLength > maxBytes) {
-    throw new Error("Файл превышает лимит 8 МБ.");
+// Follow the same authenticated attachment endpoint used by NetCity clients.
+// A manual redirect retains new same-origin cookies; never forward cookies or
+// the access-token header to a different host or an insecure URL.
+export async function downloadMailAttachmentWithSession(session, id, expectedName = "") {
+  id = attachmentId({ id });
+  if (!id) throw new Error("У вложения некорректный идентификатор.");
+  let url = new URL("/webapi/attachments/" + encodeURIComponent(id), PORTAL);
+  for (let hop=0; hop<6; hop++) {
+    const headers = new Headers({Accept:"*/*", Referer:PORTAL+"/"});
+    if (session.accessToken) headers.set("at",session.accessToken);
+    if (session.cookies.size) headers.set("Cookie",[...session.cookies].map(([k,v])=>k+"="+v).join("; "));
+    let response;
+    for (let attempt=0; attempt<3; attempt++) {
+      try { response=await fetch(url,{headers,redirect:"manual"}); }
+      catch { response=null; if(attempt===2)throw new Error("NetCity: не удалось соединиться с сервером вложений."); }
+      if(response && ![502,503,504,520].includes(response.status))break;
+      if(attempt<2){await response?.body?.cancel().catch(()=>{});await new Promise(r=>setTimeout(r,350*(attempt+1)));}
+    }
+    if(!response)throw new Error("NetCity не ответил при скачивании вложения.");
+    absorbCookies(session,response.headers);
+    if([301,302,303,307,308].includes(response.status)){
+      const location=response.headers.get("location");await response.body?.cancel().catch(()=>{});
+      if(!location)throw new Error("NetCity вернул перенаправление без адреса.");
+      const next=new URL(location,url);
+      if(next.hostname===new URL(PORTAL).hostname && next.protocol==="http:" && !next.port)next.protocol="https:";
+      if(next.origin!==PORTAL || next.username || next.password)throw new Error("NetCity перенаправил файл на другой сервер; авторизация не передана.");
+      url=next;continue;
+    }
+    if(!response.ok){await response.body?.cancel().catch(()=>{});throw new Error("NetCity: не удалось скачать вложение (HTTP "+response.status+").");}
+    return readAttachmentBytes(response,expectedName);
   }
-  const disposition = result.response.headers.get("content-disposition") ?? "";
-  const encodedName = disposition.match(/filename\\*=UTF-8''([^;]+)/i)?.[1];
-  const plainName = disposition.match(/filename=["']?([^"';]+)["']?/i)?.[1];
-  let filename = plainName ?? "";
-  try { if (encodedName) filename = decodeURIComponent(encodedName); } catch {}
-  return {
-    bytes: result.bytes,
-    filename,
-    contentType: (result.response.headers.get("content-type") ?? "application/octet-stream").split(";")[0]
-  };
+  throw new Error("NetCity: слишком много перенаправлений при скачивании.");
 }
 
 export async function fetchMailAttachment(env, userId, attachmentId) {
@@ -835,10 +849,25 @@ export async function fetchMailMessageAttachment(env, userId, messageId, attachm
     }
     const item = (mail.fileAttachments ?? [])[attachmentIndex];
     if (!item) throw new Error("Вложение не найдено в этом письме.");
-    const attachmentId = item.id ?? item.attachmentId ?? item.fileId;
-    if (attachmentId === undefined || attachmentId === null) throw new Error("NetCity не вернул идентификатор файла.");
-    const file = await downloadMailAttachmentWithSession(session, attachmentId);
+    const id = attachmentId(item);
+    if (!id) throw new Error("NetCity не вернул идентификатор файла.");
+    const file = await downloadMailAttachmentWithSession(session, id, attachmentName(item));
     return { item, file };
+  });
+}
+
+// Owner-only smoke check uses already-read or sent messages; never send a test
+// email, forward an attachment, or retain any mail contents in storage/logs.
+export async function probeMailAttachment(env,userId,candidates) {
+  return withMailSession(env,userId,async(session,studentId)=>{
+    for (const id of candidates.slice(0,5)) {
+      const message=await portalJson(session,"mail/messages/"+encodeURIComponent(id)+"/read",{params:{userId:studentId}});
+      const item=(message?.fileAttachments??[]).find(x=>attachmentId(x));
+      if(!item)continue;
+      await downloadMailAttachmentWithSession(session,attachmentId(item),attachmentName(item));
+      return true;
+    }
+    return false;
   });
 }
 

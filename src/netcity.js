@@ -1032,7 +1032,68 @@ const SCHOOL_YEAR_MONTHS = {
   "Май": 16, "Июнь": 17, "Июль": 18, "Август": 19
 };
 
-function parseJournal(html, start, end) {
+// The portal's StudentTotal report already applies the institution's averaging
+// setting, assignment weights and overdue mandatory work. Do not infer weights
+// from the marks/dots matrix or assume a school's minimum grade.
+function reportColumns(rows) {
+  const grid = [];
+  for (const [r, row] of rows.entries()) {
+    grid[r] ??= [];
+    let c = 0;
+    for (const cell of row.querySelectorAll(":scope > th, :scope > td")) {
+      while (grid[r][c]) c++;
+      const width = Math.min(1000, Math.max(1, Number(cell.getAttribute("colspan")) || 1));
+      const height = Math.min(rows.length, Math.max(1, Number(cell.getAttribute("rowspan")) || 1));
+      for (let y = r; y < Math.min(rows.length, r + height); y++) {
+        grid[y] ??= [];
+        for (let x = c; x < c + width; x++) grid[y][x] = cell;
+      }
+      c += width;
+    }
+  }
+  return grid;
+}
+
+function reportCellText(cell) {
+  return String(cell?.structuredText || cell?.text || "").replace(/\s+/g, " ").trim();
+}
+
+function portalAverageKind(label) {
+  if (/средне\s*взвеш|ср\.?\s*взв\.?/i.test(label)) return "weighted";
+  if (/среднеарифмет|сред\.?\s*арифм/i.test(label)) return "arithmetic";
+  // The documented report labels the configured school average “Средн. оценка”,
+  // even when it is weighted. Preserve that distinction (mode not explicit).
+  if (/средн(?:яя|ий|ее|\.)?\s*(?:оценк[аеи]|балл)|ср\.\s*(?:оценк[аеи]|балл)/i.test(label)) return "configured";
+  return null;
+}
+
+function parsePortalAverages(table, rows) {
+  const headers = reportColumns(table.querySelectorAll("tr").slice(0, 2));
+  const columns = [];
+  for (let c = 1; c < (headers[1]?.length ?? 0); c++) {
+    const upper = headers[0]?.[c], lower = headers[1]?.[c];
+    const label = [...new Set([upper, lower].filter(Boolean))].map(reportCellText).filter(Boolean).join(" ");
+    const kind = portalAverageKind(label);
+    if (kind) columns.push({ c, label, kind });
+  }
+  if (!columns.length) return [];
+  const results = [];
+  for (const row of rows) {
+    const subject = reportCellText(row.querySelector("td:nth-child(1)"));
+    if (!subject) continue;
+    const cells = reportColumns([row])[0] ?? [];
+    const values = columns.flatMap(({ c, label, kind }) => {
+      const raw = reportCellText(cells[c]);
+      if (!/^[1-5](?:[.,]\d+)?$/.test(raw)) return [];
+      const value = Number(raw.replace(",", "."));
+      return value >= 1 && value <= 5 ? [{ label, kind, value }] : [];
+    });
+    if (values.length) results.push({ subject, values });
+  }
+  return results;
+}
+
+export function parseJournal(html, start, end) {
   const root = parse(html);
   const table = root.querySelector("table.table-print");
   if (!table) throw new Error("В отчёте не найдена таблица успеваемости");
@@ -1095,7 +1156,7 @@ function parseJournal(html, start, end) {
   }
 
   if (!rows.length) throw new Error("В отчёте нет строк с предметами");
-  return { marks, dots, absences, range: { start: dateToPortal(start), end: dateToPortal(end) } };
+  return { marks, dots, absences, portalAverages: parsePortalAverages(table, rows), range: { start: dateToPortal(start), end: dateToPortal(end) } };
 }
 
 function portalDateAtOffset(daysFromToday = 0, utcOffset = 5) {

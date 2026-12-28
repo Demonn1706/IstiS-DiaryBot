@@ -1,3 +1,5 @@
+import {BOT,SITE,shareUrl} from "./growth.js";
+import {publicRoute} from "./promotion.js";
 import {studentReport} from "./edition.js";
 import {editionPage} from "./edition-ui.js";
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailMessageAttachment, probeMailAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
@@ -11,7 +13,7 @@ import { attachmentName, safeAttachmentFilename, contentDisposition, createDownl
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
-const RELEASE_VERSION = "3.1.0";
+const RELEASE_VERSION = "3.2.0";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
@@ -25,6 +27,10 @@ export { DiaryState };
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    if(["GET","HEAD"].includes(request.method) && (url.pathname==="/join" || url.pathname==="/public/schedule" || url.pathname.startsWith("/invite/"))){
+      const response=await publicRoute(url,env);
+      return request.method==="HEAD" ? new Response(null,{status:response.status,headers:response.headers}) : response;
+    }
     if (request.method === "GET" && url.pathname === "/") {
       return json({ ok: true, service: "IstiS Diary Bot", version: RELEASE_VERSION, status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
     }
@@ -225,8 +231,9 @@ async function editionApi(request,env){
   const user=await verifyMiniAppInitData(String(body?.initData||""),env.TELEGRAM_BOT_TOKEN).catch(()=>null);
   if(!user?.id)return json({ok:false},401);
   const id=String(user.id),action=body.action;
-  if(action!=="visit" && id!==String(env.TELEGRAM_USER_ID))return json({ok:false},403);
+  if(!["visit","invite"].includes(action) && id!==String(env.TELEGRAM_USER_ID))return json({ok:false},403);
   try{
+    if(action==="invite")return json(await miniAppStateRequest(env,"/growth","POST",{action:"invite",id}));
     if(["visit","overview","theme"].includes(action)){
       const result=await miniAppStateRequest(env,"/edition","POST",{action,id,enabled:action==="theme"?body.enabled:undefined});
       return json({ok:true,...result,admin:id===String(env.TELEGRAM_USER_ID)});
@@ -520,7 +527,7 @@ button{border:1px solid #9dbfff55;background:linear-gradient(135deg,#477fe0,#285
 <script>
 const params=new URLSearchParams(location.search),code=params.get("code")||"",form=document.getElementById("connect"),statusEl=document.getElementById("status"),button=document.getElementById("submit");
 document.getElementById("code").value=code;
-if(!code){statusEl.textContent="В ссылке нет кода. Вернись в Telegram и отправь /start." ;button.disabled=true}
+if(!code){statusEl.textContent="В ссылке нет кода. Вернись в Telegram и отправь /connect." ;button.disabled=true}
 form.addEventListener("submit",async event=>{event.preventDefault();if(!code)return;button.disabled=true;statusEl.textContent="Проверяем подключение…";
 try{const response=await fetch("/api/connect",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({code,login:document.getElementById("login").value,password:document.getElementById("password").value,schoolId:2})});const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось подключить дневник.");form.reset();statusEl.textContent="Готово! Вернись в Telegram — бот пришлёт подтверждение.";form.hidden=true}
 catch(error){statusEl.textContent=error.message||"Ошибка подключения.";button.disabled=false}
@@ -574,7 +581,9 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js",{scope
 </script></body></html>`;
 
 const USER_COMMANDS = [
-  { command: "start", description: "Подключить дневник" },
+  { command: "start", description: "Начать работу с ISTIS" },
+  { command: "invite", description: "Пригласить друзей и посмотреть счётчик" },
+  { command: "connect", description: "Подключить NetCity" },
   { command: "menu", description: "Главный экран IstiS" },
   { command: "plan", description: "Учебный планировщик" },
   { command: "status", description: "Статус мониторинга" },
@@ -920,6 +929,7 @@ async function buildMainMenuScreen(snapshot, isAdmin, env) {
     [{text:"➕ Создать напоминание",callback_data:"m|remind"}],
     [{text:"📢 Канал обновлений ISTIS",url:"https://t.me/ISTISUpdates"}]
   ];
+  keyboard.push([{text:"✦ Пригласить друзей",web_app:{url:MINI_APP_URL+"?open=invite"}}]);
   if(greeting) keyboard.unshift([{text:"🎄 Мои итоги 2026",web_app:{url:MINI_APP_URL+"?open=year"}}]);
   if (isAdmin) keyboard.push([{text:"🛠 Панель администратора",callback_data:"m|admin"},{text:"📨 Обращения",callback_data:"m|tickets"}]);
   return {text:lines.join("\n"),parse_mode:"HTML",reply_markup:{inline_keyboard:keyboard}};
@@ -1226,8 +1236,8 @@ async function handleMenuCallback(callback, env, ctx) {
     const snapshotPromise = needsSnapshot ? loadJournalSnapshot(env,userId) : Promise.resolve(null);
     let screen;
     if (action==="home") { const snapshot=await snapshotPromise; screen = await buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID),env); }
-    else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
-    else if (action==="tomorrow") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /connect.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="tomorrow") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /connect.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="schedule" || action==="schedule-week" || action==="schedule-day") {
       const selected = await loadSelectedGroup(env,userId);
       if (!selected) screen = buildGroupPicker(null,0);
@@ -1236,14 +1246,14 @@ async function handleMenuCallback(callback, env, ctx) {
         screen = buildGroupScheduleScreen(data, selected.code, action === "schedule-day" && selectedScheduleDate ? selectedScheduleDate : "week");
       }
     }
-    else if (action==="homework") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="homework") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildHomeworkText(snapshot):"Сначала подключи дневник командой /connect.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="group") { const selected = await loadSelectedGroup(env,userId); screen = buildGroupPicker(selected?.code ?? null,0); }
     else if (action==="mail") screen = await buildMailFolderScreen(env,userId,"Inbox",1);
     else if (action==="ai") { screen = {text:"🧠 <b>ИИ-помощник IstiS</b>\n\nНажми «Начать диалог» и отправь вопрос обычным сообщением. Можно спрашивать об учёбе, оценках, расписании и любых других темах.",reply_markup:{inline_keyboard:[[{text:"Начать диалог",callback_data:"m|ai-start"},{text:"🧹 Очистить",callback_data:"m|ai-reset"}],[{text:"⌂ Главное меню",callback_data:"m|home"}]]}}; }
     else if (action==="ai-start") { screen = {text:"🧠 <b>ИИ готов к диалогу</b>\n\nПросто отправь мне сообщение следующим сообщением.",reply_markup:{inline_keyboard:[[{text:"🧹 Очистить диалог",callback_data:"m|ai-reset"},{text:"⌂ Меню",callback_data:"m|home"}]]}}; }
     else if (action==="ai-reset") { await env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")).fetch("https://diary-state/ai-history?userId="+encodeURIComponent(userId),{method:"DELETE"}); screen = {text:"🧹 <b>Диалог с ИИ очищен.</b>\nМожешь начать разговор заново.",reply_markup:{inline_keyboard:[[{text:"Начать диалог",callback_data:"m|ai-start"},{text:"⌂ Меню",callback_data:"m|home"}]]}}; }
-    else if (action==="journal") { const snapshot=await snapshotPromise; screen = snapshot?buildJournalScreen(snapshot,"dates",0,"all"):{text:"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
-    else if (action==="stats") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildStatsText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="journal") { const snapshot=await snapshotPromise; screen = snapshot?buildJournalScreen(snapshot,"dates",0,"all"):{text:"Сначала подключи дневник командой /connect.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
+    else if (action==="stats") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildStatsText(snapshot):"Сначала подключи дневник командой /connect.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="settings") { const [snapshot,prefs]=await Promise.all([snapshotPromise,loadPreferences(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")),userId)]); screen = buildSettingsScreen(prefs,snapshot); }
     else if (action==="plan") { const snapshot=await snapshotPromise; screen = await buildPlannerScreen(env,userId,snapshot); }
     else if (action==="reminders") screen = await buildReminderScreen(env,userId);
@@ -1875,9 +1885,34 @@ async function handleTelegramUpdate(request, env, ctx) {
 
   try {
     switch (command) {
+      case "/invite": {
+        const card=await miniAppStateRequest(env,"/growth","POST",{id:userId,action:"invite"});
+        reply="Приглашено друзей · "+card.count+"\n\nТвоя ссылка\n"+card.link+"\n\nУчитывается первый запуск бота новым участником по этой ссылке. Подключать дневник не нужно.";
+        replyMarkup={inline_keyboard:[[{text:"Отправить другу",url:shareUrl(card.link)}],[{text:"Мой QR-код и истории",web_app:{url:MINI_APP_URL+"?open=invite"}}]]};
+        break;
+      }
       case "/start": {
-        await configureBotProfile(env, chatId);
-        replyMarkup = { inline_keyboard: [[{ text: "✦ ОТКРЫТЬ ПРИЛОЖЕНИЕ ISTIS", web_app: { url: MINI_APP_URL } }], [{ text: "👥 Выбрать учебную группу", callback_data: "m|group" }], [{ text: "📢 Канал обновлений ISTIS", url: "https://t.me/ISTISUpdates" }]] };
+        const arg=message.text.trim().split(/\s+/)[1]||"";
+        const code=/^r_[a-f0-9]{24}$/.test(arg)?arg.slice(2):"";
+        await miniAppStateRequest(env,"/growth","POST",{id:userId,action:"start",code}).catch(()=>console.warn("Start counter unavailable"));
+        if(ctx?.waitUntil)ctx.waitUntil(configureBotProfile(env,chatId));else await configureBotProfile(env,chatId);
+        const account=await miniAppStateRequest(env,"/user?id="+encodeURIComponent(userId));
+        const connected=!!account.user?.encryptedCredentials;
+        reply="✦ ISTIS · Учебный помощник\n\nРасписание ИСТиС доступно без входа. Выбери группу, чтобы узнать время пар, аудитории и изменения в расписании.\n\n"+
+          (connected?"Твой дневник уже подключён. Открой приложение, чтобы посмотреть оценки и задания.":"Если хочешь получать оценки, уведомления и почту, подключи NetCity через /connect.")+
+          "\n\nНезависимый студенческий проект · /help";
+        replyMarkup={inline_keyboard:[
+          [{text:"📅 Расписание без входа",web_app:{url:SITE+"/join#schedule"}}],
+          [{text:"👥 Выбрать мою группу",callback_data:"m|group"}],
+          [{text:"Открыть ISTIS",web_app:{url:MINI_APP_URL}}],
+          ...(!connected?[[{text:"Подключить дневник",url:BOT+"?start=connect"}]]:[]),
+          [{text:"Пригласить друзей",web_app:{url:MINI_APP_URL+"?open=invite"}},{text:"Канал",url:"https://t.me/ISTISUpdates"}]
+        ]};
+        if(arg!=="connect")break;
+      }
+      // A private connection link is only issued on an explicit request.
+      case "/connect": {
+        replyMarkup={inline_keyboard:[[{text:"Открыть ISTIS",web_app:{url:MINI_APP_URL}}]]};
         const code = base64Url(crypto.getRandomValues(new Uint8Array(18)));
         const saved = await stub.fetch("https://diary-state/connect/token", {
           method: "POST",
@@ -1889,21 +1924,8 @@ async function handleTelegramUpdate(request, env, ctx) {
           })
         });
         if (!saved.ok) throw new Error("Не удалось создать ссылку подключения");
-        reply = "✦ IstiS | ЭЛЕКТРОННЫЙ ДНЕВНИК\n" +
-          "Персональный центр учебной информации\n\n" +
-          "Отслеживай изменения в дневнике и держи учебные дела под контролем:\n" +
-          "• новые оценки, точки и пропуски\n" +
-          "• история и статистика успеваемости\n" +
-          "• расписание и домашние задания\n" +
-          "• внутренняя почта Сетевого города\n" +
-          "• личные напоминания и настройки уведомлений\n\n" +
-          "━━━━━━━━━━━━━━━━━━\n" +
-          "ПОДКЛЮЧЕНИЕ ДНЕВНИКА\n" +
-          "Открой персональную защищённую страницу:\n" +
-          "https://istis-diary-monitor.demoonaqw.workers.dev/connect?code=" + code +
-          "\n\nВведи логин и пароль NetCity только на этой странице. Ссылка действует 15 минут. Данные передаются по HTTPS, пароль хранится в зашифрованном виде и недоступен администратору.\n\n" +
-          "Для навигации используй меню команд или отправь /help.\n\n" +
-          "Нужна помощь? Отправь /admin — обращение получит номер тикета, а ответ придёт сюда.\nПоддержка: @kodirovchhik";
+        reply="Подключение NetCity\n\nhttps://istis-diary-monitor.demoonaqw.workers.dev/connect?code="+code+
+          "\n\nСсылка действует 15 минут. Не пересылай её. Вводи данные только на странице подключения. Бот хранит учётные данные в зашифрованном виде и использует их для проверки дневника. Отключение и удаление дневника — /delete.";
         break;
       }
       case "/ai": { await showAIIntro(env, userId, chatId); return new Response("OK"); }
@@ -1957,7 +1979,7 @@ async function handleTelegramUpdate(request, env, ctx) {
       }
       case "/help":
         reply = "✦ IstiS | СПРАВОЧНЫЙ ЦЕНТР\n\n" +
-          "МОЙ ДНЕВНИК\n/start — подключить или переподключить дневник\n/menu — главный экран с кнопками\n/plan — учебный планировщик\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание моей группы (today/tomorrow)\n/group — выбрать учебную группу\n/homework — домашние задания\n/mail — почта Сетевого города\n/cancel — отменить создание письма\n\n" +
+          "МОЙ ДНЕВНИК\n/start — открыть ISTIS\n/menu — главный экран с кнопками\n/plan — учебный планировщик\n/status — состояние мониторинга\n/today — мой учебный день\n/journal — история оценок, точек и пропусков\n/schedule — расписание моей группы (today/tomorrow)\n/group — выбрать учебную группу\n/homework — домашние задания\n/mail — почта Сетевого города\n/cancel — отменить создание письма\n\n" +
           "АНАЛИТИКА И УПРАВЛЕНИЕ\n/stats — средний балл и посещаемость\n/export — экспорт истории в CSV\n/settings — параметры уведомлений и тихие часы\n\n" +
           "НАПОМИНАНИЯ\n/remind — создать напоминание\n/reminders — список напоминаний\n\n" +
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
@@ -1986,7 +2008,7 @@ async function handleTelegramUpdate(request, env, ctx) {
         await configureBotProfile(env);
         const snapshot = await loadJournalSnapshot(env, userId);
         if (!snapshot) {
-          reply = "📚 История дневника пока недоступна. Сначала подключи дневник командой /start. После первой проверки появятся доступные даты.";
+          reply = "📚 История дневника пока недоступна. Сначала подключи дневник командой /connect. После первой проверки появятся доступные даты.";
         } else {
           const screen = buildJournalScreen(snapshot, "dates", 0, "all");
           reply = screen.text;
@@ -2007,13 +2029,13 @@ async function handleTelegramUpdate(request, env, ctx) {
       }
       case "/stats": {
         const snapshot = await loadJournalSnapshot(env, userId);
-        reply = snapshot ? buildStatsText(snapshot) : "Сначала подключи дневник командой /start. После первой проверки появится статистика.";
+        reply = snapshot ? buildStatsText(snapshot) : "Сначала подключи дневник командой /connect. После первой проверки появится статистика.";
         parseMode = "HTML";
         break;
       }
       case "/export": {
         const snapshot = await loadJournalSnapshot(env, userId);
-        if (!snapshot) reply = "Сначала подключи дневник командой /start.";
+        if (!snapshot) reply = "Сначала подключи дневник командой /connect.";
         else {
           await sendDiaryExport(env, chatId, snapshot);
           reply = "📄 Отправил файл CSV. Его можно открыть в Excel или Numbers.";
@@ -2062,7 +2084,7 @@ async function handleTelegramUpdate(request, env, ctx) {
       }
       case "/today": {
         const snapshot = await loadJournalSnapshot(env, userId);
-        reply = snapshot ? buildTodayText(snapshot) : "Сначала подключи дневник командой /start.";
+        reply = snapshot ? buildTodayText(snapshot) : "Сначала подключи дневник командой /connect.";
         parseMode = "HTML";
         break;
       }
@@ -2088,7 +2110,7 @@ async function handleTelegramUpdate(request, env, ctx) {
       }
       case "/homework": {
         const snapshot = await refreshScheduleSnapshot(env, userId);
-        reply = snapshot ? buildHomeworkText(snapshot) : "Сначала подключи дневник командой /start.";
+        reply = snapshot ? buildHomeworkText(snapshot) : "Сначала подключи дневник командой /connect.";
         parseMode = "HTML";
         break;
       }
@@ -2100,19 +2122,20 @@ async function handleTelegramUpdate(request, env, ctx) {
           const error = data.user.lastError ? "\nПоследняя ошибка: " + data.user.lastError : "";
           reply = "Твой дневник подключён. Проверка выполняется по очереди; фактический интервал зависит от числа активных аккаунтов и отклика NetCity." + checked + error;
         } else if (data.user?.deletedAt) {
-          reply = "Мониторинг отключён, сохранённые данные удалены. Чтобы подключить снова, напиши /start.";
+          reply = "Мониторинг отключён, сохранённые данные удалены. Чтобы подключить снова, напиши /connect.";
         } else if (data.user && data.user.active === false && data.user.encryptedCredentials) {
           reply = "Мониторинг временно приостановлен. Обратись к администратору.";
         } else {
-          reply = "Дневник пока не подключён. Напиши /start и перейди по защищённой ссылке.";
+          reply = "Дневник пока не подключён. Напиши /connect и перейди по защищённой ссылке.";
         }
         break;
       }
       case "/delete": {
+        await miniAppStateRequest(env,"/growth","POST",{action:"remove",id:userId}).catch(()=>{});
         const response = await stub.fetch("https://diary-state/user?id=" + encodeURIComponent(userId), { method: "DELETE" });
         const data = await response.json();
         reply = data.deleted
-          ? "Твой дневник и сохранённые данные удалены. Чтобы подключить снова, напиши /start."
+          ? "Твой дневник и сохранённые данные удалены. Чтобы подключить снова, напиши /connect."
           : "У тебя пока нет подключённого дневника.";
         if (data.deleted && env.TELEGRAM_USER_ID) {
           try { await telegram(env, "sendMessage", { chat_id: env.TELEGRAM_USER_ID, text: "ℹ️ Пользователь отключил дневник IstiS.\\nПользователь: " + username + "\\nTelegram ID: " + userId }); } catch {}
@@ -2178,6 +2201,7 @@ async function handleTelegramUpdate(request, env, ctx) {
     reply = "Не удалось выполнить команду. Попробуй ещё раз позже.";
   }
 
+  if(command==="/help")reply+="\n/invite — персональная ссылка и приглашения\n/connect — подключить NetCity\n/schedule — расписание без дневника";
   if (reply && command !== "/start") {
     const sections = {
       "/menu": "ГЛАВНЫЙ ЭКРАН", "/plan": "ПЛАНИРОВЩИК", "/today": "МОЙ ДЕНЬ", "/schedule": "РАСПИСАНИЕ", "/homework": "ЗАДАНИЯ", "/mail": "ПОЧТА",
@@ -2195,6 +2219,7 @@ async function handleTelegramUpdate(request, env, ctx) {
   try {
     await telegram(env, "sendMessage", {
       chat_id: chatId,
+      disable_web_page_preview:true,
       text: reply,
       ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       ...(parseMode ? { parse_mode: parseMode } : {})
@@ -2228,7 +2253,7 @@ async function connectDiary(request, env) {
     });
     const result = await response.json();
     if (!response.ok || !result.ok) {
-      return json({ ok: false, error: result.error || "Код недействителен или истёк. Запусти /start в Telegram ещё раз." }, response.status);
+      return json({ ok: false, error: result.error || "Код недействителен или истёк. Запусти /connect в Telegram ещё раз." }, response.status);
     }
 
     const user = result.user;
@@ -2349,7 +2374,7 @@ async function runMailSmokeTest(env) {
       try {
         await telegram(env, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
-          text: "✉️ IstiS 3.1.0 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
+          text: "✉️ IstiS 3.2.0 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
         });
       } catch {}
       return true;

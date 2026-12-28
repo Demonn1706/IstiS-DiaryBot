@@ -1,3 +1,4 @@
+import {growthState} from "./growth.js";
 import { editionState, recordError, draftState, timetableDelta } from "./edition.js";
 import { fetchOfficialGroupSchedule } from "./group-schedule.js";
 import { createHash } from "node:crypto";
@@ -139,6 +140,7 @@ export class DiaryState {
       }
     }
 
+    if(path==="/growth")return growthState(this.state.storage,request);
     if(path==="/edition") return editionState(this.state.storage,request);
     if(path==="/broadcast-pending") return draftState(this.state.storage,request);
 

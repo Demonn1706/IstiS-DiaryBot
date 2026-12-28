@@ -3,7 +3,7 @@ export function editionPage(html){
 }
 
 const css=String.raw`<style>
-.ed [hidden],.ed[hidden]{display:none!important}
+#home > [hidden],.ed [hidden],.ed[hidden]{display:none!important}
 .ed{--ice:#a6f6e2;--sky:#9cc8ff;color:#edf6ff;font:inherit;line-height:1.42;overflow-wrap:anywhere}
 .ed button,.ed input,.ed select,.ed textarea{font:inherit;color:inherit;border:1px solid #8fc1fc40;border-radius:14px;background:#153254;min-height:44px;padding:10px 13px;max-width:100%;min-width:0}
 .ed button{font-size:14px;font-weight:650;touch-action:manipulation}
@@ -28,6 +28,14 @@ const css=String.raw`<style>
 #edDeadline{margin:10px 0;padding:12px 14px;border-radius:16px;background:#132a46;font-size:14px}
 #edDeadline span{display:block;margin-bottom:3px;color:#ffd69e}
 #edDeadline b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#inviteQR{width:156px;max-width:90%;display:block;margin:10px auto;background:#fff;border-radius:20px}
+#inviteLink{font-size:13px;font-weight:600;user-select:all;line-height:1.55}
+#edInvite .pair button[aria-pressed=true]{border:2px solid #8af6d6}
+#edInvite .pair img{width:100%;border-radius:8px;display:block;margin-bottom:4px}
+#edInvite .pair button{padding:7px}
+#growthBars{display:flex;align-items:end;gap:4px;margin:12px 0}
+#growthBars div{text-align:center;flex:1;min-width:0;font-size:11px;color:#c0ddff}
+#growthBars i{display:block;background:#7de8d1;border-radius:6px;margin:5px auto;width:65%}
 #edProfile{margin:12px 0;display:grid;gap:8px}
 #edModal{color:#eef6ff;background:#0b1c33;border:1px solid #8fc1fc40;border-radius:26px;margin:auto;width:min(94vw,480px);max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:17px;box-shadow:0 22px 80px #020d20cc}
 #edModal::backdrop{background:#020a19cf}
@@ -83,8 +91,22 @@ const markup=String.raw`
 </div>
 <h3>Сравнение по месяцам</h3><div id="edMonths"></div>
 </section>
+<section id="edInvite">
+<div class="box"><div class="tag" id="inviteCount">Готовим ссылку…</div>
+<img id="inviteQR" hidden alt="Мой QR-код для запуска бота"><div id="inviteLink"></div></div>
+<button class="primary wide" disabled id="inviteShare">Пригласить в Telegram</button>
+<button class="wide" disabled id="inviteCopy" style="margin-top:8px">Скопировать ссылку</button>
+<small role="status" id="inviteHint">Друг засчитывается при первом запуске по твоей ссылке или личному QR-коду. Дневник подключать не нужно.</small>
+<h3>Истории Telegram</h3>
+<div class="pair"><button data-card="campus" aria-pressed="true"><img src="/invite/campus.jpg" loading="lazy" alt="">Расписание</button>
+<button data-card="diary" aria-pressed="false"><img src="/invite/diary.jpg" loading="lazy" alt="">Дневник</button></div>
+<button class="wide" id="edStorySend" disabled>Открыть редактор истории</button>
+<small>Твоя ссылка добавится в подпись. QR-код на самой картинке общий и не учитывает приглашения.</small>
+<a id="storyOriginal" target="_blank" rel="noopener" style="color:#a6f6e2" href="/invite/campus.jpg">Открыть картинку</a>
+</section>
 <section id="edAdmin">
 <div id="edStats" class="box"></div>
+<div class="box"><div class="tag">Новые пользователи</div><div id="growthText" class="hint"></div><div id="growthBars"></div><small>Первые запуски с версии 3.2.0 по времени Челябинска. График за 7 дней.</small></div>
 <button id="edRefresh" class="wide">Обновить статистику</button>
 <h3>Оформление для всех</h3><button class="wide" id="edGlobal" disabled></button><small>Действует в период каникул при следующем открытии меню или приложения.</small>
 <details><summary>История ошибок мониторинга</summary><div id="edErrors" class="hint"></div></details>
@@ -111,9 +133,9 @@ const modal=$("edModal");
 let report,user,slides=[],page=0,opened=false,admin=false;
 document.querySelector("#home .hero").insertAdjacentHTML("afterend",'<div class="ed" id="edHome" hidden><button class="wide line" id="yearBtn"><span><span class="tag">ISTIS ✦ 2026</span><br><strong>Твои итоги года</strong><span id="clock"></span></span><span class="orb"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 16L16 4M5 4H16V15"/></svg></span></button><div id="edDeadline" hidden><span class="tag" id="edDue"></span><b id="edTask"></b></div><button id="edTools" class="wide">Прогноз и калькулятор оценок →</button></div>');
 $("yearBtn").style.marginBottom="9px";
-document.querySelector("#profile h1").insertAdjacentHTML("afterend",'<div id="edProfile" class="ed"><button id="edTheme" hidden></button><button id="edManage" hidden>Панель администратора</button></div>');
+document.querySelector("#profile h1").insertAdjacentHTML("afterend",'<div id="edProfile" class="ed"><button id="edTheme" hidden></button><button id="inviteOpen">Пригласить друзей · QR и истории</button><button id="edManage" hidden>Панель администратора</button></div>');
 function openPanel(id,title){
-  for(const name of ["edYear","edCalc","edAdmin"])$(name).hidden=name!==id;
+  for(const name of ["edYear","edCalc","edAdmin","edInvite"])$(name).hidden=name!==id;
   text("edTitle",title);
   if(!modal.open)modal.showModal();
   modal.scrollTop=0;
@@ -258,6 +280,16 @@ async function overview(){
   try{
     const info=await api("overview");
     enabled=info.enabled;
+    const g=info.growth;
+    if(g){
+      text("growthText","Сегодня · "+g.today+"\nЗа 7 дней · "+g.week+"\nЗа 30 дней · "+g.month+"\nИз них по приглашениям · "+g.referred);
+      const maximum=Math.max(1,...g.days.map(x=>x.starts));
+      $("growthBars").replaceChildren(...g.days.map(day=>{
+        const bar=document.createElement("div"),fill=document.createElement("i");
+        fill.style.height=(day.starts?Math.max(3,day.starts*48/maximum):1)+"px";
+        bar.append(String(day.starts),fill,day.date.slice(-2));return bar;
+      }));
+    }
     text("edStats","В Mini App за 5 минут · "+info.online+"\nПодключено · "+info.total+"\nМониторинг активен · "+info.active);
     $("edStats").style.whiteSpace="pre-line";
     text("edErrors",info.errors.map(e=>new Date(e.at).toLocaleString("ru-RU",{timeZone:"Asia/Yekaterinburg"})+" · "+e.label).join("\n")||"С момента обновления ошибок нет.");
@@ -286,6 +318,41 @@ $("edDraft").onclick=async()=>{
   try{await api("draft",fields());text("edResult","Черновик в личном чате с ботом. Рассылка ещё не отправлена.")}
   catch(e){text("edResult",e.message);$("edDraft").disabled=false}
 };
+let invite,storyName="campus";
+async function openInvite(){
+  openPanel("edInvite","Пригласить друзей");
+  try{
+    invite=await api("invite");
+    text("inviteCount","Друзей приглашено · "+invite.count);
+    text("inviteLink",invite.link);
+    $("inviteQR").src="/invite/qr.svg?ref="+invite.code;
+    $("inviteQR").hidden=false;
+    for(const id of ["inviteShare","inviteCopy","edStorySend"])$(id).disabled=false;
+    if(!tg?.isVersionAtLeast?.("7.8")||!tg.shareToStory)text("edStorySend","Открыть картинку для истории");
+  }catch{ text("inviteCount","Открой ISTIS через Telegram, чтобы получить ссылку.") }
+}
+$("inviteOpen").onclick=openInvite;
+$("inviteShare").onclick=()=>{
+  const link="https://t.me/share/url?url="+encodeURIComponent(invite.link)+"&text="+encodeURIComponent("Расписание ИСТиС в Telegram. Для просмотра пар не нужен пароль от дневника.");
+  if(tg?.openTelegramLink)tg.openTelegramLink(link);else window.open(link,"_blank","noopener");
+};
+$("inviteCopy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(invite.link);text("inviteHint","Ссылка скопирована.")}
+  catch{ text("inviteHint","Нажми и удерживай ссылку над кнопкой, чтобы скопировать.") }
+};
+document.querySelectorAll("[data-card]").forEach(button=>button.onclick=()=>{
+  storyName=button.dataset.card;
+  document.querySelectorAll("[data-card]").forEach(el=>el.setAttribute("aria-pressed",String(el===button)));
+  $("storyOriginal").href="/invite/"+storyName+".jpg";
+});
+$("edStorySend").onclick=()=>{
+  const url=$("storyOriginal").href;
+  if(tg?.isVersionAtLeast?.("7.8")&&tg.shareToStory){
+    try{tg.shareToStory(url,{text:"ISTIS · Расписание и дневник "+invite.link});return}catch{}
+  }
+  if(tg?.openLink)tg.openLink(url);else $("storyOriginal").click();
+};
+if(new URLSearchParams(location.search).get("open")==="invite"){opened=true;openInvite()}
 function enableAdmin(){
   admin=true;
   $("edManage").hidden=false;

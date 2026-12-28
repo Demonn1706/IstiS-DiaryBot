@@ -829,7 +829,17 @@ async function loadGroupSchedule(action="get",group=""){
 $("groupScheduleSelect")?.addEventListener("change",event=>{const code=event.target.value;if(code)loadGroupSchedule("save",code);else{selectedScheduleGroup=null;groupScheduleDays=[];renderSchedule()}});
 async function load(){
 if(!tg||!tg.initData){$("homeLessons").innerHTML='<div class="error">Открой приложение через кнопку ISTIS в Telegram, чтобы загрузить личный дневник.</div>';return}
-try{const r=await fetch("/api/miniapp/data",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData})});const j=await r.json();if(!r.ok||!j.ok)throw new Error(j.error||"Не удалось загрузить дневник");Object.assign(data,j.snapshot||{});await loadGroupSchedule();const u=j.user||{};$("avatar").textContent=(u.firstName||"I").slice(0,1).toUpperCase();$("profileName").textContent=[u.firstName,u.lastName].filter(Boolean).join(" ")||u.username||"Пользователь";$("profileId").textContent=u.id||"—";$("profileSchool").textContent=u.schoolId?"ID "+u.schoolId:"—";$("profileStatus").textContent=u.monitoringActive?"Активен":(u.hasCredentials?"Приостановлен":"Не подключён");$("profileStatus").style.color=u.monitoringActive?"var(--green)":"var(--gold)";$("profileLastCheck").textContent=u.lastCheckedAt?new Date(u.lastCheckedAt).toLocaleString("ru-RU"):"Пока нет данных";render();window.dispatchEvent(new CustomEvent("istis-ready",{detail:j}))}catch(e){$("homeLessons").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
+try{const r=await fetch("/api/miniapp/data",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData})});const j=await r.json();if(r.status===404){
+  $("heroLabel").textContent="РАСПИСАНИЕ БЕЗ ВХОДА";
+  $("nextTitle").textContent="Выбери группу";
+  $("nextMeta").textContent="Для просмотра расписания подключать NetCity не нужно.";
+  $("welcome").textContent="Добро пожаловать";
+  document.querySelector(".hero-foot").innerHTML='<button class="pill" id="guestSchedule">Расписание</button><button class="pill" id="guestConnect">Подключить дневник</button>';
+  $("guestSchedule").onclick=()=>go("schedule");
+  $("guestConnect").onclick=()=>tg.openTelegramLink("https://t.me/IstiS_DiaryBot?start=connect");
+  document.querySelectorAll("#home > .section-head,#home > .panel,#home > .grid,#home > .quick").forEach(el=>el.hidden=true);
+  await loadGroupSchedule();return;
+}if(!r.ok||!j.ok)throw new Error(j.error||"Не удалось загрузить дневник");Object.assign(data,j.snapshot||{});await loadGroupSchedule();const u=j.user||{};$("avatar").textContent=(u.firstName||"I").slice(0,1).toUpperCase();$("profileName").textContent=[u.firstName,u.lastName].filter(Boolean).join(" ")||u.username||"Пользователь";$("profileId").textContent=u.id||"—";$("profileSchool").textContent=u.schoolId?"ID "+u.schoolId:"—";$("profileStatus").textContent=u.monitoringActive?"Активен":(u.hasCredentials?"Приостановлен":"Не подключён");$("profileStatus").style.color=u.monitoringActive?"var(--green)":"var(--gold)";$("profileLastCheck").textContent=u.lastCheckedAt?new Date(u.lastCheckedAt).toLocaleString("ru-RU"):"Пока нет данных";render();window.dispatchEvent(new CustomEvent("istis-ready",{detail:j}))}catch(e){$("homeLessons").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
 }
 load();
 })();

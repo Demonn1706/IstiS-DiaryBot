@@ -1,3 +1,4 @@
+import {growthStats} from "./growth.js";
 import {getSubjectGradeStats} from "./grade-stats.js";
 import {chelyabinskDateKey, buildGroupCalendar} from "./group-schedule.js";
 
@@ -57,7 +58,7 @@ export async function editionState(storage,request){
     await storage.put("appActivity",online);
     if(action==="visit")return Response.json({ok:true});
     const users=Object.values(await storage.get("users")||{}).filter(u=>u.encryptedCredentials);
-    return Response.json({online:Object.keys(online).length,total:users.length,active:users.filter(u=>u.active).length,
+    return Response.json({growth:await growthStats(storage),online:Object.keys(online).length,total:users.length,active:users.filter(u=>u.active).length,
       errors:await storage.get("monitorHistory")||[],enabled:(await storage.get("winterEnabled"))!==false});
   }
   if(action==="watch"){

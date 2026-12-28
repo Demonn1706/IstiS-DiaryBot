@@ -1,4 +1,5 @@
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailMessageAttachment, probeMailAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
+import { newYearGreeting, seasonalMiniApp } from "./new-year.js";
 import { MINI_APP_HTML } from "./miniapp.js";
 import { buildGroupPicker, getGroup, GROUPS } from "./group-catalog.js";
 import { fetchOfficialGroupSchedule, buildGroupScheduleScreen, buildGroupCalendar, chelyabinskDateKey, getOfficialHoliday } from "./group-schedule.js";
@@ -8,7 +9,7 @@ import { attachmentName, safeAttachmentFilename, contentDisposition, createDownl
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
-const RELEASE_VERSION = "3.0.3";
+const RELEASE_VERSION = "3.0.4";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
@@ -26,7 +27,7 @@ export default {
       return json({ ok: true, service: "IstiS Diary Bot", version: RELEASE_VERSION, status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
     }
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-    if (request.method === "GET" && url.pathname === "/miniapp") return new Response(MINI_APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    if (request.method === "GET" && url.pathname === "/miniapp") return new Response(seasonalMiniApp(MINI_APP_HTML), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env, ctx);
     if (request.method === "POST" && url.pathname === "/api/miniapp/group-schedule") return miniAppGroupSchedule(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
@@ -851,12 +852,13 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
       (subjectStats.length > 4 ? "\n   <i>Остальные предметы — в разделе «Успеваемость»</i>" : "")
     : "   <i>Пока нет данных по предметам.</i>";
   const recent = [...marks].sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  const greeting = newYearGreeting();
   const lines = [
-    "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
+    greeting ? "❄️ <b>ISTIS</b> <i>· STUDENT SPACE</i>" : "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
     "<i>ТВОЙ УЧЕБНЫЙ ЦЕНТР</i>",
     "━━━━━━━━━━━━━━━━━━━━",
     "",
-    "Добро пожаловать! Рад видеть тебя 👋",
+    greeting ? "🎄 <b>" + greeting + "</b> Пусть в новом году будет больше пятёрок и времени на себя!" : "Добро пожаловать! Рад видеть тебя 👋",
     "",
     "🔹 <b>ТВОЯ УЧЁБА</b>",
     "┌ Оценок в истории: <b>" + marks.length + "</b>",
@@ -2328,7 +2330,7 @@ async function runMailSmokeTest(env) {
       try {
         await telegram(env, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
-          text: "✉️ IstiS 3.0.3 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
+          text: "✉️ IstiS 3.0.4 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
         });
       } catch {}
       return true;

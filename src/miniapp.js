@@ -621,6 +621,12 @@ const nextLesson=activeLesson||lessons.find(x=>{const start=parseLessonTime(x.da
 $("heroLabel").textContent=activeLesson?"СЕЙЧАС · ИДЁТ ПАРА":"БЛИЖАЙШАЯ ПАРА";
 $("nextTitle").textContent=nextLesson?(nextLesson.subject||"Занятие"):"Нет данных о ближайшей паре";
 $("nextMeta").textContent=nextLesson?((nextLesson.date===today?"Сегодня":dateLabel(nextLesson.date))+" · "+(nextLesson.startTime||"Время не указано")+" · ауд. "+(nextLesson.room||"—")):"В доступном расписании больше нет занятий";
+const resume=document.querySelector("#home .hero")?.dataset.resume;
+if(resume && !nextLesson){
+  $("heroLabel").textContent="СЕГОДНЯ";
+  $("nextTitle").textContent="Зимние каникулы";
+  $("nextMeta").textContent="Возвращаемся к учёбе "+resume;
+}
 $("welcome").textContent="Твой учебный день";$("greeting").textContent=new Intl.DateTimeFormat("ru-RU",{weekday:"long",day:"numeric",month:"long"}).format(now).toUpperCase();
 const lessonHtml=lessons.filter(x=>x.date>=today).slice(0,4).map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(dateLabel(x.date))+' · '+esc(x.startTime||"")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");
 $("homeLessons").innerHTML=lessonHtml||'<div class="empty">Расписание пока не найдено</div>';

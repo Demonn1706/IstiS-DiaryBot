@@ -1,3 +1,5 @@
+import {studentReport} from "./edition.js";
+import {editionPage} from "./edition-ui.js";
 import { runDiaryMonitor, DiaryState, validateDiaryCredentials, fetchMailList, fetchMailMessage, fetchMailMessageAttachment, probeMailAttachment, fetchMailRecipients, fetchMailReplyDraft, sendMailMessage, fetchCurrentSchedule } from "./netcity.js";
 import { newYearGreeting, seasonalMiniApp } from "./new-year.js";
 import { MINI_APP_HTML } from "./miniapp.js";
@@ -9,7 +11,7 @@ import { attachmentName, safeAttachmentFilename, contentDisposition, createDownl
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
-const RELEASE_VERSION = "3.0.4";
+const RELEASE_VERSION = "3.1.0";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
@@ -27,7 +29,8 @@ export default {
       return json({ ok: true, service: "IstiS Diary Bot", version: RELEASE_VERSION, status: "running", app: MINI_APP_URL, pushSetup: APP_URL });
     }
     if (request.method === "GET" && url.pathname === "/app") return new Response(APP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-    if (request.method === "GET" && url.pathname === "/miniapp") return new Response(seasonalMiniApp(MINI_APP_HTML), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    if (request.method === "GET" && url.pathname === "/miniapp") return new Response(editionPage(await winterOn(env) ? seasonalMiniApp(MINI_APP_HTML) : MINI_APP_HTML), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    if (request.method === "POST" && url.pathname === "/api/miniapp/edition") return editionApi(request,env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/data") return miniAppData(request, env, ctx);
     if (request.method === "POST" && url.pathname === "/api/miniapp/group-schedule") return miniAppGroupSchedule(request, env);
     if (request.method === "POST" && url.pathname === "/api/miniapp/ai") return miniAppAI(request, env);
@@ -208,6 +211,39 @@ async function miniAppStateRequest(env, path, method = "GET", body) {
   if (!response.ok) throw new Error("Не удалось получить состояние дневника.");
   return response.json();
 }
+async function winterOn(env){
+  if(!newYearGreeting())return false;
+  return (await miniAppStateRequest(env,"/edition","POST",{action:"theme"}).catch(()=>({enabled:true}))).enabled;
+}
+
+function draftKeyboard(id){
+  return {inline_keyboard:[[{text:"✅ Отправить всем активным",callback_data:"b|confirm|"+id},{text:"Отмена",callback_data:"b|cancel|"+id}]]};
+}
+
+async function editionApi(request,env){
+  const body=await request.json().catch(()=>null);
+  const user=await verifyMiniAppInitData(String(body?.initData||""),env.TELEGRAM_BOT_TOKEN).catch(()=>null);
+  if(!user?.id)return json({ok:false},401);
+  const id=String(user.id),action=body.action;
+  if(action!=="visit" && id!==String(env.TELEGRAM_USER_ID))return json({ok:false},403);
+  try{
+    if(["visit","overview","theme"].includes(action)){
+      const result=await miniAppStateRequest(env,"/edition","POST",{action,id,enabled:action==="theme"?body.enabled:undefined});
+      return json({ok:true,...result,admin:id===String(env.TELEGRAM_USER_ID)});
+    }
+    if(action!=="draft")return json({ok:false},400);
+    const message=String(body.message||"").trim(), label=String(body.label||"").trim(), url=String(body.url||"").trim();
+    let validUrl=!url;
+    if(url){try{validUrl=new URL(url).protocol==="https:"}catch{}}
+    if(!message || message.length>3000 || label.length>50 || url.length>500 || !!label!==!!url ||
+       !validUrl)return json({ok:false,error:"Проверь текст, подпись и HTTPS-ссылку."},400);
+    const draft={id:crypto.randomUUID(),target:"broadcast",message,button:url?{text:label,url}:null};
+    await miniAppStateRequest(env,"/broadcast-pending","POST",draft);
+    await telegram(env,"sendMessage",{chat_id:id,text:"Предпросмотр · только тебе · 15 минут на подтверждение\n\n📢 Объявление IstiS\n\n"+message+(url?"\n\n🔗 "+label+" · "+url:""),reply_markup:draftKeyboard(draft.id),disable_web_page_preview:true});
+    return json({ok:true});
+  }catch{return json({ok:false,error:"Не удалось выполнить действие. Повтори позже."},502)}
+}
+
 async function miniAppSettings(request, env) {
   let body;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Некорректный запрос." }, 400); }
@@ -229,7 +265,7 @@ async function miniAppSettings(request, env) {
         notifications: { mark: input.notifications?.mark !== false, dot: input.notifications?.dot !== false, absence: input.notifications?.absence !== false },
         quietHours: { enabled: Boolean(input.quietHours?.enabled), start: validTime(input.quietHours?.start) ? input.quietHours.start : "22:00", end: validTime(input.quietHours?.end) ? input.quietHours.end : "07:00", utcOffset: Math.max(-12, Math.min(14, Number(input.quietHours?.utcOffset ?? current.quietHours?.utcOffset ?? 5))) },
         subjects: Array.isArray(current.subjects) ? current.subjects : [],
-        extras: { ...(current.extras ?? {}), morningSummary: input.extras?.morningSummary !== false, eveningSummary: Boolean(input.extras?.eveningSummary), nextLesson: input.extras?.nextLesson !== false }
+        extras: { ...(current.extras ?? {}), groupChanges: input.extras?.groupChanges ?? current.extras?.groupChanges ?? true, morningSummary: input.extras?.morningSummary !== false, eveningSummary: Boolean(input.extras?.eveningSummary), nextLesson: input.extras?.nextLesson !== false }
       };
       const saved = await miniAppStateRequest(env, "/preferences?id=" + encodeURIComponent(userId), "PUT", preferences);
       return json({ ok: true, preferences: saved.preferences ?? preferences });
@@ -377,6 +413,7 @@ async function miniAppData(request, env, ctx = null) {
     }
   }
   const safeSnapshot = {
+    report:studentReport(snapshot),
     marks: (snapshot.marks ?? []).slice(-100),
     analytics: buildSnapshotGradeAnalytics(snapshot),
     dots: (snapshot.dots ?? []).slice(-100),
@@ -391,7 +428,7 @@ async function miniAppData(request, env, ctx = null) {
   ]);
   const account = record.user ?? {};
   return json({ ok: true,
-    user: { id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "", schoolId: account.schoolId ?? null, connectedAt: account.createdAt ?? null, updatedAt: account.updatedAt ?? null, monitoringActive: Boolean(account.active), lastSuccessAt: account.lastSuccessAt ?? null, lastCheckedAt: account.lastCheckedAt ?? null, hasCredentials: Boolean(account.encryptedCredentials) },
+    user: { admin:String(user.id)===String(env.TELEGRAM_USER_ID), id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "", schoolId: account.schoolId ?? null, connectedAt: account.createdAt ?? null, updatedAt: account.updatedAt ?? null, monitoringActive: Boolean(account.active), lastSuccessAt: account.lastSuccessAt ?? null, lastCheckedAt: account.lastCheckedAt ?? null, hasCredentials: Boolean(account.encryptedCredentials) },
     preferences: preferences.preferences ?? miniAppDefaultPreferences(), snapshot: safeSnapshot });
 }
 
@@ -842,7 +879,7 @@ async function handleJournalCallback(callback, env) {
 
 
 
-function buildMainMenuScreen(snapshot, isAdmin = false) {
+async function buildMainMenuScreen(snapshot, isAdmin, env) {
   const marks = snapshot?.marks ?? [];
   const dots = snapshot?.dots ?? [];
   const absences = snapshot?.absences ?? [];
@@ -852,7 +889,7 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
       (subjectStats.length > 4 ? "\n   <i>Остальные предметы — в разделе «Успеваемость»</i>" : "")
     : "   <i>Пока нет данных по предметам.</i>";
   const recent = [...marks].sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-  const greeting = newYearGreeting();
+  const greeting = await winterOn(env) ? newYearGreeting() : "";
   const lines = [
     greeting ? "❄️ <b>ISTIS</b> <i>· STUDENT SPACE</i>" : "🔷 <b>ISTIS</b> <i>· STUDENT SPACE</i>",
     "<i>ТВОЙ УЧЕБНЫЙ ЦЕНТР</i>",
@@ -883,6 +920,7 @@ function buildMainMenuScreen(snapshot, isAdmin = false) {
     [{text:"➕ Создать напоминание",callback_data:"m|remind"}],
     [{text:"📢 Канал обновлений ISTIS",url:"https://t.me/ISTISUpdates"}]
   ];
+  if(greeting) keyboard.unshift([{text:"🎄 Мои итоги 2026",web_app:{url:MINI_APP_URL+"?open=year"}}]);
   if (isAdmin) keyboard.push([{text:"🛠 Панель администратора",callback_data:"m|admin"},{text:"📨 Обращения",callback_data:"m|tickets"}]);
   return {text:lines.join("\n"),parse_mode:"HTML",reply_markup:{inline_keyboard:keyboard}};
 }
@@ -1187,7 +1225,7 @@ async function handleMenuCallback(callback, env, ctx) {
     const needsSnapshot = ["home","today","tomorrow","homework","journal","stats","settings","plan"].includes(action);
     const snapshotPromise = needsSnapshot ? loadJournalSnapshot(env,userId) : Promise.resolve(null);
     let screen;
-    if (action==="home") { const snapshot=await snapshotPromise; screen = buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID)); }
+    if (action==="home") { const snapshot=await snapshotPromise; screen = await buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID),env); }
     else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="tomorrow") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /start.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="schedule" || action==="schedule-week" || action==="schedule-day") {
@@ -1212,7 +1250,7 @@ async function handleMenuCallback(callback, env, ctx) {
     else if (action==="remind") screen = {text:"➕ <b>Новое личное напоминание</b>\n\nОтправь команду в формате:\n<code>/remind ДД.ММ.ГГГГ ЧЧ:ММ Текст задачи</code>\n\nНапример:\n<code>/remind 10.12.2026 09:00 Подготовить доклад</code>\n\nЧасовой пояс берётся из настроек IstiS.",reply_markup:{inline_keyboard:[[{text:"← Назад к планировщику",callback_data:"m|plan"}],[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
     else if (action==="admin" && userId===String(env.TELEGRAM_USER_ID)) screen = await buildAdminScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
     else if (action==="tickets" && userId===String(env.TELEGRAM_USER_ID)) screen = await buildSupportTicketsScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
-    else { const snapshot=await loadJournalSnapshot(env,userId); screen = buildMainMenuScreen(snapshot,false); }
+    else { const snapshot=await loadJournalSnapshot(env,userId); screen = await buildMainMenuScreen(snapshot,false,env); }
     await telegram(env,"editMessageText",{chat_id:message.chat.id,message_id:message.message_id,text:screen.text,parse_mode:"HTML",reply_markup:screen.reply_markup});
     await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
   } catch (error) {
@@ -1520,6 +1558,7 @@ async function buildAdminScreen(stub, page = 0, errorsOnly = false) {
   if (page+1 < pages) nav.push({text:"→",callback_data:"a|page|"+(page+1)+"|"+(errorsOnly?"errors":"all")});
   if(nav.length) keyboard.push(nav);
   keyboard.push([{ text: "📨 Обращения пользователей", callback_data: "t|list" }]);
+  keyboard.push([{text:"⚙️ Онлайн, ошибки и рассылки",web_app:{url:MINI_APP_URL+"?open=admin"}}]);
   keyboard.push([{ text: "🔄 Обновить статистику", callback_data: "a|refresh" }]);
   return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
 }
@@ -1550,32 +1589,12 @@ async function handleBroadcastCallback(callback, env) {
     return;
   }
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
-  const pendingResponse = await stub.fetch("https://diary-state/broadcast-pending");
-  const pendingValue = (await pendingResponse.json()).message;
-  const pending = typeof pendingValue === "string" ? { message: pendingValue, target: "broadcast" } : pendingValue;
-  const action = String(callback.data ?? "").split("|")[1];
-  if (action === "cancel") {
-    await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
-    await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "Рассылка отменена." });
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Отменено" });
-    return;
-  }
-  if (action !== "confirm" || !pending) {
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Нет ожидающей рассылки." });
-    return;
-  }
-  // Legacy channel confirmations are discarded and must never reach mass broadcast.
-  if (pending?.target === "channel") {
-    await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
-    await telegram(env, "editMessageText", {
-      chat_id: callback.message.chat.id,
-      message_id: callback.message.message_id,
-      text: "Публикация в канал отключена. Рассылка не выполнялась."
-    });
-    await telegram(env, "answerCallbackQuery", {
-      callback_query_id: callback.id,
-      text: "Функция публикации отключена."
-    });
+  const [,action,id]=String(callback.data||"").split("|");
+  if(!["confirm","cancel"].includes(action) || String(callback.message?.chat?.id)!==userId)return;
+  const response=await stub.fetch("https://diary-state/broadcast-pending?id="+encodeURIComponent(id||""),{method:"DELETE"});
+  const pending=(await response.json()).message;
+  if(!pending || action==="cancel"){
+    await telegram(env,"editMessageText",{chat_id:userId,message_id:callback.message.message_id,text:pending?"Рассылка отменена.":"Подтверждение устарело или уже использовано. Повторной отправки нет."});
     return;
   }
   const usersResponse = await stub.fetch("https://diary-state/users");
@@ -1594,7 +1613,6 @@ async function handleBroadcastCallback(callback, env) {
     try { await telegram(env, "sendMessage", { chat_id: user.chatId, ...broadcastPayload }); sent++; }
     catch { failed++; }
   }
-  await stub.fetch("https://diary-state/broadcast-pending", { method: "DELETE" });
   await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "Рассылка завершена.\nОтправлено: " + sent + "\nОшибок: " + failed });
   await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Готово" });
 }
@@ -1895,7 +1913,7 @@ async function handleTelegramUpdate(request, env, ctx) {
         break;
       case "/menu": {
         const snapshot = await loadJournalSnapshot(env, userId);
-        const screen = buildMainMenuScreen(snapshot, isAdmin);
+        const screen = await buildMainMenuScreen(snapshot, isAdmin,env);
         reply = screen.text; replyMarkup = screen.reply_markup; parseMode = "HTML";
         break;
       }
@@ -2125,11 +2143,12 @@ async function handleTelegramUpdate(request, env, ctx) {
           }
         }
         if (!text) { reply = "Добавь текст объявления перед настройками кнопки."; break; }
-        const pending = { message: text.slice(0, 3000), target: "broadcast", ...(button ? { button } : {}) };
+        if(chatId!==userId || text.length>3000 || button?.url?.length>500){reply="Используй личный чат, текст до 3000 символов и ссылку до 500.";break;}
+        const pending = { id:crypto.randomUUID(), message:text, target: "broadcast", ...(button ? { button } : {}) };
         await stub.fetch("https://diary-state/broadcast-pending", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pending) });
-        reply = "📢 <b>Подтвердить рассылку?</b>\n\nПолучателей: активные подключённые пользователи.\n\n" + escapeHtml(text.slice(0, 2500));
+        reply = "📢 <b>Подтвердить рассылку?</b>\n\nПолучателей: активные подключённые пользователи.\n\n" + escapeHtml(text);
         if (button) reply += "\n\n🔗 Кнопка: " + escapeHtml(button.text) + "\n" + escapeHtml(button.url);
-        replyMarkup = { inline_keyboard: [[{ text: "✅ Отправить всем", callback_data: "b|confirm" }, { text: "Отмена", callback_data: "b|cancel" }]] };
+        replyMarkup = draftKeyboard(pending.id);
         parseMode = "HTML";
         break;
       }
@@ -2330,7 +2349,7 @@ async function runMailSmokeTest(env) {
       try {
         await telegram(env, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
-          text: "✉️ IstiS 3.0.4 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
+          text: "✉️ IstiS 3.1.0 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
         });
       } catch {}
       return true;

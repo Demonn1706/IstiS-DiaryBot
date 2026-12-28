@@ -1,3 +1,5 @@
+import { editionState, recordError, draftState, timetableDelta } from "./edition.js";
+import { fetchOfficialGroupSchedule } from "./group-schedule.js";
 import { createHash } from "node:crypto";
 import iconv from "iconv-lite";
 import { parse } from "node-html-parser";
@@ -137,19 +139,8 @@ export class DiaryState {
       }
     }
 
-    if (path === "/broadcast-pending") {
-      if (request.method === "GET") return Response.json({ message: (await this.state.storage.get("pendingBroadcast")) ?? null });
-      if (request.method === "POST") {
-        const body = await request.json();
-        if (!body.message || typeof body.message !== "string") return Response.json({ error: "Invalid broadcast" }, { status: 400 });
-        await this.state.storage.put("pendingBroadcast", body.message.slice(0, 3000));
-        return Response.json({ ok: true });
-      }
-      if (request.method === "DELETE") {
-        await this.state.storage.delete("pendingBroadcast");
-        return Response.json({ ok: true });
-      }
-    }
+    if(path==="/edition") return editionState(this.state.storage,request);
+    if(path==="/broadcast-pending") return draftState(this.state.storage,request);
 
     if (path === "/group-selection") {
       const userId = String(url.searchParams.get("id") ?? "");
@@ -175,6 +166,10 @@ export class DiaryState {
         if (existed) users[userId] = { userId, chatId: users[userId].chatId, username: users[userId].username, active: false, deletedAt: Date.now() };
         await this.state.storage.put("users", users);
         const snapshots = await this.state.storage.get("userSnapshots") ?? {};
+        await this.state.storage.delete("watch:"+userId);
+        const activity=await this.state.storage.get("appActivity")||{};
+        delete activity[userId];
+        await this.state.storage.put("appActivity",activity);
         delete snapshots[userId];
         await this.state.storage.put("userSnapshots", snapshots);
         const preferences = await this.state.storage.get("userPreferences") ?? {};
@@ -436,6 +431,7 @@ export class DiaryState {
       if (!users[userId]) return Response.json({ ok: false }, { status: 404 });
       users[userId].lastCheckedAt = Number(body.lastCheckedAt ?? Date.now());
       if (body.lastError) {
+        await recordError(this.state.storage,body.lastError).catch(()=>{});
         users[userId].lastError = String(body.lastError).slice(0, 300);
         users[userId].lastErrorAt = users[userId].lastCheckedAt;
         users[userId].consecutiveErrors = Number(users[userId].consecutiveErrors ?? 0) + 1;
@@ -1482,7 +1478,7 @@ async function persistUserNotifications(env, userId, events) {
     else if (kind === "dot") { title = "Новая точка в дневнике"; detail = [detail, item.value ?? item.title].filter(Boolean).join(" · "); icon = "•"; }
     else if (kind === "absence") { title = "Отметка посещаемости"; detail = [detail, item.type ?? item.value].filter(Boolean).join(" · "); icon = "!"; }
     else if (kind === "homework") { title = "Скоро срок сдачи задания"; detail = [detail, item.title ?? "Домашнее задание"].filter(Boolean).join(" · "); icon = "✓"; }
-    else if (kind === "schedule") { title = "Расписание изменилось"; detail = "Проверь актуальные занятия"; icon = "▦"; }
+    else if (kind === "schedule") { title = "Расписание изменилось"; detail = item.title || "Проверь актуальные занятия"; icon = "▦"; }
     return {
       key: kind + "|" + identity, type: kind, title, detail,
       date: String(item.date ?? item.dueDate ?? new Date().toISOString().slice(0, 10)),
@@ -1998,6 +1994,26 @@ export async function refreshUserSchedule(env, userId) {
   return merged;
 }
 
+async function checkGroupChanges(env,user){
+  const stub=env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
+  const state=async(action,baseline)=>{
+    const res=await stub.fetch("https://diary-state/edition",{method:"POST",body:JSON.stringify({id:user.userId,action,baseline})});
+    if(!res.ok)throw new Error("Schedule cache unavailable");
+    return res.json();
+  };
+  const {group,baseline}=await state("watch");
+  if(!group)return;
+  const {preferences}=await multiStateRequest(env,"/preferences?id="+encodeURIComponent(user.userId));
+  const result=timetableDelta(await fetchOfficialGroupSchedule(env),group,baseline);
+  if(result.changes.length && preferences?.extras?.groupChanges!==false){
+    if(isQuietTime(preferences||{}))return;
+    const message="📅 Группа "+group+" · Изменилось расписание на "+result.changes.join(", ")+". Открой календарь в ISTIS.";
+    await sendTelegramText(env,user.chatId,message);
+    await persistUserNotifications(env,user.userId,[{kind:"schedule",item:{key:"group|"+Date.now(),date:portalDateAtOffset(0),title:message}}]).catch(()=>{});
+  }
+  if(JSON.stringify(baseline)!==JSON.stringify(result.baseline))await state("baseline",result.baseline);
+}
+
 export async function runDiaryMonitor(env, scheduledTime = Date.now()) {
   if (!env.DIARY_STATE || !env.WEBHOOK_SECRET) return { skipped: true, reason: "Persistent storage or encryption secret is not configured" };
   const data = await multiStateRequest(env, "/users/monitor", "GET");
@@ -2088,5 +2104,6 @@ export async function runDiaryMonitor(env, scheduledTime = Date.now()) {
       }
     }
   }
+  if(selected) await checkGroupChanges(env,selected).catch(()=>console.warn("Group timetable check unavailable"));
   return { monitoredUsers: users.length, processedUserId: selected?.userId ?? null, results };
 }

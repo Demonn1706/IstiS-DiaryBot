@@ -20,7 +20,7 @@ export function seasonalMiniApp(html, date = chelyabinskDateKey()) {
     .replace("</body>", snowfall + "</body>");
 }
 
-const styles = String.raw`<style>
+const styles = String.raw`<style id="winterStyle">
 body{background:radial-gradient(ellipse 75% 340px at 90% 0%,#16546985,transparent),radial-gradient(ellipse 90% 480px at 10% 0%,#193967,transparent),#071323}
 .brand .sub{color:#aceadb;letter-spacing:.04em;text-transform:none;font-size:11px}
 .hero{background:radial-gradient(ellipse at 95% 0%,#216677,transparent 58%),linear-gradient(124deg,#20467b,#0e2546 85%);border-color:#90def44d}

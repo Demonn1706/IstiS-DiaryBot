@@ -69,7 +69,8 @@ export function chelyabinskDateKey(timestamp = Date.now()) {
 export async function fetchOfficialGroupSchedule(env) {
   const url = env.GROUP_SCHEDULE_URL || DEFAULT_DATA_URL;
   const response = await fetch(url, {
-    headers: { "Accept": "application/json", "Cache-Control": "no-cache" }
+    headers: { "Accept": "application/json", "Cache-Control": "no-cache" },
+    signal: AbortSignal.timeout(8000)
   });
   if (!response.ok) throw new Error("Официальные данные расписания пока недоступны.");
   const data = await response.json();

@@ -14,14 +14,11 @@ import { attachmentName, safeAttachmentFilename, contentDisposition, createDownl
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
-const RELEASE_VERSION = "3.2.1";
+const RELEASE_VERSION = "3.2.2";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
 const TELEGRAM_API = "https://api.telegram.org";
-
-// IDs acknowledged at webhook entry; avoid sending duplicate callback answers.
-const ACKNOWLEDGED_CALLBACKS = new Set();
 
 export { DiaryState };
 
@@ -865,11 +862,10 @@ async function loadJournalSnapshot(env, userId) {
 }
 
 async function handleJournalCallback(callback, env) {
-  const callbackId = callback.id;
   const userId = String(callback.from?.id ?? "");
   const message = callback.message;
   if (!message?.chat?.id || String(message.chat.id) !== userId || message.chat.type !== "private") {
-    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callbackId, text: "Открой дневник в личном чате с ботом." }); } catch {}
+    try { await callbackFeedback(env, callback, "Открой дневник в личном чате с ботом."); } catch {}
     return;
   }
   try {
@@ -877,7 +873,7 @@ async function handleJournalCallback(callback, env) {
     if (parts[0] !== "j") return;
     const snapshot = await loadJournalSnapshot(env, userId);
     if (!snapshot) {
-      await telegram(env, "answerCallbackQuery", { callback_query_id: callbackId, text: "Данные дневника не найдены." });
+      await callbackFeedback(env, callback, "Данные дневника не найдены.");
       return;
     }
     let screen;
@@ -892,10 +888,10 @@ async function handleJournalCallback(callback, env) {
       parse_mode: "HTML",
       reply_markup: screen.reply_markup
     });
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callbackId });
+
   } catch (error) {
     console.error("Journal navigation failed:", error?.message ?? "unknown error");
-    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callbackId, text: "Не удалось открыть раздел. Попробуй ещё раз." }); } catch {}
+    try { await callbackFeedback(env, callback, "Не удалось открыть раздел. Попробуй ещё раз."); } catch {}
   }
 }
 
@@ -1101,7 +1097,7 @@ async function handleMailCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
   const message = callback.message;
   if (!message?.chat?.id || String(message.chat.id) !== userId || message.chat.type !== "private") {
-    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Открой почту в личном чате с ботом." }); } catch {}
+    try { await callbackFeedback(env, callback, "Открой почту в личном чате с ботом."); } catch {}
     return;
   }
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
@@ -1125,10 +1121,8 @@ async function handleMailCallback(callback, env) {
       const filename = attachmentName(item, file.filename);
       await telegramDocument(env, message.chat.id, file.bytes, filename, file.contentType,
         "📎 Вложение из Сетевого города: " + filename);
-      // The document is sent as a separate Telegram message. Do not edit the
-      // original mail message afterwards: Telegram may return 400 MESSAGE_NOT_MODIFIED,
-      // which previously produced a false attachment failure after a successful upload.
-      await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+      // The document is sent as a separate Telegram message; no edit is needed.
+
       return;
     } else if (action === "new") {
       screen = {
@@ -1174,19 +1168,19 @@ async function handleMailCallback(callback, env) {
       screen = await buildMailFolderScreen(env, userId, "Inbox", 1);
     }
     await telegram(env, "editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup });
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+
   } catch (error) {
     const messageText = String(error?.message ?? "Не удалось выполнить действие с почтой.").slice(0, 700);
     console.error("Mail navigation failed:", messageText);
     try {
       await telegram(env, "sendMessage", {
         chat_id: message.chat.id,
-        text: "⚠️ Не удалось открыть вложение.\n\nПричина: " + messageText
+        text: (action === "attachment" ? "⚠️ Не удалось открыть вложение." : "⚠️ Не удалось выполнить действие с почтой.") + "\n\nПопробуй открыть /mail ещё раз."
       });
     } catch (notifyError) {
       console.error("Could not send mail error to user:", notifyError?.message ?? "unknown error");
     }
-    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id }); } catch {}
+
   }
 }
 
@@ -1202,7 +1196,7 @@ async function handleGroupCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
   const message = callback.message;
   if (!message?.chat?.id || String(message.chat.id) !== userId || message.chat.type !== "private") {
-    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Открой выбор группы в личном чате с ботом." }); } catch {}
+    try { await callbackFeedback(env, callback, "Открой выбор группы в личном чате с ботом."); } catch {}
     return;
   }
   const parts = String(callback.data ?? "").split("|");
@@ -1228,10 +1222,10 @@ async function handleGroupCallback(callback, env) {
       screen = buildGroupPicker(selected?.code ?? null, page);
     }
     await telegram(env, "editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup });
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+
   } catch (error) {
     console.error("Group selection failed:", error?.message ?? "unknown error");
-    try { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Не удалось сохранить группу. Попробуй ещё раз." }); } catch {}
+    try { await callbackFeedback(env, callback, "Не удалось сохранить группу. Попробуй ещё раз."); } catch {}
   }
 }
 
@@ -1239,7 +1233,7 @@ async function handleMenuCallback(callback, env, ctx) {
   const userId = String(callback.from?.id ?? "");
   const message = callback.message;
   if (!message?.chat?.id || String(message.chat.id)!==userId || message.chat.type!=="private") {
-    try { await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Открой IstiS в личном чате с ботом."}); } catch {}
+    try { await callbackFeedback(env, callback, "Открой IstiS в личном чате с ботом."); } catch {}
     return;
   }
   try {
@@ -1277,10 +1271,10 @@ async function handleMenuCallback(callback, env, ctx) {
     else if (action==="tickets" && role.admin) screen = await buildSupportTicketsScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
     else { const snapshot=await loadJournalSnapshot(env,userId); screen = await buildMainMenuScreen(snapshot,false,env); }
     await telegram(env,"editMessageText",{chat_id:message.chat.id,message_id:message.message_id,text:screen.text,parse_mode:"HTML",reply_markup:screen.reply_markup});
-    await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
+
   } catch (error) {
     console.error("Main menu navigation failed:",error?.message ?? "unknown error");
-    try { await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Не удалось открыть раздел. Попробуй ещё раз."}); } catch {}
+    try { await callbackFeedback(env, callback, "Не удалось открыть раздел. Попробуй ещё раз."); } catch {}
   }
 }
 
@@ -1469,7 +1463,7 @@ async function handleSettingsCallback(callback, env) {
   await savePreferences(stub, userId, prefs);
   const screen = buildSettingsScreen(prefs, snapshot);
   await telegram(env, "editMessageText", { chat_id: message.chat.id, message_id: message.message_id, text: screen.text, parse_mode: "HTML", reply_markup: screen.reply_markup });
-  await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+
 }
 
 function formatPortalAverage(row, includeLabel = false) {
@@ -1605,7 +1599,7 @@ async function handleAdminCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
   const role=await access(env,userId);
   if (!role.admin) {
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." });
+    await callbackFeedback(env, callback, "Недостаточно прав.");
     return;
   }
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
@@ -1616,18 +1610,18 @@ async function handleAdminCallback(callback, env) {
     const target = users.find(user=>String(user.userId)===String(parts[2]));
     if (target) {
       const updated=await stub.fetch("https://diary-state/user-monitoring",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({actor:userId,userId:target.userId,active:!target.active})});
-      if(!updated.ok)return;
+      if(!updated.ok){ await callbackFeedback(env, callback, "Нет доступа к изменению этого пользователя или изменение не сохранено."); return; }
     }
   }
   const screen = await buildAdminScreen(stub, env, userId, parts[1] === "page" ? parts[2] : 0, parts[3] === "errors");
   await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: screen.text, parse_mode:"HTML", reply_markup:screen.reply_markup });
-  await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+
 }
 
 async function handleBroadcastCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
   if (!isOwner(env,userId)) {
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." });
+    await callbackFeedback(env, callback, "Недостаточно прав.");
     return;
   }
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
@@ -1656,7 +1650,6 @@ async function handleBroadcastCallback(callback, env) {
     catch { failed++; }
   }
   await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "Рассылка завершена.\nОтправлено: " + sent + "\nОшибок: " + failed });
-  await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Готово" });
 }
 
 
@@ -1676,8 +1669,9 @@ async function handleReminderCallback(callback, env) {
   const offset = Math.max(-12, Math.min(14, Number(prefs.quietHours?.utcOffset ?? 5)));
   const text = reminders.length ? "⏰ <b>Твои напоминания</b>\n\n" + reminders.map(item=>formatAtOffset(item.dueAt,offset)+" — "+escapeHtml(item.text)).join("\n") : "Активных напоминаний нет.";
   const keyboard = reminders.map(item=>[{text:"Удалить: "+item.text.slice(0,28),callback_data:"r|delete|"+item.id}]);
+  keyboard.push([{text:"⌂ Главное меню",callback_data:"m|home"}]);
   await telegram(env,"editMessageText",{chat_id:callback.message.chat.id,message_id:callback.message.message_id,text,parse_mode:"HTML",reply_markup:{inline_keyboard:keyboard}});
-  await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
+
 }
 
 async function supportRequest(stub, method, body = {}, query = "") {
@@ -1720,7 +1714,7 @@ async function buildSupportTicketsScreen(stub) {
 async function handleSupportCallback(callback, env) {
   const actor=String(callback.from?.id??"");
   if (!(await access(env,actor)).admin) {
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." }); return;
+    await callbackFeedback(env, callback, "Недостаточно прав."); return;
   }
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   const [, action, rawId] = String(callback.data ?? "").split("|");
@@ -1730,13 +1724,13 @@ async function handleSupportCallback(callback, env) {
   } else {
     const response = await supportRequest(stub, "GET", {}, "?ticketId=" + encodeURIComponent(rawId));
     const ticket = (await response.json()).ticket;
-    if (!ticket) { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Тикет не найден." }); return; }
+    if (!ticket) { await callbackFeedback(env, callback, "Тикет не найден."); return; }
     if (action === "reply") {
-      if(!(await supportRequest(stub, "POST", { action: "setAdminReply", actor, ticketId: ticket.id })).ok)return;
+      if(!(await supportRequest(stub, "POST", { action: "setAdminReply", actor, ticketId: ticket.id })).ok){ await callbackFeedback(env, callback, "Не удалось открыть ответ на тикет."); return; }
       await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id,
         text: "↩️ Ответ на тикет <b>#" + ticket.id + "</b>\n\nОтправь следующим сообщением текст ответа пользователю. Отмена — /cancel.", parse_mode: "HTML" });
     } else if (action === "close") {
-      if(!(await supportRequest(stub, "POST", { action: "close", actor, ticketId: ticket.id })).ok)return;
+      if(!(await supportRequest(stub, "POST", { action: "close", actor, ticketId: ticket.id })).ok){ await callbackFeedback(env, callback, "Не удалось закрыть тикет."); return; }
       await telegram(env, "sendMessage", { chat_id: ticket.chatId, text: "🔒 Обращение #" + ticket.id + " закрыто администратором. Если понадобится помощь, снова напиши /admin." });
       await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "🔒 Тикет #" + ticket.id + " закрыт." });
     } else if (action === "open") {
@@ -1748,7 +1742,7 @@ async function handleSupportCallback(callback, env) {
       await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: lines.join("\n").slice(0, 3900), parse_mode: "HTML", reply_markup: { inline_keyboard: buttons } });
     }
   }
-  await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
+
 }
 
 async function answerWithAI(env, userId, chatId, prompt) {
@@ -1816,38 +1810,49 @@ async function handleTelegramUpdate(request, env, ctx) {
     const callback = update.callback_query;
     const callbackData = String(callback.data ?? "");
     const actor=String(callback.from?.id??"");
-    if(/^(team|a|t|b)\|/.test(callbackData) && (String(callback.message?.chat?.id)!==actor ||
-      (callback.message?.chat?.type && callback.message.chat.type!=="private") ||
-      (/^(team|b)\|/.test(callbackData)&&!isOwner(env,actor)))){
-      await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Недостаточно прав."});
+    if (!callback.id) return new Response("OK");
+    const privateChat = actor && String(callback.message?.chat?.id) === actor && callback.message?.chat?.type === "private";
+    if (!privateChat || (/^(team|b)\|/.test(callbackData) && !isOwner(env, actor))) {
+      await acknowledgeCallback(env, callback, privateChat ? "Недостаточно прав." : "Открой бот в личном чате.");
       return new Response("OK");
     }
-    // Acknowledge immediately so Telegram stops showing the spinner while
-    // NetCity and storage requests continue.
-    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
-    ACKNOWLEDGED_CALLBACKS.add(String(callback.id));
-    try {
-      if (callbackData.startsWith("team|")){
-        const [,op,value]=callbackData.split("|");
-        if(["confirm","cancel","list","remove","add"].includes(op)){
-          const screen=await teamScreen(env,actor,telegram,op,value,value);
-          const {change,...message}=screen;
-          if(change)await syncAdminMenu(env,change).catch(()=>console.warn("Could not sync admin menu"));
-          await telegram(env,"editMessageText",{chat_id:actor,message_id:callback.message.message_id,...message});
+    // Acknowledge once, before storage or NetCity. Expired deliveries must not
+    // replay actions such as toggles, mail sends, or role changes.
+    if (await acknowledgeCallback(env, callback) === "expired") return new Response("OK");
+    const run = async () => {
+      try {
+        if (callbackData.startsWith("team|")){
+          const [,op,value]=callbackData.split("|");
+          if(["confirm","cancel","list","remove","add"].includes(op)){
+            const screen=await teamScreen(env,actor,telegram,op,value,value);
+            const {change,...message}=screen;
+            try {
+              await telegram(env,"editMessageText",{chat_id:actor,message_id:callback.message.message_id,...message});
+            } finally {
+              if(change)await syncAdminMenu(env,change).catch(()=>console.warn("Could not sync admin menu"));
+            }
+          }
         }
+        else if (callbackData.startsWith("g|")) await handleGroupCallback(callback, env);
+        else if (callbackData.startsWith("e|")) await handleMailCallback(callback, env);
+        else if (callbackData.startsWith("s|")) await handleSettingsCallback(callback, env);
+        else if (callbackData.startsWith("a|")) await handleAdminCallback(callback, env);
+        else if (callbackData.startsWith("r|")) await handleReminderCallback(callback, env);
+        else if (callbackData.startsWith("b|")) await handleBroadcastCallback(callback, env);
+        else if (callbackData.startsWith("t|")) await handleSupportCallback(callback, env);
+        else if (callbackData.startsWith("m|")) await handleMenuCallback(callback, env, ctx);
+        else if (callbackData.startsWith("j|")) await handleJournalCallback(callback, env);
+        else await callbackFeedback(env, callback, "Эта кнопка устарела. Открой /start.");
+      } catch (error) {
+        console.error("Callback failed:", callbackData.split("|")[0], error?.name ?? "Error");
+        await callbackFeedback(env, callback, "Не удалось выполнить действие. Проверь результат и попробуй снова.");
       }
-      else if (callbackData.startsWith("g|")) await handleGroupCallback(callback, env);
-      else if (callbackData.startsWith("e|")) await handleMailCallback(callback, env);
-      else if (callbackData.startsWith("s|")) await handleSettingsCallback(callback, env);
-      else if (callbackData.startsWith("a|")) await handleAdminCallback(callback, env);
-      else if (callbackData.startsWith("r|")) await handleReminderCallback(callback, env);
-      else if (callbackData.startsWith("b|")) await handleBroadcastCallback(callback, env);
-      else if (callbackData.startsWith("t|")) await handleSupportCallback(callback, env);
-      else if (callbackData.startsWith("m|")) await handleMenuCallback(callback, env, ctx);
-      else await handleJournalCallback(callback, env);
-    } finally {
-      ACKNOWLEDGED_CALLBACKS.delete(String(callback.id));
-    }
+    };
+    // Read-only navigation may finish after the webhook response. Keep
+    // state-changing actions and large mail/broadcast operations in-request.
+    const readOnly = /^(j\||g\|page(?:\||$)|a\|(page|refresh)(?:\||$)|t\|(list|open)(?:\||$)|m\|(home|today|tomorrow|schedule(?:-week|-day)?|homework|group|ai|ai-start|journal|stats|settings|plan|reminders|remind|admin|tickets)(?:\||$))/.test(callbackData);
+    if (readOnly && typeof ctx?.waitUntil === "function") ctx.waitUntil(run());
+    else await run();
     return new Response("OK");
   }
   const message = update.message;
@@ -2380,17 +2385,41 @@ async function telegramDocument(env, chatId, bytes, filename, contentType, capti
   return data.result;
 }
 
-async function telegram(env, method, payload) {
-  if (method === "answerCallbackQuery" && ACKNOWLEDGED_CALLBACKS.has(String(payload.callback_query_id))) {
-    return { ok: true, result: true };
+// Do not let a failed or expired callback acknowledgement poison the webhook.
+async function acknowledgeCallback(env, callback, text) {
+  try {
+    await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, ...(text ? { text } : {}) });
+    return "ok";
+  } catch (error) {
+    if (/query is too old|query id is invalid|QUERY_ID_INVALID|QUERY_TOO_OLD/i.test(error?.message ?? "")) return "expired";
+    console.warn("Callback acknowledgement failed:", error?.name ?? "Error");
+    return "failed";
   }
+}
+
+// Once Telegram has been answered, errors are visible as a private message
+// instead of an ignored second answerCallbackQuery.
+async function callbackFeedback(env, callback, text) {
+  const chat = callback.message?.chat;
+  if (!text || chat?.type !== "private" || String(chat.id) !== String(callback.from?.id)) return;
+  try { await telegram(env, "sendMessage", { chat_id: chat.id, text }); }
+  catch { console.warn("Could not send callback feedback"); }
+}
+
+async function telegram(env, method, payload) {
   const response = await fetch(`${TELEGRAM_API}/bot${env.TELEGRAM_BOT_TOKEN}/${method}`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(method === "answerCallbackQuery" ? 3000 : 12000)
   });
   const data = await response.json();
-  if (!response.ok || !data.ok) throw new Error(`Telegram API error: ${response.status} — ${data.description || "unknown error"}`);
+  if (!response.ok || !data.ok) {
+    const description = String(data.description || "unknown error");
+    // Refreshing an unchanged screen is a successful no-op, not a webhook error.
+    if (method === "editMessageText" && response.status === 400 && /message is not modified|MESSAGE_NOT_MODIFIED/i.test(description)) return { ok: true, result: true };
+    throw new Error(`Telegram API error: ${response.status} — ${description}`);
+  }
   return data;
 }
 
@@ -2432,7 +2461,7 @@ async function runMailSmokeTest(env) {
       try {
         await telegram(env, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
-          text: "✉️ IstiS 3.2.1 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
+          text: "✉️ IstiS " + RELEASE_VERSION + " · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
         });
       } catch {}
       return true;

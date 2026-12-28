@@ -68,7 +68,7 @@ test("only owner gets draft, only current confirmation works once, URL button su
    if(String(url).endsWith("sendMessage"))sent.push(JSON.parse(init.body));
    return Response.json({ok:true});
  });
- const confirm=async data=>worker.fetch(new Request("https://test/telegram",{method:"POST",headers:{"X-Telegram-Bot-Api-Secret-Token":"local"},body:JSON.stringify({callback_query:{id:crypto.randomUUID(),data,from:{id:1},message:{chat:{id:1},message_id:4}}})}),env);
+ const confirm=async data=>worker.fetch(new Request("https://test/telegram",{method:"POST",headers:{"X-Telegram-Bot-Api-Secret-Token":"local"},body:JSON.stringify({callback_query:{id:crypto.randomUUID(),data,from:{id:1},message:{chat:{id:1,type:"private"},message_id:4}}})}),env);
  const draft=async()=>{
   assert.equal((await api(1,"draft",{message:"Test",url:"https://example.org",label:"site"})).status,200);
   return sent.at(-1).reply_markup.inline_keyboard[0][0].callback_data;

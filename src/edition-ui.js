@@ -108,15 +108,15 @@ const markup=String.raw`
 <div id="edStats" class="box"></div>
 <div class="box"><div class="tag">Новые пользователи</div><div id="growthText" class="hint"></div><div id="growthBars"></div><small>Первые запуски с версии 3.2.0 по времени Челябинска. График за 7 дней.</small></div>
 <button id="edRefresh" class="wide">Обновить статистику</button>
-<h3>Оформление для всех</h3><button class="wide" id="edGlobal" disabled></button><small>Действует в период каникул при следующем открытии меню или приложения.</small>
+<div id="edOwnerTheme" hidden><h3>Оформление для всех</h3><button class="wide" id="edGlobal" disabled></button><small>Действует в период каникул при следующем открытии меню или приложения.</small></div>
 <details><summary>История ошибок мониторинга</summary><div id="edErrors" class="hint"></div></details>
-<h3>Новое объявление</h3>
+<div id="edOwnerDraft" hidden><h3>Новое объявление</h3>
 <label>Текст<textarea id="edMessage" rows="4" maxlength="3000"></textarea></label>
 <label>Подпись кнопки, если нужна<input id="edLabel" maxlength="50"></label>
 <label>Ссылка для кнопки<input id="edUrl" type="url" maxlength="500" placeholder="https://"></label>
 <div class="box"><div class="tag">Предпросмотр</div><div class="hint" id="edPreview"></div></div>
 <button id="edDraft" class="wide primary">Получить черновик в Telegram</button><small>Бот пришлёт его только тебе. Для рассылки активным пользователям потребуется подтверждение в личном чате в течение 15 минут. Новый черновик заменяет старый.</small>
-<div id="edResult" role="status"></div>
+<div id="edResult" role="status"></div></div>
 </section>
 </dialog>`;
 const script=String.raw`<script>
@@ -271,6 +271,7 @@ for(const id of ["edSubject","edExpected","edGoal","edCount"])$(id).oninput=calc
 async function api(action,fields={}){
   const res=await fetch("/api/miniapp/edition",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({initData:tg?.initData,action,...fields})});
   const data=await res.json();
+  if([401,403].includes(res.status)&&action==="overview")applyAccess({});
   if(!res.ok || !data.ok)throw Error(data.error||"Действие недоступно. Открой приложение заново.");
   return data;
 }
@@ -279,6 +280,7 @@ async function overview(){
   if(!admin || !modal.open || $("edAdmin").hidden || document.hidden)return;
   try{
     const info=await api("overview");
+    applyAccess(info);
     enabled=info.enabled;
     const g=info.growth;
     if(g){
@@ -294,7 +296,7 @@ async function overview(){
     $("edStats").style.whiteSpace="pre-line";
     text("edErrors",info.errors.map(e=>new Date(e.at).toLocaleString("ru-RU",{timeZone:"Asia/Yekaterinburg"})+" · "+e.label).join("\n")||"С момента обновления ошибок нет.");
     text("edGlobal",enabled?"Отключить зимнюю тему":"Включить зимнюю тему");
-    $("edGlobal").disabled=false;
+    $("edGlobal").disabled=!info.owner;
   }catch(e){text("edStats",e.message)}
 }
 $("edManage").onclick=()=>{openPanel("edAdmin","Управление ISTIS");overview()};
@@ -353,6 +355,17 @@ $("edStorySend").onclick=()=>{
   if(tg?.openLink)tg.openLink(url);else $("storyOriginal").click();
 };
 if(new URLSearchParams(location.search).get("open")==="invite"){opened=true;openInvite()}
+function applyAccess(data){
+  $("edOwnerTheme").hidden=$("edOwnerDraft").hidden=!data.owner;
+  if(!data.admin){
+    admin=false;
+    $("edManage").hidden=true;
+    if(modal.open&&!$("edAdmin").hidden)modal.close();
+    for(const id of ["edStats","edErrors","growthText","growthBars"])text(id,"");
+    return;
+  }
+  enableAdmin();
+}
 function enableAdmin(){
   admin=true;
   $("edManage").hidden=false;
@@ -362,14 +375,14 @@ function enableAdmin(){
   }
 }
 function visit(){
-  if(tg?.initData&&!document.hidden)api("visit").then(data=>{if(data.admin)enableAdmin()}).catch(()=>{});
+  if(tg?.initData&&!document.hidden)api("visit").then(data=>{applyAccess(data)}).catch(()=>{});
 }
 visit();setInterval(visit,120000);document.addEventListener("visibilitychange",visit);
 setInterval(overview,30000);
 window.addEventListener("istis-ready",event=>{
   user=event.detail.user;
   report=event.detail.snapshot?.report;
-  if(user?.admin)enableAdmin();
+  if(user)applyAccess(user);
   $("edHome").hidden=!report;
   $("yearBtn").hidden=localDay()>"2027-01-31";
   const task=report?.deadline;

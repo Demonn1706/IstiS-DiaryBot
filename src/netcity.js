@@ -1,3 +1,4 @@
+import {teamState,replyKey,canManage,isOwner} from "./roles.js";
 import {growthState} from "./growth.js";
 import { editionState, recordError, draftState, timetableDelta } from "./edition.js";
 import { fetchOfficialGroupSchedule } from "./group-schedule.js";
@@ -11,11 +12,13 @@ const SCHOOL_ID = 2;
 // Admin diagnostics intentionally store only safe error summaries, never diary credentials.
 
 export class DiaryState {
-  constructor(state) { this.state = state; }
+  constructor(state,env) { this.state = state; this.env=env; }
 
   async fetch(request) {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    if(path==="/team" && request.method==="POST")return teamState(this.state.storage,this.env,request);
 
     if (path === "/connect/token" && request.method === "POST") {
       const { code, user, expiresAt } = await request.json();
@@ -83,14 +86,28 @@ export class DiaryState {
         if (ticketId) return Response.json({ ticket: tickets[String(ticketId)] ?? null });
         if (userId) return Response.json({ ticket: Object.values(tickets).filter(item => item.userId === String(userId) && item.status === "open").sort((a,b)=>b.id-a.id)[0] ?? null });
         if (url.searchParams.get("userMode")) { const modes = await this.state.storage.get("supportUserModes") ?? {}; return Response.json({ waitingForMessage: Boolean(modes[String(url.searchParams.get("userMode"))]) }); }
-        if (url.searchParams.get("adminReply")) return Response.json({ adminReplyTicketId: await this.state.storage.get("supportAdminReplyTicketId") ?? null });
+        if (url.searchParams.get("adminReply")) {
+          const id=url.searchParams.get("adminReply");
+          if(!await canManage(this.state.storage,this.env,id))return Response.json({ok:false},{status:403});
+          return Response.json({adminReplyTicketId:await this.state.storage.get(replyKey(id))??null});
+        }
         return Response.json({ tickets: Object.values(tickets).sort((a,b)=>a.id-b.id) });
       }
       if (request.method === "POST") {
         const body = await request.json();
         if (body.action === "setUserMode") { const modes = await this.state.storage.get("supportUserModes") ?? {}; if (body.waiting) modes[String(body.userId)] = true; else delete modes[String(body.userId)]; await this.state.storage.put("supportUserModes", modes); return Response.json({ ok: true }); }
-        if (body.action === "setAdminReply") { await this.state.storage.put("supportAdminReplyTicketId", Number(body.ticketId)); return Response.json({ ok: true }); }
-        if (body.action === "clearAdminReply") { await this.state.storage.delete("supportAdminReplyTicketId"); return Response.json({ ok: true }); }
+        if (["setAdminReply","clearAdminReply"].includes(body.action) || body.from==="admin" || (body.action==="close" && body.actor)) {
+          if(!await canManage(this.state.storage,this.env,body.actor))return Response.json({ok:false},{status:403});
+          if(body.action==="setAdminReply"){
+            if(tickets[String(body.ticketId)]?.status!=="open")return Response.json({ok:false},{status:409});
+            await this.state.storage.put(replyKey(body.actor),Number(body.ticketId));
+            return Response.json({ok:true});
+          }
+          if(body.action==="clearAdminReply"){
+            await this.state.storage.delete(replyKey(body.actor));
+            return Response.json({ok:true});
+          }
+        }
         if (body.action === "create") {
           const userId = String(body.userId ?? ""); if (!userId || !body.text) return Response.json({ error: "Missing user or message" }, { status: 400 });
           const existing = Object.values(tickets).find(item => item.userId === userId && item.status === "open");
@@ -101,7 +118,7 @@ export class DiaryState {
         }
         if (body.action === "append") {
           const ticket = tickets[String(body.ticketId)]; if (!ticket || ticket.status !== "open" || !body.text) return Response.json({ error: "Ticket is closed or missing" }, { status: 404 });
-          ticket.messages.push({ from: body.from === "admin" ? "admin" : "user", text: String(body.text).slice(0,3500), at: Date.now() }); ticket.updatedAt = Date.now(); tickets[String(ticket.id)] = ticket; await this.state.storage.put("supportTickets", tickets); return Response.json({ ok: true, ticket });
+          ticket.messages.push({ ...(body.from==="admin"?{adminId:body.actor}:{}), from: body.from === "admin" ? "admin" : "user", text: String(body.text).slice(0,3500), at: Date.now() }); ticket.updatedAt = Date.now(); tickets[String(ticket.id)] = ticket; await this.state.storage.put("supportTickets", tickets); return Response.json({ ok: true, ticket });
         }
         if (body.action === "close") {
           const ticket = tickets[String(body.ticketId)]; if (!ticket) return Response.json({ error: "Ticket not found" }, { status: 404 });
@@ -417,11 +434,15 @@ export class DiaryState {
       const userId = String(body.userId ?? "");
       const users = await this.state.storage.get("users") ?? {};
       if (!users[userId]?.encryptedCredentials) return Response.json({ error: "User not found" }, { status: 404 });
+      if(!isOwner(this.env,body.actor)){
+        if(!await canManage(this.state.storage,this.env,body.actor) || await canManage(this.state.storage,this.env,userId))
+          return Response.json({ok:false},{status:403});
+      }
       users[userId].active = Boolean(body.active);
       users[userId].updatedAt = Date.now();
       await this.state.storage.put("users", users);
       const events = await this.state.storage.get("adminEvents") ?? [];
-      events.push({ type: users[userId].active ? "resumed" : "paused", userId, username: users[userId].username, at: Date.now() });
+      events.push({ ...(body.actor?{adminId:body.actor}:{}), type: users[userId].active ? "resumed" : "paused", userId, username: users[userId].username, at: Date.now() });
       await this.state.storage.put("adminEvents", events.slice(-50));
       return Response.json({ ok: true, active: users[userId].active });
     }

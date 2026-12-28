@@ -1,3 +1,4 @@
+import {access,isOwner,teamScreen} from "./roles.js";
 import {BOT,SITE,shareUrl} from "./growth.js";
 import {publicRoute} from "./promotion.js";
 import {studentReport} from "./edition.js";
@@ -13,7 +14,7 @@ import { attachmentName, safeAttachmentFilename, contentDisposition, createDownl
 // Support tickets are stored separately from diary credentials and snapshots.
 // Telegram-facing timetable commands intentionally use cached data to keep replies responsive.
 
-const RELEASE_VERSION = "3.2.0";
+const RELEASE_VERSION = "3.2.1";
 const APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/app";
 const MINI_APP_URL = "https://istis-diary-monitor.demoonaqw.workers.dev/miniapp";
 
@@ -231,12 +232,14 @@ async function editionApi(request,env){
   const user=await verifyMiniAppInitData(String(body?.initData||""),env.TELEGRAM_BOT_TOKEN).catch(()=>null);
   if(!user?.id)return json({ok:false},401);
   const id=String(user.id),action=body.action;
-  if(!["visit","invite"].includes(action) && id!==String(env.TELEGRAM_USER_ID))return json({ok:false},403);
+  const role=await access(env,id);
+  if(!role.owner && !["visit","invite"].includes(action) && !(role.admin && action==="overview"))
+    return json({ok:false,error:"Недостаточно прав."},403);
   try{
     if(action==="invite")return json(await miniAppStateRequest(env,"/growth","POST",{action:"invite",id}));
     if(["visit","overview","theme"].includes(action)){
       const result=await miniAppStateRequest(env,"/edition","POST",{action,id,enabled:action==="theme"?body.enabled:undefined});
-      return json({ok:true,...result,admin:id===String(env.TELEGRAM_USER_ID)});
+      return json({ok:true,...result,...role});
     }
     if(action!=="draft")return json({ok:false},400);
     const message=String(body.message||"").trim(), label=String(body.label||"").trim(), url=String(body.url||"").trim();
@@ -435,7 +438,7 @@ async function miniAppData(request, env, ctx = null) {
   ]);
   const account = record.user ?? {};
   return json({ ok: true,
-    user: { admin:String(user.id)===String(env.TELEGRAM_USER_ID), id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "", schoolId: account.schoolId ?? null, connectedAt: account.createdAt ?? null, updatedAt: account.updatedAt ?? null, monitoringActive: Boolean(account.active), lastSuccessAt: account.lastSuccessAt ?? null, lastCheckedAt: account.lastCheckedAt ?? null, hasCredentials: Boolean(account.encryptedCredentials) },
+    user: { ...await access(env,String(user.id)), id: String(user.id), firstName: user.first_name ?? "", lastName: user.last_name ?? "", username: user.username ?? "", schoolId: account.schoolId ?? null, connectedAt: account.createdAt ?? null, updatedAt: account.updatedAt ?? null, monitoringActive: Boolean(account.active), lastSuccessAt: account.lastSuccessAt ?? null, lastCheckedAt: account.lastCheckedAt ?? null, hasCredentials: Boolean(account.encryptedCredentials) },
     preferences: preferences.preferences ?? miniAppDefaultPreferences(), snapshot: safeSnapshot });
 }
 
@@ -581,6 +584,7 @@ if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js",{scope
 </script></body></html>`;
 
 const USER_COMMANDS = [
+  { command: "myid", description: "Узнать свой Telegram ID" },
   { command: "start", description: "Начать работу с ISTIS" },
   { command: "invite", description: "Пригласить друзей и посмотреть счётчик" },
   { command: "connect", description: "Подключить NetCity" },
@@ -607,6 +611,15 @@ const USER_COMMANDS = [
   { command: "help", description: "Помощь и список команд" }
 ];
 
+async function syncAdminMenu(env,change){
+  const scope={type:"chat",chat_id:Number(change.target)};
+  if(change.op==="remove")return telegram(env,"deleteMyCommands",{scope});
+  const commands=[...USER_COMMANDS.filter(c=>c.command!=="admin"),
+    {command:"admin",description:"Панель администратора"},
+    {command:"tickets",description:"Обращения пользователей"}];
+  return telegram(env,"setMyCommands",{scope,commands});
+}
+
 async function configureBotProfile(env, chatId = null) {
   const profileCalls = [
     ["setMyName", { name: "IstiS | Электронный дневник" }],
@@ -615,6 +628,7 @@ async function configureBotProfile(env, chatId = null) {
   ];
   try { await telegram(env, "setChatMenuButton", { ...(chatId ? { chat_id: Number(chatId) } : {}), menu_button: { type: "web_app", text: "ISTIS", web_app: { url: MINI_APP_URL } } }); }
   catch (error) { console.warn("Mini App menu button update failed:", error?.message ?? "unknown error"); }
+  if(chatId && !isOwner(env,String(chatId)))return;
   for (const [method, payload] of profileCalls) {
     try { await telegram(env, method, payload); }
     catch (error) { console.warn("Bot profile update failed:", method, error?.message ?? "unknown error"); }
@@ -628,7 +642,7 @@ async function configureBotProfile(env, chatId = null) {
   if (env.TELEGRAM_USER_ID) {
     try {
       await telegram(env, "setMyCommands", {
-        commands: [...USER_COMMANDS.filter(item => item.command !== "admin"), { command: "admin", description: "Панель администратора" }, { command: "tickets", description: "Обращения пользователей" }, { command: "broadcast", description: "Объявление пользователям" }],
+        commands: [...USER_COMMANDS.filter(item => item.command !== "admin"), { command: "admin", description: "Панель администратора" }, { command: "tickets", description: "Обращения пользователей" }, { command: "admins", description:"Управление администраторами" }, { command:"addadmin",description:"Назначить по Telegram ID" }, { command:"deladmin",description:"Снять права по Telegram ID" }, { command: "broadcast", description: "Объявление пользователям" }],
         scope: { type: "chat", chat_id: Number(env.TELEGRAM_USER_ID) }
       });
     } catch (error) { console.warn("Admin commands update failed:", error?.message ?? "unknown error"); }
@@ -1231,11 +1245,12 @@ async function handleMenuCallback(callback, env, ctx) {
   try {
     const callbackParts = String(callback.data ?? "").split("|");
     const action = callbackParts[1] ?? "home";
+    const role=["admin","tickets","home"].includes(action)?await access(env,userId):{};
     const selectedScheduleDate = callbackParts[2] ?? null;
     const needsSnapshot = ["home","today","tomorrow","homework","journal","stats","settings","plan"].includes(action);
     const snapshotPromise = needsSnapshot ? loadJournalSnapshot(env,userId) : Promise.resolve(null);
     let screen;
-    if (action==="home") { const snapshot=await snapshotPromise; screen = await buildMainMenuScreen(snapshot,userId===String(env.TELEGRAM_USER_ID),env); }
+    if (action==="home") { const snapshot=await snapshotPromise; screen = await buildMainMenuScreen(snapshot,role.admin,env); }
     else if (action==="today") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildTodayText(snapshot):"Сначала подключи дневник командой /connect.",reply_markup:{inline_keyboard:[[{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="tomorrow") { const snapshot=await snapshotPromise; screen = {text:snapshot?buildScheduleText(snapshot,"tomorrow"):"Сначала подключи дневник командой /connect.",reply_markup:{inline_keyboard:[[{text:"🗂 Планировщик",callback_data:"m|plan"},{text:"⌂ Главный экран",callback_data:"m|home"}]]}}; }
     else if (action==="schedule" || action==="schedule-week" || action==="schedule-day") {
@@ -1258,8 +1273,8 @@ async function handleMenuCallback(callback, env, ctx) {
     else if (action==="plan") { const snapshot=await snapshotPromise; screen = await buildPlannerScreen(env,userId,snapshot); }
     else if (action==="reminders") screen = await buildReminderScreen(env,userId);
     else if (action==="remind") screen = {text:"➕ <b>Новое личное напоминание</b>\n\nОтправь команду в формате:\n<code>/remind ДД.ММ.ГГГГ ЧЧ:ММ Текст задачи</code>\n\nНапример:\n<code>/remind 10.12.2026 09:00 Подготовить доклад</code>\n\nЧасовой пояс берётся из настроек IstiS.",reply_markup:{inline_keyboard:[[{text:"← Назад к планировщику",callback_data:"m|plan"}],[{text:"⌂ Главный экран",callback_data:"m|home"}]]}};
-    else if (action==="admin" && userId===String(env.TELEGRAM_USER_ID)) screen = await buildAdminScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
-    else if (action==="tickets" && userId===String(env.TELEGRAM_USER_ID)) screen = await buildSupportTicketsScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
+    else if (action==="admin" && role.admin) screen = await buildAdminScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")),env,userId);
+    else if (action==="tickets" && role.admin) screen = await buildSupportTicketsScreen(env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state")));
     else { const snapshot=await loadJournalSnapshot(env,userId); screen = await buildMainMenuScreen(snapshot,false,env); }
     await telegram(env,"editMessageText",{chat_id:message.chat.id,message_id:message.message_id,text:screen.text,parse_mode:"HTML",reply_markup:screen.reply_markup});
     await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id});
@@ -1525,11 +1540,18 @@ async function sendDiaryExport(env, chatId, snapshot) {
   if (!response.ok || !result.ok) throw new Error("Не удалось отправить экспорт");
 }
 
-async function buildAdminScreen(stub, page = 0, errorsOnly = false) {
+async function buildAdminScreen(stub, env, actor, page = 0, errorsOnly = false) {
   const response = await stub.fetch("https://diary-state/users");
   const data = await response.json();
   const users = data.users ?? [];
   const connected = users.filter(user=>user.hasCredentials);
+  const owner=isOwner(env,actor);
+  const protectedIds=new Set([String(env.TELEGRAM_USER_ID)]);
+  {
+    const res=await stub.fetch("https://diary-state/team",{method:"POST",body:JSON.stringify({action:"protected",actor})});
+    if(!res.ok)throw new Error("Недостаточно прав");
+    for(const id of (await res.json()).ids??[])protectedIds.add(id);
+  }
   const active = connected.filter(user=>user.active);
   const inactive = connected.filter(user=>!user.active);
   const deleted = users.length - connected.length;
@@ -1547,7 +1569,7 @@ async function buildAdminScreen(stub, page = 0, errorsOnly = false) {
   const lines = ["🛠 <b>Панель администратора IstiS</b>","","Подключённых аккаунтов: <b>"+connected.length+"</b>","Активных: <b>"+active.length+"</b>","На паузе: "+inactive.length,"Удалённых: "+deleted,"Новых за 7 дней: "+recent,"Успешно проверены: "+checked,"С ошибками последней проверки: "+errors,"Без успешной проверки за час: "+stale,"","<b>Последние события:</b>"];
   for (const event of events.slice(-5).reverse()) {
     lines.push("• "+escapeHtml(event.username || event.userId)+" — "+(eventLabels[event.type] || event.type)+" ("+new Date(event.at).toLocaleString("ru-RU")+")");
-    if (event.type === "connect_failed" && event.reason) lines.push("   Причина: "+escapeHtml(String(event.reason).slice(0,100)));
+    if (owner && event.type === "connect_failed" && event.reason) lines.push("   Причина: "+escapeHtml(String(event.reason).slice(0,100)));
   }
   if (!events.length) lines.push("Пока событий нет.");
   lines.push("", "<b>Пользователи (последние проверки):</b>");
@@ -1559,8 +1581,13 @@ async function buildAdminScreen(stub, page = 0, errorsOnly = false) {
     lines.push(status+" "+escapeHtml(user.username || user.userId)+" — "+detail);
     lines.push("   Последняя попытка: "+(user.lastCheckedAt ? new Date(user.lastCheckedAt).toLocaleString("ru-RU") : "ещё не было"));
     lines.push("   Успешная проверка: "+(user.lastSuccessAt ? new Date(user.lastSuccessAt).toLocaleString("ru-RU") : "пока не было"));
-    if (user.lastError) lines.push("   ⚠️ Ошибка ("+(user.consecutiveErrors ?? 1)+" подряд): "+escapeHtml(String(user.lastError).slice(0,140)));
-    keyboard.push([{ text: (user.active ? "⏸ Пауза " : "▶️ Включить ") + String(user.username || user.userId).slice(0,24), callback_data: "a|toggle|" + user.userId }]);
+    if (owner && user.lastError) lines.push("   ⚠️ Ошибка ("+(user.consecutiveErrors ?? 1)+" подряд): "+escapeHtml(String(user.lastError).slice(0,140)));
+    const id=String(user.userId);
+    if(owner || !protectedIds.has(id)){
+      const row=[{text:(user.active ? "⏸ Пауза " : "▶️ Включить ")+String(user.username || id).slice(0,24),callback_data:"a|toggle|"+id}];
+      if(owner && !protectedIds.has(id))row.push({text:"Назначить админом",callback_data:"team|add|"+id});
+      keyboard.push(row);
+    }
   }
   keyboard.push([{text:"Все",callback_data:"a|page|0|all"},{text:"Ошибки",callback_data:"a|page|0|errors"}]);
   const nav = [];
@@ -1568,14 +1595,16 @@ async function buildAdminScreen(stub, page = 0, errorsOnly = false) {
   if (page+1 < pages) nav.push({text:"→",callback_data:"a|page|"+(page+1)+"|"+(errorsOnly?"errors":"all")});
   if(nav.length) keyboard.push(nav);
   keyboard.push([{ text: "📨 Обращения пользователей", callback_data: "t|list" }]);
-  keyboard.push([{text:"⚙️ Онлайн, ошибки и рассылки",web_app:{url:MINI_APP_URL+"?open=admin"}}]);
+  if(owner)keyboard.push([{text:"👑 Администраторы",callback_data:"team|list|0"}]);
+  keyboard.push([{text:owner?"⚙️ Онлайн, ошибки и рассылки":"📊 Статистика и ошибки",web_app:{url:MINI_APP_URL+"?open=admin"}}]);
   keyboard.push([{ text: "🔄 Обновить статистику", callback_data: "a|refresh" }]);
   return { text: lines.join("\n"), reply_markup: { inline_keyboard: keyboard } };
 }
 
 async function handleAdminCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
-  if (userId !== String(env.TELEGRAM_USER_ID)) {
+  const role=await access(env,userId);
+  if (!role.admin) {
     await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." });
     return;
   }
@@ -1585,16 +1614,19 @@ async function handleAdminCallback(callback, env) {
     const usersResponse = await stub.fetch("https://diary-state/users");
     const users = (await usersResponse.json()).users ?? [];
     const target = users.find(user=>String(user.userId)===String(parts[2]));
-    if (target) await stub.fetch("https://diary-state/user-monitoring", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({userId:target.userId,active:!target.active}) });
+    if (target) {
+      const updated=await stub.fetch("https://diary-state/user-monitoring",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({actor:userId,userId:target.userId,active:!target.active})});
+      if(!updated.ok)return;
+    }
   }
-  const screen = await buildAdminScreen(stub, parts[1] === "page" ? parts[2] : 0, parts[3] === "errors");
+  const screen = await buildAdminScreen(stub, env, userId, parts[1] === "page" ? parts[2] : 0, parts[3] === "errors");
   await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: screen.text, parse_mode:"HTML", reply_markup:screen.reply_markup });
   await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
 }
 
 async function handleBroadcastCallback(callback, env) {
   const userId = String(callback.from?.id ?? "");
-  if (userId !== String(env.TELEGRAM_USER_ID)) {
+  if (!isOwner(env,userId)) {
     await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." });
     return;
   }
@@ -1686,7 +1718,8 @@ async function buildSupportTicketsScreen(stub) {
 }
 
 async function handleSupportCallback(callback, env) {
-  if (String(callback.from?.id ?? "") !== String(env.TELEGRAM_USER_ID)) {
+  const actor=String(callback.from?.id??"");
+  if (!(await access(env,actor)).admin) {
     await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Недостаточно прав." }); return;
   }
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
@@ -1699,11 +1732,11 @@ async function handleSupportCallback(callback, env) {
     const ticket = (await response.json()).ticket;
     if (!ticket) { await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id, text: "Тикет не найден." }); return; }
     if (action === "reply") {
-      await supportRequest(stub, "POST", { action: "setAdminReply", ticketId: ticket.id });
+      if(!(await supportRequest(stub, "POST", { action: "setAdminReply", actor, ticketId: ticket.id })).ok)return;
       await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id,
-        text: "↩️ Ответ на тикет <b>#" + ticket.id + "</b>\n\nОтправь следующим сообщением текст ответа пользователю.", parse_mode: "HTML" });
+        text: "↩️ Ответ на тикет <b>#" + ticket.id + "</b>\n\nОтправь следующим сообщением текст ответа пользователю. Отмена — /cancel.", parse_mode: "HTML" });
     } else if (action === "close") {
-      await supportRequest(stub, "POST", { action: "close", ticketId: ticket.id });
+      if(!(await supportRequest(stub, "POST", { action: "close", actor, ticketId: ticket.id })).ok)return;
       await telegram(env, "sendMessage", { chat_id: ticket.chatId, text: "🔒 Обращение #" + ticket.id + " закрыто администратором. Если понадобится помощь, снова напиши /admin." });
       await telegram(env, "editMessageText", { chat_id: callback.message.chat.id, message_id: callback.message.message_id, text: "🔒 Тикет #" + ticket.id + " закрыт." });
     } else if (action === "open") {
@@ -1782,12 +1815,28 @@ async function handleTelegramUpdate(request, env, ctx) {
   if (update.callback_query) {
     const callback = update.callback_query;
     const callbackData = String(callback.data ?? "");
+    const actor=String(callback.from?.id??"");
+    if(/^(team|a|t|b)\|/.test(callbackData) && (String(callback.message?.chat?.id)!==actor ||
+      (callback.message?.chat?.type && callback.message.chat.type!=="private") ||
+      (/^(team|b)\|/.test(callbackData)&&!isOwner(env,actor)))){
+      await telegram(env,"answerCallbackQuery",{callback_query_id:callback.id,text:"Недостаточно прав."});
+      return new Response("OK");
+    }
     // Acknowledge immediately so Telegram stops showing the spinner while
     // NetCity and storage requests continue.
     await telegram(env, "answerCallbackQuery", { callback_query_id: callback.id });
     ACKNOWLEDGED_CALLBACKS.add(String(callback.id));
     try {
-      if (callbackData.startsWith("g|")) await handleGroupCallback(callback, env);
+      if (callbackData.startsWith("team|")){
+        const [,op,value]=callbackData.split("|");
+        if(["confirm","cancel","list","remove","add"].includes(op)){
+          const screen=await teamScreen(env,actor,telegram,op,value,value);
+          const {change,...message}=screen;
+          if(change)await syncAdminMenu(env,change).catch(()=>console.warn("Could not sync admin menu"));
+          await telegram(env,"editMessageText",{chat_id:actor,message_id:callback.message.message_id,...message});
+        }
+      }
+      else if (callbackData.startsWith("g|")) await handleGroupCallback(callback, env);
       else if (callbackData.startsWith("e|")) await handleMailCallback(callback, env);
       else if (callbackData.startsWith("s|")) await handleSettingsCallback(callback, env);
       else if (callbackData.startsWith("a|")) await handleAdminCallback(callback, env);
@@ -1807,7 +1856,8 @@ async function handleTelegramUpdate(request, env, ctx) {
   const userId = String(message.from?.id ?? message.chat.id);
   const chatId = String(message.chat.id);
   const username = message.from?.username ? "@" + message.from.username : (message.from?.first_name || "Пользователь");
-  const isAdmin = userId === String(env.TELEGRAM_USER_ID);
+  if(chatId!==userId || !message.from?.id)return new Response("OK");
+  const {admin:isAdmin,owner}=await access(env,userId);
   const command = message.text.trim().split(/\s+/)[0].split("@")[0].toLowerCase();
   const stub = env.DIARY_STATE.get(env.DIARY_STATE.idFromName("multiuser-state"));
   const plainText = !message.text.trim().startsWith("/");
@@ -1842,14 +1892,15 @@ async function handleTelegramUpdate(request, env, ctx) {
   }
 
   if (isAdmin && plainText) {
-    const pending = await supportRequest(stub, "GET", {}, "?adminReply=1");
+    const pending = await supportRequest(stub, "GET", {}, "?adminReply="+encodeURIComponent(userId));
     const ticketId = (await pending.json()).adminReplyTicketId;
     if (ticketId) {
       const ticketResult = await supportRequest(stub, "GET", {}, "?ticketId=" + encodeURIComponent(ticketId));
       const ticket = (await ticketResult.json()).ticket;
-      await supportRequest(stub, "POST", { action: "clearAdminReply" });
+      await supportRequest(stub, "POST", { action: "clearAdminReply", actor:userId });
       if (ticket?.status === "open") {
-        await supportRequest(stub, "POST", { action: "append", ticketId, from: "admin", text: message.text.trim() });
+        const appended=await supportRequest(stub,"POST",{action:"append",ticketId,from:"admin",actor:userId,text:message.text.trim()});
+        if(!appended.ok)return new Response("OK");
         await telegram(env, "sendMessage", { chat_id: ticket.chatId, text: "👨‍💻 Ответ администратора · тикет #" + ticket.id + "\n\n" + message.text.trim().slice(0, 3500) });
         await telegram(env, "sendMessage", { chat_id: chatId, text: "✅ Ответ отправлен по тикету #" + ticket.id + "." });
       } else await telegram(env, "sendMessage", { chat_id: chatId, text: "Тикет закрыт или не найден. Открой /tickets." });
@@ -1885,6 +1936,19 @@ async function handleTelegramUpdate(request, env, ctx) {
 
   try {
     switch (command) {
+      case "/myid": {
+        reply="Твой Telegram ID\n<code>"+userId+"</code>";
+        parseMode="HTML";
+        break;
+      }
+      case "/admins":
+      case "/addadmin":
+      case "/deladmin": {
+        const op=command==="/admins"?"list":command==="/addadmin"?"add":"remove";
+        const screen=await teamScreen(env,userId,telegram,op,message.text.trim().split(/\s+/).slice(1).join(" "));
+        reply=screen.text;replyMarkup=screen.reply_markup;
+        break;
+      }
       case "/invite": {
         const card=await miniAppStateRequest(env,"/growth","POST",{id:userId,action:"invite"});
         reply="Приглашено друзей · "+card.count+"\n\nТвоя ссылка\n"+card.link+"\n\nУчитывается первый запуск бота новым участником по этой ссылке. Подключать дневник не нужно.";
@@ -1947,7 +2011,7 @@ async function handleTelegramUpdate(request, env, ctx) {
       }
       case "/admin": {
         if (isAdmin) {
-          const screen = await buildAdminScreen(stub);
+          const screen = await buildAdminScreen(stub,env,userId);
           reply = screen.text; replyMarkup = screen.reply_markup; parseMode = "HTML";
         } else {
           await supportRequest(stub, "POST", { action: "setUserMode", userId, waiting: true });
@@ -1985,27 +2049,21 @@ async function handleTelegramUpdate(request, env, ctx) {
           "АККАУНТ\n/delete — отключить дневник и удалить сохранённые данные\n/help — показать эту справку\n\n" +
           "Мониторинг проверяет изменения автоматически. Уведомления отправляются только владельцу подключённого дневника.\n\n📢 Новости и новые версии: https://t.me/ISTISUpdates\n\n" +
           "ВОПРОСЫ И ПОДДЕРЖКА\n/admin — создать тикет и написать администратору\n/close — закрыть своё обращение\n/contact — контакты поддержки\nTelegram: @kodirovchhik";
-        if (isAdmin) reply += "\n/admin — панель администратора\n/tickets — обращения пользователей\n/broadcast — объявление всем активным пользователям";
+        if (isAdmin) reply += "\n/admin — панель администратора\n/tickets — обращения пользователей";
+        if(owner)reply+="\n/admins — администраторы\n/broadcast — объявление всем активным пользователям";
         break;
       case "/mail": {
-        await configureBotProfile(env);
         const screen = await buildMailFolderScreen(env, userId, "Inbox", 1);
         reply = screen.text; replyMarkup = screen.reply_markup; parseMode = "HTML";
         break;
       }
       case "/cancel": {
         await stub.fetch("https://diary-state/mail-draft?userId=" + encodeURIComponent(userId), { method: "DELETE" });
-        reply = "Черновик письма отменён.";
+        if(isAdmin)await supportRequest(stub,"POST",{action:"clearAdminReply",actor:userId});
+        reply=isAdmin?"Отменены ожидание ответа на тикет и черновик письма.":"Черновик письма отменён.";
         break;
       }
       case "/journal": {
-        // Refresh Telegram's allowed update types so inline-button callbacks reach this Worker.
-        await telegram(env, "setWebhook", {
-          url: "https://istis-diary-monitor.demoonaqw.workers.dev/telegram",
-          secret_token: env.WEBHOOK_SECRET,
-          allowed_updates: ["message", "callback_query"]
-        });
-        await configureBotProfile(env);
         const snapshot = await loadJournalSnapshot(env, userId);
         if (!snapshot) {
           reply = "📚 История дневника пока недоступна. Сначала подключи дневник командой /connect. После первой проверки появятся доступные даты.";
@@ -2143,7 +2201,7 @@ async function handleTelegramUpdate(request, env, ctx) {
         break;
       }
       case "/broadcast": {
-        if (!isAdmin) { reply = "Эта команда доступна только администратору."; break; }
+        if (!owner) { reply = "Рассылки доступны только владельцу."; break; }
         const raw = message.text.trim().replace(/^\/broadcast(?:@\w+)?\s*/i, "").trim();
         if (!raw) {
           reply = "Формат:\n/broadcast текст объявления\nКНОПКА: Открыть ISTIS\nССЫЛКА: https://t.me/IstiS_DiaryBot\n\nКнопка необязательна. Рассылка уйдёт активным пользователям только после подтверждения.";
@@ -2176,7 +2234,7 @@ async function handleTelegramUpdate(request, env, ctx) {
         break;
       }
       case "/push": {
-        if (!isAdmin) {
+        if (!owner) {
           reply = "Push-привязка администратора пока доступна только владельцу бота.";
           break;
         }
@@ -2201,7 +2259,7 @@ async function handleTelegramUpdate(request, env, ctx) {
     reply = "Не удалось выполнить команду. Попробуй ещё раз позже.";
   }
 
-  if(command==="/help")reply+="\n/invite — персональная ссылка и приглашения\n/connect — подключить NetCity\n/schedule — расписание без дневника";
+  if(command==="/help")reply+="\n/myid — мой Telegram ID\n/invite — персональная ссылка и приглашения\n/connect — подключить NetCity\n/schedule — расписание без дневника";
   if (reply && command !== "/start") {
     const sections = {
       "/menu": "ГЛАВНЫЙ ЭКРАН", "/plan": "ПЛАНИРОВЩИК", "/today": "МОЙ ДЕНЬ", "/schedule": "РАСПИСАНИЕ", "/homework": "ЗАДАНИЯ", "/mail": "ПОЧТА",
@@ -2374,7 +2432,7 @@ async function runMailSmokeTest(env) {
       try {
         await telegram(env, "sendMessage", {
           chat_id: env.TELEGRAM_USER_ID,
-          text: "✉️ IstiS 3.2.0 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
+          text: "✉️ IstiS 3.2.1 · Проверка почты NetCity\n\n✅ Входящие читаются.\n✅ Список получателей доступен.\n" + (attachmentAccessible ? "✅ Вложение из твоей почты успешно получено и проверено." : "ℹ️ В проверенных прочитанных или отправленных письмах не найдено вложение для теста.") + "\n\nПисьма и файлы никому не отправлялись, содержимое не сохранялось."
         });
       } catch {}
       return true;

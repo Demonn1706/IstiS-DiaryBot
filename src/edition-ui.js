@@ -4,28 +4,28 @@ export function editionPage(html){
 
 const css=String.raw`<style>
 #home > [hidden],.ed [hidden],.ed[hidden]{display:none!important}
-.ed{--ice:#a6f6e2;--sky:#9cc8ff;color:#edf6ff;font:inherit;line-height:1.42;overflow-wrap:anywhere}
-.ed button,.ed input,.ed select,.ed textarea{font:inherit;color:inherit;border:1px solid #8fc1fc40;border-radius:14px;background:#153254;min-height:44px;padding:10px 13px;max-width:100%;min-width:0}
+.ed{--ice:var(--accent,#8debd9);--sky:#9cc8ff;color:var(--text,#edf6ff);font:inherit;line-height:1.42;overflow-wrap:anywhere}
+.ed button,.ed input,.ed select,.ed textarea{font:inherit;color:inherit;border:1px solid var(--stroke,#7695b629);border-radius:13px;background:var(--panel2,#182b40);min-height:44px;padding:10px 13px;max-width:100%;min-width:0}
 .ed button{font-size:14px;font-weight:650;touch-action:manipulation}
 .ed button:active{transform:scale(.98)}
 .ed button:disabled{opacity:.5}
-.ed .primary{background:#a6f6e2;color:#072d36}
+.ed .primary{background:var(--ice);color:#072d30;border-color:transparent}
 .ed .wide,.ed input,.ed select,.ed textarea{width:100%}
-.ed input,.ed select,.ed textarea{font-size:16px;margin-top:5px;background:#091d35}
+.ed input,.ed select,.ed textarea{font-size:16px;margin-top:5px;background:#0c1928}
 .ed label,.ed small,.ed .hint{display:block;font-size:13px;color:#b9cde7;margin:12px 0 6px}
 .ed .tag{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ice)}
 .ed .line{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ed .line>*{min-width:0}
 .ed .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
-.ed .box{padding:14px;border:1px solid #79aee733;border-radius:18px;background:#143151;margin:12px 0}
+.ed .box{padding:14px;border:1px solid #79aee733;border-radius:18px;background:var(--panel,#122134);margin:12px 0}
 .ed .big{font-size:29px;font-weight:750;letter-spacing:-.04em;margin:4px 0}
 .ed .hint,#edForecast{white-space:pre-line}
 #edHome{margin:12px 0}
-#edHome #yearBtn{background:radial-gradient(ellipse at 92% -30%,#387778,transparent 58%),linear-gradient(112deg,#183e71,#142a47);text-align:left;padding:13px 15px;border-radius:20px;position:relative;overflow:hidden}
+#edHome #yearBtn{background:radial-gradient(ellipse at 92% -30%,#387778,transparent 58%),linear-gradient(112deg,#244957,#142d41);text-align:left;padding:13px 15px;border-radius:20px;position:relative;overflow:hidden}
 #yearBtn strong{font-size:19px;letter-spacing:-.03em}
 #yearBtn .orb{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;border:1px solid #bcf6ec69;background:#6cfff216;font-size:21px}
 #clock{display:block;font-size:12px;font-variant-numeric:tabular-nums;color:#d6e5ff;margin-top:3px}
-#edDeadline{margin:10px 0;padding:12px 14px;border-radius:16px;background:#132a46;font-size:14px}
+#edDeadline{margin:10px 0;padding:12px 14px;border-radius:16px;background:#1a3043;font-size:14px}
 #edDeadline span{display:block;margin-bottom:3px;color:#ffd69e}
 #edDeadline b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #inviteQR{width:156px;max-width:90%;display:block;margin:10px auto;background:#fff;border-radius:20px}
@@ -37,7 +37,7 @@ const css=String.raw`<style>
 #growthBars div{text-align:center;flex:1;min-width:0;font-size:11px;color:#c0ddff}
 #growthBars i{display:block;background:#7de8d1;border-radius:6px;margin:5px auto;width:65%}
 #edProfile{margin:12px 0;display:grid;gap:8px}
-#edModal{color:#eef6ff;background:#0b1c33;border:1px solid #8fc1fc40;border-radius:26px;margin:auto;width:min(94vw,480px);max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:17px;box-shadow:0 22px 80px #020d20cc}
+#edModal{color:#eef6ff;background:var(--bg,#0a1422);border:1px solid #8debd940;border-radius:26px;margin:auto;width:min(94vw,480px);max-height:88vh;max-height:88dvh;overflow:auto;overscroll-behavior:contain;padding:17px;box-shadow:0 22px 80px #020d20cc}
 #edModal::backdrop{background:#020a19cf}
 #edModal h2{margin:0;letter-spacing:-.035em;font-size:21px}
 #edModal h3{margin:19px 0 6px;font-size:16px}

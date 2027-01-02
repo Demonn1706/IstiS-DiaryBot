@@ -14,16 +14,16 @@ export function seasonalMiniApp(html, date = chelyabinskDateKey()) {
   const resume = new Date(getOfficialHoliday(date).resume + "T00:00:00Z")
     .toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
   return html.replace("</head>", styles + "</head>")
-    .replace("STUDENT SPACE</div>", greeting + "</div>")
+    .replace('<div class="sub">Учебный помощник</div>', '<div class="sub">' + greeting + "</div>")
     .replace('<button class="refresh-btn" id="refreshBtn"', toggle + '<button class="refresh-btn" id="refreshBtn"')
     .replace('<div class="hero">', '<div class="hero" data-resume="' + resume + '">' + landscape)
     .replace("</body>", snowfall + "</body>");
 }
 
 const styles = String.raw`<style id="winterStyle">
-body{background:radial-gradient(ellipse 75% 340px at 90% 0%,#16546985,transparent),radial-gradient(ellipse 90% 480px at 10% 0%,#193967,transparent),#071323}
+body{background:radial-gradient(ellipse 75% 340px at 90% 0%,#225b6378,transparent),radial-gradient(ellipse 90% 430px at 10% 0%,#27465f,transparent),var(--bg)}
 .brand .sub{color:#aceadb;letter-spacing:.04em;text-transform:none;font-size:11px}
-.hero{background:radial-gradient(ellipse at 95% 0%,#216677,transparent 58%),linear-gradient(124deg,#20467b,#0e2546 85%);border-color:#90def44d}
+.hero{background:radial-gradient(ellipse at 95% 0%,#2c6e70,transparent 59%),linear-gradient(124deg,#24475b,#152e41 85%);border-color:#90def44d}
 .hero:after{display:none}
 .hero-meta{max-width:79%}
 .winter-scene{position:absolute;right:0;bottom:0;height:100%;width:42%;pointer-events:none;z-index:-1}

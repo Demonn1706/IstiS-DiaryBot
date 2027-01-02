@@ -16,7 +16,7 @@ export function seasonalMiniApp(html, date = chelyabinskDateKey()) {
   return html.replace("</head>", styles + "</head>")
     .replace('<div class="sub">Учебный помощник</div>', '<div class="sub">' + greeting + "</div>")
     .replace('<button class="refresh-btn" id="refreshBtn"', toggle + '<button class="refresh-btn" id="refreshBtn"')
-    .replace('<div class="hero">', '<div class="hero" data-resume="' + resume + '">' + landscape)
+    .replace('<div class="hero">', '<div class="hero" data-resume="' + resume + '" data-holiday-start="' + getOfficialHoliday(date).start + '" data-holiday-end="' + getOfficialHoliday(date).end + '">' + landscape)
     .replace("</body>", snowfall + "</body>");
 }
 

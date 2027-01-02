@@ -1,4 +1,5 @@
 import { HORIZON_CSS } from "./design-system.js";
+import { createDayTools } from "./day-overview.js";
 
 export const MINI_APP_HTML = String.raw`<!doctype html>
 <html lang="ru"><head>
@@ -511,7 +512,13 @@ ${HORIZON_CSS}
 <main class="app">
 <header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">Учебный помощник</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник"><span class="refresh-glyph" aria-hidden="true">↻</span></button><button type="button" class="avatar" id="avatar" data-go="profile" aria-label="Открыть профиль">I</button></div></header>
 <section id="home" class="screen active"><p class="greeting" id="greeting">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</p><h1 class="heading" id="welcome">Добро пожаловать</h1>
-<div class="hero"><div class="hero-label" id="heroLabel">БЛИЖАЙШАЯ ПАРА</div><div class="hero-main" id="nextTitle">Загружаем расписание</div><div class="hero-meta" id="nextMeta">Секунду, получаем данные дневника</div><div class="hero-foot"><button type="button" class="pill" id="scheduleCount" data-go="schedule" aria-label="Открыть расписание">Расписание</button><button type="button" class="pill" id="taskCount" data-go="tasks" aria-label="Открыть задания">Задания</button><button type="button" class="pill" id="guestSchedule" data-go="schedule" hidden>Расписание</button><button type="button" class="pill" id="guestConnect" hidden>Подключить дневник</button></div></div>
+<div class="hero"><div class="hero-label" id="heroLabel">БЛИЖАЙШАЯ ПАРА</div><div class="hero-main" id="nextTitle">Загружаем расписание</div><div class="hero-meta" id="nextMeta">Секунду, получаем данные дневника</div><div id="heroCountdown" class="hero-countdown" hidden><span class="countdown-dot" aria-hidden="true"></span><span id="countdownText"></span></div><div class="lesson-progress" id="lessonProgress" role="progressbar" aria-label="Время занятия по расписанию" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span id="lessonProgressFill"></span></div><div class="hero-foot"><button type="button" class="pill" id="scheduleCount" data-go="schedule" aria-label="Открыть расписание">Расписание</button><button type="button" class="pill" id="taskCount" data-go="tasks" aria-label="Открыть задания">Задания</button><button type="button" class="pill" id="guestSchedule" data-go="schedule" hidden>Расписание</button><button type="button" class="pill" id="guestConnect" hidden>Подключить дневник</button></div></div>
+<div class="day-overview" id="dayOverview" hidden>
+ <div class="day-top"><div><div class="day-title">Мой день</div><div class="day-source" id="daySource">По расписанию</div></div><span class="day-clock" id="dayClock">— ЕКБ</span></div>
+ <div class="day-summary"><div><strong id="todaySchedule">—</strong><span id="dayProgressText"></span></div><button type="button" class="day-task-action" id="dayTaskAction" aria-label="Задания на сегодня" hidden>Сегодня <strong id="dayTaskCount">—</strong><span>без оценки</span></button></div>
+ <div class="day-progress" id="dayProgress" role="progressbar" aria-label="Пары, завершившиеся по расписанию" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden><span id="dayProgressFill"></span></div>
+ <div class="day-week-title">Ближайшие 7 дней</div><div id="dayWeek" class="day-week" aria-label="Дни расписания"></div><p class="day-legend">— нет подтверждённых данных</p>
+</div>
 <div class="section-head"><div class="section-title">Успеваемость</div><button class="section-link" data-go="grades">Все оценки →</button></div>
 <div class="grid"><div class="stat"><div class="stat-label">Обычный средний</div><div class="stat-value" id="average">—</div><div class="stat-note">без весов и точек</div></div><div class="stat"><div class="stat-label">Точки</div><div class="stat-value" id="dots">—</div><div class="stat-note">в дневнике</div></div><div class="stat"><div class="stat-label">Пропуски</div><div class="stat-value" id="absences">—</div><div class="stat-note">записей</div></div></div>
 <div class="section-head"><div class="section-title">Быстрый доступ</div></div>
@@ -531,7 +538,7 @@ ${HORIZON_CSS}
 <div class="section-head"><div class="section-title">Динамика оценок</div><span class="muted">по месяцам</span></div><div class="panel" id="gradeTrend"><div class="empty">Динамика появится после накопления оценок</div></div>
 <div class="section-head"><div class="section-title">Распределение оценок</div><span class="muted">всего</span></div><div class="panel" id="gradeDistribution"><div class="empty">Распределение появится после загрузки оценок</div></div>
 </section>
-<section id="calendar" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Календарь</h1><div class="panel"><div class="calendar-head"><button class="calendar-nav" id="calendarPrev">‹</button><div class="calendar-month" id="calendarMonth">—</div><button class="calendar-nav" id="calendarNext">›</button></div><div class="calendar-grid" id="calendarGrid"></div><div class="calendar-detail" id="calendarDetail"></div></div><div class="panel"><div class="row"><span class="row-title">Расписание</span><button class="section-link" data-go="schedule">Полный список →</button></div><div class="muted" style="margin-top:7px">Выбери день в календаре, чтобы посмотреть пары и задания.</div></div></section>
+<section id="calendar" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Календарь</h1><div class="panel"><div class="calendar-head"><button class="calendar-nav" id="calendarPrev">‹</button><div class="calendar-month" id="calendarMonth">—</div><button class="calendar-nav" id="calendarNext">›</button></div><div class="calendar-tools"><span class="muted" id="calendarSource">Расписание</span><button type="button" class="tool-btn" id="calendarToday">Сегодня</button></div><div class="calendar-grid" id="calendarGrid"></div><div class="calendar-legend"><span>Пары</span><span>Задания без оценки</span></div><div class="calendar-detail" id="calendarDetail"></div></div><div class="panel"><div class="row"><span class="row-title">Расписание</span><button class="section-link" data-go="schedule">Полный список →</button></div><div class="muted" style="margin-top:7px">Выбери день в календаре, чтобы посмотреть пары и задания.</div></div></section>
 <section id="notifications" class="screen"><button class="back" data-go="home">← Главная</button><div class="row"><h1 class="heading" style="margin-bottom:10px">Уведомления</h1><button class="tool-btn" id="markNotificationsRead">Прочитать всё</button></div><div class="panel"><div class="row"><span class="row-title">История событий</span><span class="muted" id="notificationCount">Загрузка…</span></div><div id="notificationList"><div class="loader"></div></div></div></section>
 <section id="schedule" class="screen schedule-screen">
 <button class="back" data-go="home">← Главная</button>
@@ -545,10 +552,13 @@ ${HORIZON_CSS}
 <div class="schedule-week-divider"></div>
 <div id="scheduleList"><div class="loader"></div></div>
 </div>
-<div class="schedule-source-note"><span>✦</span> Данные из официального расписания колледжа</div>
+<div class="schedule-source-note" id="scheduleSourceNote">Источник расписания</div>
 </section>
 <section id="grades" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Оценки</h1><div class="panel"><div class="row"><span class="row-title">Последние оценки</span><span class="muted" id="gradeTotal"></span></div><div id="gradeList"><div class="loader"></div></div></div><div class="section-head"><div class="section-title">Точки</div></div><div class="panel" id="dotList"></div></section>
-<section id="tasks" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Задания</h1><div class="panel" id="taskList"><div class="loader"></div></div></section>
+<section id="tasks" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Задания</h1>
+<div class="task-controls panel"><label class="task-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="taskSearch" type="search" placeholder="Поиск по предмету или заданию" aria-label="Поиск по предмету или заданию" autocomplete="off"></label>
+<div class="task-filters" aria-label="Фильтры заданий"><button type="button" data-task-filter="all" aria-pressed="true">Все</button><button type="button" data-task-filter="unmarked" aria-pressed="false">Без оценки</button><button type="button" data-task-filter="today" aria-pressed="false">Сегодня без оценки</button><button type="button" data-task-filter="week" aria-pressed="false">7 дней</button><button type="button" data-task-filter="past" aria-pressed="false">Срок прошёл</button><button type="button" data-task-filter="undated" aria-pressed="false">Без срока</button></div>
+<div class="muted task-result" id="taskResult" role="status">Загрузка…</div></div><div class="panel task-list" id="taskList"><div class="loader"></div></div></section>
 <section id="mail" class="screen"><button class="back" data-go="home">← Главная</button><div class="row"><h1 class="heading" style="margin-bottom:10px">Почта</h1><button class="refresh-btn" id="mailRefresh" aria-label="Обновить почту">↻</button></div><div class="panel"><div class="mail-folders"><button class="mail-folder active" data-folder="Inbox">Входящие</button><button class="mail-folder" data-folder="Sent" aria-label="Отправленные"><span class="folder-full">Отправленные</span><span class="folder-compact" aria-hidden="true">Отправл.</span></button><button class="mail-folder" data-folder="Draft">Черновики</button><button class="mail-folder" data-folder="Deleted">Удалённые</button></div><div id="mailList"><div class="loader"></div></div><div class="row"><button class="section-link" id="mailPrev">← Новее</button><span class="muted" id="mailPage">Страница 1</span><button class="section-link" id="mailNext">Старее →</button></div></div><div id="mailDetail" class="panel" hidden></div><div id="mailCompose" class="panel" hidden><div class="row"><div class="row-title">Новое письмо</div><button class="tool-btn" id="closeCompose">Закрыть</button></div><form id="mailForm" class="mail-form"><label class="muted">Группа получателей</label><select class="mail-field" id="mailGroup"><option value="4">Преподаватели</option><option value="1">Администрация</option><option value="2">Завучи</option><option value="3">Классные руководители</option><option value="7">Одногруппники</option></select><label class="muted">Получатель</label><select class="mail-field" id="mailRecipient"><option value="">Выбери получателя</option></select><label class="muted">Тема письма</label><input class="mail-field" id="mailSubject" maxlength="200" placeholder="Тема"><label class="muted">Текст сообщения</label><textarea class="mail-field textarea" id="mailBody" maxlength="12000" placeholder="Напиши сообщение…"></textarea><label class="file-pick">＋ Прикрепить фото или документ<input id="mailFiles" type="file" multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"></label><div class="file-list" id="mailFileList">До 5 файлов, не более 5 МБ каждый</div><button class="mail-action" id="mailSend" type="submit">Отправить письмо</button></form></div><div class="mail-toolbar"><button class="mail-action" id="newMail">＋ Новое письмо</button></div></section><section id="ai" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">ИИ-помощник</h1><div class="panel"><div class="muted">ИИ-ПОМОЩНИК ISTIS</div><p style="font-size:14px;line-height:1.5;margin:9px 0 0;color:#dce7f7">Спроси об оценках, расписании, пропусках или любой учебной теме. ИИ учитывает сохранённые данные твоего дневника.</p><div class="mail-toolbar"><button class="mail-action secondary ai-prompt" data-prompt="Проанализируй мою успеваемость по предметам.">Анализ оценок</button><button class="mail-action secondary ai-prompt" data-prompt="Какие задания мне нужно выполнить в первую очередь?">Мои задания</button><button class="mail-action secondary ai-prompt" data-prompt="Составь план подготовки к учёбе на неделю по моему расписанию.">План на неделю</button></div></div><div class="panel"><div id="chatLog" class="chat-log"><div class="empty">Загружаем историю диалога…</div></div><form id="chatForm" class="chat-form"><textarea id="chatInput" class="chat-input" rows="1" maxlength="2500" placeholder="Напиши сообщение…"></textarea><button class="chat-send" id="chatSend" type="submit" aria-label="Отправить">↑</button></form><div class="chat-tools"><span class="chat-hint">Ответы ИИ могут содержать ошибки</span><button class="tool-btn" id="clearChat">Очистить диалог</button></div></div></section>
 <section id="profile" class="screen"><button class="back" data-go="home">← Главная</button><h1 class="heading">Профиль</h1><div class="panel"><div class="row"><span class="muted">Аккаунт Telegram</span><strong class="profile-value" id="profileName">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">ID аккаунта</span><strong class="profile-value" id="profileId">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Школа / организация</span><strong class="profile-value" id="profileSchool">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Мониторинг</span><strong class="profile-value" id="profileStatus" style="color:var(--green)">—</strong></div><div class="row" style="margin-top:15px"><span class="muted">Последняя проверка</span><strong class="profile-value" id="profileLastCheck">—</strong></div></div><div class="panel"><div class="row-title">Настройки уведомлений</div><div class="settings-list"><label class="setting-row">Новые оценки<input class="switch" type="checkbox" id="settingMarks" checked></label><label class="setting-row">Новые точки<input class="switch" type="checkbox" id="settingDots" checked></label><label class="setting-row">Пропуски<input class="switch" type="checkbox" id="settingAbsences" checked></label><label class="setting-row">Утренний обзор<input class="switch" type="checkbox" id="settingMorning" checked></label><label class="setting-row">Вечерний обзор<input class="switch" type="checkbox" id="settingEvening"></label><label class="setting-row">Напоминание о следующей паре<input class="switch" type="checkbox" id="settingNextLesson" checked></label><label class="setting-row">Изменения расписания группы<input class="switch" type="checkbox" id="settingGroup" checked></label><label class="setting-row">Тихие часы<input class="switch" type="checkbox" id="settingQuiet"></label></div><div class="row" style="margin-top:12px"><span class="muted">Начало тихих часов</span><input class="mail-field" style="width:115px" id="quietStart" type="time" value="22:00"></div><div class="row" style="margin-top:8px"><span class="muted">Окончание</span><input class="mail-field" style="width:115px" id="quietEnd" type="time" value="07:00"></div><button class="mail-action" style="width:100%;margin-top:14px" id="saveSettings">Сохранить настройки</button><div class="save-status" id="settingsStatus"></div></div><div class="panel"><div class="row-title">IstiS · Digital student service</div><p class="muted" style="line-height:1.5;margin:7px 0 0">Твой учебный кабинет в Telegram.</p></div></section>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -588,7 +598,10 @@ ${HORIZON_CSS}
 (function(){
 const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
 if(tg){tg.ready();tg.expand();try{tg.setHeaderColor("#0a1422");tg.setBackgroundColor("#0a1422")}catch(e){}}
+const dayTools=(${createDayTools.toString()})();
 const data={marks:[],dots:[],absences:[],assignments:[],schedule:[]};
+let dashboardMode="none",groupScheduleError=false,groupLoadInFlight=null;
+let lastDashboardDate="",weekSignature="",dailyListSignature="",taskFilter="all",taskQuery="";
 let scheduleWeekIndex=0;
 let groupScheduleDays=[];
 let scheduleGroups=[];
@@ -605,13 +618,13 @@ function showToast(message,type="info"){
 }
 
 function dateLabel(value){if(!value)return "";const p=String(value).split("-");return p.length===3?p[2]+"."+p[1]+"."+p[0]:String(value)}
-function localDateKey(value=new Date()){return new Date(value.getTime()+5*3600000).toISOString().slice(0,10)}
+function localDateKey(value=new Date()){return dayTools.dateKey(value)}
 function esc(value){return String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>{const active=x.dataset.tab===name;x.classList.toggle("active",active);if(active)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});window.scrollTo(0,0);if(name==="ai"&&viewNeedsRefresh("ai"))loadAIHistory();if(name==="mail"&&viewNeedsRefresh("mail"))loadMail();if(name==="calendar")renderCalendar();if(name==="notifications"&&viewNeedsRefresh("notifications"))loadNotifications();if(name==="profile"&&viewNeedsRefresh("profile"))loadSettings();if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}
+function go(name){document.querySelectorAll(".screen").forEach(x=>x.classList.toggle("active",x.id===name));document.querySelectorAll(".tab").forEach(x=>{const active=x.dataset.tab===name;x.classList.toggle("active",active);if(active)x.setAttribute("aria-current","page");else x.removeAttribute("aria-current")});window.scrollTo(0,0);if(name==="ai"&&viewNeedsRefresh("ai"))loadAIHistory();if(name==="mail"&&viewNeedsRefresh("mail"))loadMail();if(name==="calendar")renderCalendar();if(name==="home")renderDayOverview();if(name==="tasks")renderTasks();if(name==="notifications"&&viewNeedsRefresh("notifications"))loadNotifications();if(name==="profile"&&viewNeedsRefresh("profile"))loadSettings();if(tg&&tg.HapticFeedback)tg.HapticFeedback.selectionChanged()}
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 function renderSchedule(){
-const days=(selectedScheduleGroup?groupScheduleDays:data.schedule||[]).filter(day=>/^\d{4}-\d{2}-\d{2}$/.test(String(day.date||""))).slice().sort((a,b)=>a.date.localeCompare(b.date));
+const days=dayTools.normalizeSchedule(effectiveSchedule());
 const weekMap=new Map();
 days.forEach(day=>{const date=new Date(day.date+"T00:00:00Z");const monday=new Date(date);monday.setUTCDate(monday.getUTCDate()-((monday.getUTCDay()+6)%7));const key=monday.toISOString().slice(0,10);if(!weekMap.has(key))weekMap.set(key,[]);weekMap.get(key).push(day)});
 const weeks=[...weekMap.entries()].sort((a,b)=>a[0].localeCompare(b[0]));
@@ -621,7 +634,7 @@ const today=localDateKey();let current=weeks.findIndex(([start,items])=>items.so
 scheduleWeekIndex=Math.max(0,Math.min(weeks.length-1,scheduleWeekIndex));if(!renderSchedule.initialized){scheduleWeekIndex=current;renderSchedule.initialized=true}
 const [weekStart,weekDays]=weeks[scheduleWeekIndex];const startDate=new Date(weekStart+"T00:00:00Z"),endDate=new Date(startDate);endDate.setUTCDate(endDate.getUTCDate()+6);
 const fmt=d=>new Intl.DateTimeFormat("ru-RU",{day:"numeric",month:"long",timeZone:"UTC"}).format(d);label.textContent=fmt(startDate)+" — "+fmt(endDate);
-const total=weekDays.reduce((sum,day)=>sum+(day.lessons||[]).length,0);const studyDays=weekDays.filter(day=>(day.lessons||[]).length>0).length;const allHoliday=weekDays.every(day=>day.status==="holiday");count.textContent=allHoliday?"❄️ Зимние каникулы":total+" "+(total===1?"пара":total>=2&&total<=4?"пары":"пар")+" · "+studyDays+" "+(studyDays===1?"учебный день":studyDays>=2&&studyDays<=4?"учебных дня":"учебных дней")+(weekDays.some(day=>day.status==="unknown")?" · есть непроверенные дни":"");
+const total=weekDays.reduce((sum,day)=>sum+(day.lessons||[]).length,0);const studyDays=weekDays.filter(day=>(day.lessons||[]).length>0).length;const allHoliday=weekDays.every(day=>day.status==="holiday");count.textContent=allHoliday?"❄️ Зимние каникулы":total+" "+(total===1?"пара":total>=2&&total<=4?"пары":"пар")+" · "+studyDays+" "+(studyDays===1?"учебный день":studyDays>=2&&studyDays<=4?"учебных дня":"учебных дней")+(weekDays.some(day=>day.status==="unknown"||day.status==="empty")?" · есть непроверенные дни":"");
 prev.disabled=scheduleWeekIndex===0;next.disabled=scheduleWeekIndex===weeks.length-1;prev.style.opacity=prev.disabled?".35":"1";next.style.opacity=next.disabled?".35":"1";
 const weekdays=["Воскресенье","Понедельник","Вторник","Среда","Четверг","Пятница","Суббота"];
 const shortDays=["Вс","Пн","Вт","Ср","Чт","Пт","Сб"];
@@ -630,6 +643,7 @@ const lessonDurationMinutes=lesson=>{const parse=value=>{const parts=String(valu
 const statusForDay=(day,lessons)=>{
  const source=String(day.status||"").toLowerCase();
  if(source==="holiday")return {label:"❄️ Зимние каникулы",kind:"is-holiday"};
+ if(source==="empty")return {label:"⚪ В дневнике нет пар",kind:"is-unknown"};
  if(source==="unknown")return {label:"⚪ Нет подтверждённых данных",kind:"is-unknown"};
  if(source==="cancelled")return {label:"🔴 Пары отменены",kind:"is-cancelled"};
  if(source==="shortened")return {label:"🟡 Сокращённые пары",kind:"is-short"};
@@ -654,9 +668,9 @@ return '<article class="schedule-day-card'+(isToday?' is-today':'')+'"><div clas
 
 renderSchedule.initialized=false;
 $("schedulePrev").addEventListener("click",()=>{scheduleWeekIndex=Math.max(0,scheduleWeekIndex-1);renderSchedule()});
-$("scheduleNext").addEventListener("click",()=>{const weeks=new Set((selectedScheduleGroup?groupScheduleDays:data.schedule||[]).map(day=>{const d=new Date(day.date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}));scheduleWeekIndex=Math.min(scheduleWeekIndex+1,Math.max(0,weeks.size-1));renderSchedule()});
+$("scheduleNext").addEventListener("click",()=>{const weeks=new Set(dayTools.normalizeSchedule(effectiveSchedule()).map(day=>{const d=new Date(day.date+"T00:00:00Z");d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+6)%7));return d.toISOString().slice(0,10)}));scheduleWeekIndex=Math.min(scheduleWeekIndex+1,Math.max(0,weeks.size-1));renderSchedule()});
 function render(){
-const marks=data.marks||[],dots=data.dots||[],abs=data.absences||[],tasks=data.assignments||[],days=data.schedule||[];
+const marks=data.marks||[],dots=data.dots||[],abs=data.absences||[];
 const avg=marks.map(x=>Number(String(x.mark??"").trim().replace(",","."))).filter(x=>Number.isFinite(x)&&x>=1&&x<=5);$("average").textContent=data.analytics?.average!=null?data.analytics.average.toFixed(2).replace(".",","):avg.length?(avg.reduce((a,b)=>a+b,0)/avg.length).toFixed(2).replace(".",","):"—";
 $("dots").textContent=data.analytics?.dotCount??dots.length;$("absences").textContent=abs.length;$("gradeTotal").textContent=marks.length+" записей";
 const groups=Object.create(null);marks.forEach(x=>{const k=x.subject||"Без предмета";(groups[k]??={subject:k,count:0,dots:0,portalAverages:[]}).count++});dots.forEach(x=>{const k=x.subject||"Без предмета";(groups[k]??={subject:k,count:0,dots:0,portalAverages:[]}).dots++});
@@ -670,8 +684,8 @@ const monthly={};
 marks.forEach(x=>{
 const value=Number(x.mark);if(!Number.isFinite(value)||value<1||value>5)return;
 const raw=String(x.date||"");
-let match=raw.match(/^(\\d{4})-(\\d{2})/);
-if(!match){const d=raw.match(/^(\\d{2})\\.(\\d{2})\\.(\\d{4})/);if(d)match=[null,d[3],d[2]]}
+let match=raw.match(/^(\d{4})-(\d{2})/);
+if(!match){const d=raw.match(/^(\d{2})\.(\d{2})\.(\d{4})/);if(d)match=[null,d[3],d[2]]}
 if(!match)return;
 const key=match[1]+"-"+match[2];(monthly[key]??=[]).push(value);
 });
@@ -687,50 +701,137 @@ marks.forEach(x=>{const value=Number(x.mark);if(Number.isInteger(value)&&Object.
 if(data.analytics?.distribution)for(const g of [2,3,4,5])gradeCounts[g]=data.analytics.distribution[g]||0;
 const gradeCountTotal=Object.values(gradeCounts).reduce((a,b)=>a+b,0);
 $("gradeDistribution").innerHTML=gradeCountTotal?'<div style="display:flex;height:13px;border-radius:9px;overflow:hidden;background:#253349;margin-bottom:15px">'+[2,3,4,5].map(g=>'<div style="width:'+(gradeCounts[g]/gradeCountTotal*100)+'%;background:'+({2:"#d66d7c",3:"#d6a35d",4:"#6598dc",5:"#65c99b"}[g])+'"></div>').join("")+'</div>'+[5,4,3,2].map(g=>'<div style="display:flex;align-items:center;gap:10px;padding:7px 0"><span style="width:22px;font-size:13px;font-weight:800;color:'+({2:"#ff9daa",3:"#e5bd75",4:"#8bbaff",5:"#79ddb0"}[g])+'">'+g+'</span><div style="height:7px;flex:1;background:#253349;border-radius:8px;overflow:hidden"><div style="height:100%;width:'+(gradeCounts[g]/gradeCountTotal*100)+'%;background:'+({2:"#d66d7c",3:"#d6a35d",4:"#6598dc",5:"#65c99b"}[g])+';border-radius:8px"></div></div><span class="muted" style="width:74px;text-align:right">'+gradeCounts[g]+' · '+Math.round(gradeCounts[g]/gradeCountTotal*100)+'%</span></div>').join("")+'<div class="muted" style="margin-top:9px">Учтено оценок: '+gradeCountTotal+' · без учёта точек и других отметок</div>':'<div class="empty">Пока нет обычных оценок от 2 до 5</div>';
-const lessons=[];days.forEach(day=>(day.lessons||[]).forEach(item=>lessons.push({date:day.date,...item})));
-lessons.sort((a,b)=>(a.date+a.startTime).localeCompare(b.date+b.startTime));
-$("taskCount").textContent="Заданий: "+tasks.length;$("scheduleCount").textContent="Пар: "+lessons.length;
-const now=new Date(),today=localDateKey(now);
-const parseLessonTime=(date,time)=>{const match=String(time||"").match(/^(\d{1,2}):(\d{2})/);if(!match)return null;const value=new Date(date+"T"+match[1].padStart(2,"0")+":"+match[2]+":00+05:00");return Number.isNaN(value.getTime())?null:value};
-const activeLesson=lessons.find(x=>{if(x.date!==today)return false;const start=parseLessonTime(x.date,x.startTime),end=parseLessonTime(x.date,x.endTime);return start&&end&&start<=now&&end>now});
-const nextLesson=activeLesson||lessons.find(x=>{const start=parseLessonTime(x.date,x.startTime);return start&&start>now});
-$("heroLabel").textContent=activeLesson?"СЕЙЧАС · ИДЁТ ПАРА":"БЛИЖАЙШАЯ ПАРА";
-$("nextTitle").textContent=nextLesson?(nextLesson.subject||"Занятие"):"Нет данных о ближайшей паре";
-$("nextMeta").textContent=nextLesson?((nextLesson.date===today?"Сегодня":dateLabel(nextLesson.date))+" · "+(nextLesson.startTime||"Время не указано")+" · ауд. "+(nextLesson.room||"—")):"В доступном расписании больше нет занятий";
-const resume=document.querySelector("#home .hero")?.dataset.resume;
-if(resume && !nextLesson){
-  $("heroLabel").textContent="СЕГОДНЯ";
-  $("nextTitle").textContent="Зимние каникулы";
-  $("nextMeta").textContent="Возвращаемся к учёбе "+resume;
-}
-$("welcome").textContent="Твой учебный день";$("greeting").textContent=new Intl.DateTimeFormat("ru-RU",{weekday:"long",day:"numeric",month:"long"}).format(now).toUpperCase();
-const lessonHtml=lessons.filter(x=>x.date>=today).slice(0,4).map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(dateLabel(x.date))+' · '+esc(x.startTime||"")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");
-$("homeLessons").innerHTML=lessonHtml||'<div class="empty">Расписание пока не найдено</div>';
-const upcomingTasks=tasks.filter(x=>x.dueDate&&String(x.dueDate)>=today).slice().sort((a,b)=>String(a.dueDate).localeCompare(String(b.dueDate))).slice(0,3);
-$("homeTasks").innerHTML=upcomingTasks.length?upcomingTasks.map(x=>'<div class="item"><div class="notice-icon">✓</div><div class="item-main"><div class="item-subject">' + esc(x.title||"Задание") + '</div><div class="item-date">' + esc(x.subject||"Предмет") + ' · срок до ' + esc(dateLabel(x.dueDate)) + '</div></div></div>').join(""):'<div class="empty">Нет заданий с ближайшим сроком</div>';
-renderSchedule();
+renderDayOverview();
+if(!groupScheduleError||selectedScheduleGroup||effectiveSchedule().length)renderSchedule();
 $("gradeList").innerHTML=marks.slice().reverse().slice(0,40).map(x=>'<div class="item"><div class="grade '+(Number(x.mark)<=2?"low":"")+'">'+esc(x.mark??"—")+'</div><div class="item-main"><div class="item-subject">'+esc(x.subject||"Предмет")+'</div><div class="item-date">'+esc(dateLabel(x.date))+'</div></div></div>').join("")||'<div class="empty">Оценок пока нет</div>';
 $("dotList").innerHTML=dots.slice().reverse().slice(0,25).map(x=>'<div class="item"><div class="grade">'+esc(x.value??"•")+'</div><div class="item-main"><div class="item-subject">'+esc(x.subject||x.title||"Точка")+'</div><div class="item-date">'+esc(dateLabel(x.date))+'</div></div></div>').join("")||'<div class="empty">Точек пока нет</div>';
-$("taskList").innerHTML=tasks.map(x=>'<div class="item"><div class="quick-icon">✓</div><div class="item-main"><div class="item-subject">'+esc(x.title||"Задание")+'</div><div class="item-date">'+esc(x.subject||"")+' · '+esc(dateLabel(x.dueDate))+'</div></div></div>').join("")||'<div class="empty">Нет сохранённых заданий</div>';renderCalendar();renderNotifications();
+renderTasks();renderCalendar();renderNotifications();
 }
+function effectiveSchedule(){
+ if(selectedScheduleGroup)return groupScheduleDays;
+ if(dashboardMode==="guest")return [];
+ const hero=document.querySelector("#home .hero"),source=data.schedule||[];
+ return dayTools.applyHoliday(source,hero?.dataset.holidayStart,hero?.dataset.holidayEnd);
+}
+function personalTasks(){return dashboardMode==="member"?data.assignments||[]:[]}
+function scheduleSourceLabel(){
+ if(selectedScheduleGroup)return (groupScheduleError?"Последние данные · ":"")+"МпК-"+selectedScheduleGroup.code+" · колледж";
+ return (groupScheduleError?"Расписание группы недоступно · ":"")+(dashboardMode==="guest"?"Выбери группу":"NetCity");
+}
+function setText(id,value){const el=$(id);if(el&&el.textContent!==String(value))el.textContent=String(value)}
+function setProgress(id,fill,percent,visible){
+ const el=$(id);el.hidden=!visible;if(!visible)return;
+ const n=Math.max(0,Math.min(100,Number(percent)||0));el.setAttribute("aria-valuenow",String(Math.round(n)));$(fill).style.width=n+"%";
+}
+function taskDueText(task){
+ if(task.dueStatus==="today")return "Сегодня";
+ if(task.dueStatus==="tomorrow")return "Завтра";
+ if(task.dueStatus==="past")return "Срок был "+dateLabel(task.due);
+ return task.due?"До "+dateLabel(task.due):"Без срока";
+}
+function renderDayOverview(){
+ if(dashboardMode==="none")return;
+ const now=Date.now(),model=dayTools.overview(effectiveSchedule(),personalTasks(),now),today=model.today;
+ const guest=dashboardMode==="guest",hasGroup=Boolean(selectedScheduleGroup);
+ const hero=document.querySelector("#home .hero"),seasonal=hero?.dataset.resume&&hero?.dataset.holidayEnd&&today>=hero.dataset.holidayStart&&today<=hero.dataset.holidayEnd&&!hasGroup;
+ setText("greeting",new Intl.DateTimeFormat("ru-RU",{weekday:"long",day:"numeric",month:"long",timeZone:"Asia/Yekaterinburg"}).format(now).toUpperCase());
+ setText("welcome",guest&&!hasGroup?"Добро пожаловать":"Твой учебный день");
+ $("dayOverview").hidden=guest&&!hasGroup;
+ if(guest&&!hasGroup){setText("heroLabel","РАСПИСАНИЕ БЕЗ ВХОДА");setText("nextTitle","Выбери группу");setText("nextMeta","Для просмотра расписания подключать NetCity не нужно.");$("heroCountdown").hidden=true;setProgress("lessonProgress","lessonProgressFill",0,false);lastDashboardDate=today;return}
+ const next=model.next;
+ setText("heroLabel",model.active?"СЕЙЧАС · ИДЁТ ПАРА":next?"БЛИЖАЙШАЯ ПАРА":"СЕГОДНЯ");
+ if(next){
+  setText("nextTitle",next.subject||"Занятие");
+  setText("nextMeta",(next.date===today?"Сегодня":dateLabel(next.date))+" · "+next.startTime+(next.endTime&&next.end!==null?"–"+next.endTime:"")+" · ауд. "+(next.room||"—"));
+  setText("countdownText",(model.active?"До конца пары: ":"До начала: ")+model.countdown);$("heroCountdown").hidden=false;
+ }else{
+  const status=seasonal?"holiday":model.day.status;
+  const allEnded=model.day.lessons.length>0&&model.ended===model.day.lessons.length;
+  const titles={holiday:seasonal?"Зимние каникулы":"Каникулы",cancelled:"Пары отменены",free:"Сегодня занятий нет",empty:"В дневнике нет пар",unknown:"Расписание не подтверждено"};
+  setText("nextTitle",allEnded?"Учебный день завершён":titles[status]||"Время ближайшей пары не указано");
+  setText("nextMeta",seasonal?"Возвращаемся к учёбе "+hero.dataset.resume:allEnded?"Все сегодняшние пары закончились по расписанию.":status==="unknown"?"Проверь официальный источник или обнови расписание.":status==="empty"?"В сохранённой копии дневника пары отсутствуют.":status==="holiday"?"По официальному расписанию.":status==="cancelled"||status==="free"?"По расписанию выбранной группы.":"Открой расписание, чтобы проверить занятия.");
+  $("heroCountdown").hidden=true;
+ }
+ setProgress("lessonProgress","lessonProgressFill",model.activeProgress,Boolean(model.active));
+ setText("scheduleCount","Пар: "+model.lessonsTotal);setText("taskCount","Заданий: "+model.tasks.length);
+ setText("daySource",scheduleSourceLabel());setText("scheduleSourceNote",scheduleSourceLabel());
+ setText("dayClock",new Intl.DateTimeFormat("ru-RU",{hour:"2-digit",minute:"2-digit",hour12:false,timeZone:"Asia/Yekaterinburg"}).format(now)+" ЕКБ");
+ setText("todaySchedule",seasonal&&!model.day.lessons.length?"Каникулы":dayTools.statusLabel(model.day));
+ const total=model.day.lessons.length;
+ setText("dayProgressText",total?"По времени: завершено "+model.ended+" из "+total+(model.knownTimes<total?" · есть пары без времени":""):model.day.status==="unknown"&&!seasonal?"Не означает, что пар нет":"");
+ setProgress("dayProgress","dayProgressFill",total?100*model.ended/total:0,total>0&&model.knownTimes>0);
+ $("dayTaskAction").hidden=guest;setText("dayTaskCount",model.unmarkedToday);
+ const shortStatus={holiday:"кан.",cancelled:"отм.",free:"нет",empty:"—",unknown:"—"};
+ const sig=JSON.stringify(model.week.map(d=>[d.date,d.status,d.lessons.length]));
+ if(sig!==weekSignature){
+  weekSignature=sig;
+  $("dayWeek").innerHTML=model.week.map(d=>{
+   const dt=new Date(d.date+"T00:00:00Z"),weekday=new Intl.DateTimeFormat("ru-RU",{weekday:"short",timeZone:"UTC"}).format(dt),label=new Intl.DateTimeFormat("ru-RU",{weekday:"long",day:"numeric",month:"long",timeZone:"UTC"}).format(dt)+" · "+dayTools.statusLabel(d);
+   return '<button type="button" class="day-cell '+(d.date===today?'is-today ':'')+'day-'+esc(d.status)+'" data-day="'+esc(d.date)+'" aria-label="'+esc(label)+'"><span>'+esc(weekday)+'</span><strong>'+dt.getUTCDate()+'</strong><small>'+(d.lessons.length?d.lessons.length:shortStatus[d.status]||"—")+'</small></button>';
+  }).join("");
+  $("dayWeek").querySelectorAll("[data-day]").forEach(button=>button.onclick=()=>openCalendarDate(button.dataset.day));
+ }
+ const listSignature=JSON.stringify([model.upcoming,model.upcomingTasks,guest,groupScheduleError]);
+ if(listSignature!==dailyListSignature){
+  dailyListSignature=listSignature;
+  $("homeLessons").innerHTML=model.upcoming.map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(dateLabel(x.date))+' · '+esc(x.startTime||"Время не указано")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("")||'<div class="empty">Нет подтверждённых ближайших занятий</div>';
+  $("homeTasks").innerHTML=model.upcomingTasks.map(x=>'<div class="item"><div class="notice-icon">✓</div><div class="item-main"><div class="item-subject">'+esc(x.title||"Задание")+'</div><div class="item-date">'+esc(x.subject||"Предмет")+' · '+esc(taskDueText(x))+' · без оценки</div></div></div>').join("")||'<div class="empty">Нет ближайших заданий без оценки</div>';
+ }
+ lastDashboardDate=today;
+}
+function renderTasks(){
+ if(dashboardMode==="none")return;
+ if(dashboardMode==="guest"){$("taskList").innerHTML='<div class="empty">Подключи дневник, чтобы увидеть свои задания.</div>';setText("taskResult","Дневник не подключён");return}
+ const now=Date.now(),all=dayTools.taskList(personalTasks(),now),filtered=dayTools.filterTasks(all,taskFilter,taskQuery,now);
+ setText("taskResult","Показано "+filtered.length+" из "+all.length);
+ document.querySelectorAll("[data-task-filter]").forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.taskFilter===taskFilter)));
+ $("taskList").innerHTML=filtered.map(x=>{
+  const title='<div class="task-main"><div class="task-title">'+esc(x.title||"Задание")+'</div><div class="task-subject">'+esc(x.subject||"Предмет")+'</div><div class="task-tags"><span class="task-due due-'+esc(x.dueStatus)+'">'+esc(taskDueText(x))+'</span><span class="task-mark">'+(x.hasMark?'Отметка: '+esc(x.mark):'Без оценки')+'</span></div></div>';
+  const files=(Array.isArray(x.attachments)?x.attachments:[]).filter(f=>typeof f==="string"&&f.trim());
+  const detail=(x.description?'<div class="task-description">'+esc(x.description)+'</div>':'')+(x.teacher?'<div class="muted">Преподаватель: '+esc(x.teacher)+'</div>':'')+(files.length?'<div class="muted">Вложения в NetCity: '+files.map(esc).join(", ")+'</div>':'');
+  return detail?'<details class="task-entry"><summary>'+title+'<span class="task-chevron" aria-hidden="true">›</span></summary><div class="task-detail">'+detail+'</div></details>':'<div class="task-entry task-static">'+title+'</div>';
+ }).join("")||'<div class="empty">'+(all.length?'Нет заданий по выбранному фильтру.':'Нет сохранённых заданий.')+'</div>';
+}
+document.querySelectorAll("[data-task-filter]").forEach(btn=>btn.onclick=()=>{taskFilter=btn.dataset.taskFilter;renderTasks()});
+$("taskSearch").addEventListener("input",event=>{taskQuery=event.target.value;renderTasks()});
+$("dayTaskAction").onclick=()=>{taskFilter="today";taskQuery="";$("taskSearch").value="";go("tasks")};
+function updateLiveDay(){
+ if(document.hidden||dashboardMode==="none")return;
+ const today=localDateKey(),changed=today!==lastDashboardDate;
+ if(changed||document.querySelector("#home.active"))renderDayOverview();
+ if(changed){renderTasks();renderCalendar()}
+}
+setInterval(updateLiveDay,15000);
+document.addEventListener("visibilitychange",updateLiveDay);
 let mailFolder="Inbox",mailPage=1,mailBusy=false,mailRecipients=[],mailCurrentId=null,mailSelectedFiles=[],mailActivity=[];
 let notificationEvents=[],notificationsBusy=false,quietUtcOffset=5;
-let calendarCursor=new Date();calendarCursor.setDate(1);
 let selectedCalendarDate=localDateKey();
-function renderCalendar(){
-const y=calendarCursor.getFullYear(),m=calendarCursor.getMonth(),first=new Date(y,m,1),offset=(first.getDay()+6)%7,daysInMonth=new Date(y,m+1,0).getDate();
-$("calendarMonth").textContent=new Intl.DateTimeFormat("ru-RU",{month:"long",year:"numeric"}).format(first);
-const weekdays=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];let html=weekdays.map(x=>'<div class="calendar-weekday">'+x+'</div>').join("");
-const eventDates=new Set((data.schedule||[]).filter(d=>(d.lessons||[]).length).map(d=>d.date));
-for(let i=0;i<Math.ceil((offset+daysInMonth)/7)*7;i++){const day=i-offset+1;if(day<1||day>daysInMonth){html+='<div class="calendar-day muted-day"></div>';continue}const date=y+"-"+String(m+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"),today=localDateKey();html+='<button class="calendar-day '+(date===today?"today ":"")+(date===selectedCalendarDate?"selected ":"")+(eventDates.has(date)?"has-event":"")+'" data-date="'+date+'">'+day+'</button>'}
-$("calendarGrid").innerHTML=html;$("calendarGrid").querySelectorAll("[data-date]").forEach(b=>b.onclick=()=>{selectedCalendarDate=b.dataset.date;renderCalendar()});
-const day=(data.schedule||[]).find(x=>x.date===selectedCalendarDate),tasks=(data.assignments||[]).filter(x=>x.dueDate===selectedCalendarDate);
-const lessons=(day?.lessons||[]).map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(x.startTime||"")+'–'+esc(x.endTime||"")+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");
-const taskHtml=tasks.map(x=>'<div class="notice-row"><div class="notice-icon">✓</div><div class="notice-copy"><div class="notice-title">'+esc(x.title||"Задание")+'</div><div class="notice-meta">'+esc(x.subject||"Домашнее задание")+'</div></div></div>').join("");
-$("calendarDetail").innerHTML='<div class="row-title">'+esc(dateLabel(selectedCalendarDate))+'</div>'+(lessons||taskHtml?lessons+taskHtml:'<div class="empty">На эту дату нет сохранённых пар и заданий</div>');
+let calendarCursor=new Date(selectedCalendarDate.slice(0,7)+"-01T00:00:00Z");
+function openCalendarDate(date){
+ if(!dayTools.validDate(date))return;
+ selectedCalendarDate=date;calendarCursor=new Date(date.slice(0,7)+"-01T00:00:00Z");go("calendar");
 }
-$("calendarPrev").onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()-1);renderCalendar()};
-$("calendarNext").onclick=()=>{calendarCursor.setMonth(calendarCursor.getMonth()+1);renderCalendar()};
+function renderCalendar(){
+ const y=calendarCursor.getUTCFullYear(),m=calendarCursor.getUTCMonth(),first=new Date(Date.UTC(y,m,1)),offset=(first.getUTCDay()+6)%7,daysInMonth=new Date(Date.UTC(y,m+1,0)).getUTCDate(),today=localDateKey();
+ setText("calendarMonth",new Intl.DateTimeFormat("ru-RU",{month:"long",year:"numeric",timeZone:"UTC"}).format(first));setText("calendarSource",scheduleSourceLabel());
+ const weekdays=["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];let html=weekdays.map(x=>'<div class="calendar-weekday">'+x+'</div>').join("");
+ const days=dayTools.normalizeSchedule(effectiveSchedule()),tasks=dayTools.taskList(personalTasks());
+ const lessonDates=new Set(days.filter(d=>d.lessons.length).map(d=>d.date)),taskDates=new Set(tasks.filter(t=>t.due&&!t.hasMark).map(t=>t.due));
+ for(let i=0;i<Math.ceil((offset+daysInMonth)/7)*7;i++){
+  const day=i-offset+1;if(day<1||day>daysInMonth){html+='<div class="calendar-day muted-day"></div>';continue}
+  const date=y+"-"+String(m+1).padStart(2,"0")+"-"+String(day).padStart(2,"0"),lessons=lessonDates.has(date),task=taskDates.has(date),selected=date===selectedCalendarDate;
+  html+='<button type="button" class="calendar-day '+(date===today?"today ":"")+(selected?"selected ":"")+(lessons?"has-event ":"")+(task?"has-task":"")+'" data-date="'+date+'" aria-pressed="'+selected+'" aria-label="'+esc(dateLabel(date)+(lessons?' · занятия':'')+(task?' · задания без оценки':''))+'">'+day+'</button>';
+ }
+ $("calendarGrid").innerHTML=html;$("calendarGrid").querySelectorAll("[data-date]").forEach(b=>b.onclick=()=>{selectedCalendarDate=b.dataset.date;renderCalendar()});
+ const day=dayTools.dayFor(days,selectedCalendarDate),dayTasks=tasks.filter(x=>x.due===selectedCalendarDate);
+ const lessons=day.lessons.map(x=>'<div class="lesson"><div class="row"><span class="time">'+esc(x.startTime||"Время не указано")+(x.endTime?'–'+esc(x.endTime):'')+'</span><span class="muted">ауд. '+esc(x.room||"—")+'</span></div><div class="subject">'+esc(x.subject||"Занятие")+'</div></div>').join("");
+ const taskHtml=dayTasks.map(x=>'<div class="notice-row"><div class="notice-icon">✓</div><div class="notice-copy"><div class="notice-title">'+esc(x.title||"Задание")+'</div><div class="notice-meta">'+esc(x.subject||"Домашнее задание")+(x.hasMark?' · Отметка: '+esc(x.mark):' · без оценки')+'</div></div></div>').join("");
+ $("calendarDetail").innerHTML='<div class="calendar-detail-head"><div class="row-title">'+esc(dateLabel(selectedCalendarDate))+'</div><span class="calendar-status status-'+esc(day.status)+'">'+esc(dayTools.statusLabel(day))+'</span></div>'+(lessons||'<div class="empty">'+(day.status==="unknown"?'Расписание на эту дату не подтверждено. Это не означает, что занятий нет.':esc(dayTools.statusLabel(day)))+'</div>')+(taskHtml?'<div class="calendar-tasks-title">Задания на эту дату</div>'+taskHtml:'');
+}
+function shiftCalendar(amount){
+ calendarCursor.setUTCMonth(calendarCursor.getUTCMonth()+amount);const month=calendarCursor.toISOString().slice(0,7),today=localDateKey();selectedCalendarDate=today.startsWith(month)?today:month+"-01";renderCalendar();
+}
+$("calendarPrev").onclick=()=>shiftCalendar(-1);$("calendarNext").onclick=()=>shiftCalendar(1);$("calendarToday").onclick=()=>openCalendarDate(localDateKey());
 async function notificationsRequest(action="list"){
 const response=await fetch("/api/miniapp/notifications",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg?.initData||"",action})});
 const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось загрузить уведомления");return result;
@@ -903,23 +1004,34 @@ async function groupScheduleRequest(action="get",group=""){
  const {response,result}=await launchRequest("/api/miniapp/group-schedule",{initData:tg?.initData||"",action,group});
  if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось загрузить расписание группы");return result;
 }
-async function loadGroupSchedule(action="get",group=""){
- const select=$("groupScheduleSelect"),meta=$("groupScheduleMeta");
+function loadGroupSchedule(action="get",group=""){
+ if(!groupLoadInFlight)groupLoadInFlight=loadGroupScheduleData(action,group).finally(()=>{groupLoadInFlight=null});
+ return groupLoadInFlight;
+}
+async function loadGroupScheduleData(action,group){
+ const select=$("groupScheduleSelect"),meta=$("groupScheduleMeta");if(select)select.disabled=true;
  try{
   const result=await groupScheduleRequest(action,group);
-  scheduleGroups=result.groups||[];selectedScheduleGroup=result.selectedGroup||null;groupScheduleDays=result.schedule||[];
-  if(select){select.innerHTML='<option value="">Выбери группу</option>'+scheduleGroups.map(g=>'<option value="'+esc(g.code)+'">МпК-'+esc(g.code)+' · '+g.course+' курс</option>').join("");select.value=selectedScheduleGroup?.code||""}
+  groupScheduleError=false;scheduleGroups=result.groups||[];selectedScheduleGroup=result.selectedGroup||null;groupScheduleDays=result.schedule||[];
+  if(select){select.innerHTML='<option value="" disabled>Выбери группу</option>'+scheduleGroups.map(g=>'<option value="'+esc(g.code)+'">МпК-'+esc(g.code)+' · '+g.course+' курс</option>').join("");select.value=selectedScheduleGroup?.code||""}
   if(meta)meta.textContent=selectedScheduleGroup?("МпК-"+selectedScheduleGroup.code+" · "+selectedScheduleGroup.specialty+" · "+(result.generatedAt?("Обновлено "+new Date(result.generatedAt).toLocaleString("ru-RU",{timeZone:"Asia/Yekaterinburg"})):"Дата обновления неизвестна")):"Выбери свою группу, чтобы увидеть пары и аудитории.";
-  scheduleWeekIndex=0;renderSchedule.initialized=false;renderSchedule();
- }catch(error){if(meta)meta.textContent=error.message;if($("scheduleList"))$("scheduleList").innerHTML='<div class="error">'+esc(error.message)+'</div>'}
+  scheduleWeekIndex=0;renderSchedule.initialized=false;renderSchedule();renderDayOverview();renderCalendar();
+ }catch(error){
+  groupScheduleError=true;if(select)select.value=selectedScheduleGroup?.code||"";
+  if(meta)meta.textContent=(selectedScheduleGroup?"Последние данные МпК-"+selectedScheduleGroup.code+" · ":"")+error.message;
+  if(selectedScheduleGroup&&groupScheduleDays.length)renderSchedule();else if($("scheduleList"))$("scheduleList").innerHTML='<div class="error">'+esc(error.message)+'</div>';
+  renderDayOverview();renderCalendar();
+ }finally{if(select)select.disabled=false}
 }
-$("groupScheduleSelect")?.addEventListener("change",event=>{const code=event.target.value;if(code)loadGroupSchedule("save",code);else{selectedScheduleGroup=null;groupScheduleDays=[];renderSchedule()}});
+$("groupScheduleSelect")?.addEventListener("change",event=>{const code=event.target.value;if(code)loadGroupSchedule("save",code)});
 function launchStage(message){window.dispatchEvent(new CustomEvent("istis-launch-stage",{detail:message}))}
 function setGuestLayout(guest){
+ dashboardMode=guest?"guest":"member";weekSignature="";dailyListSignature="";
  for(const id of ["scheduleCount","taskCount"])$(id).hidden=guest;
  for(const id of ["guestSchedule","guestConnect"])$(id).hidden=!guest;
  document.querySelectorAll("#home > .section-head,#home > .panel,#home > .grid,#home > .quick").forEach(el=>el.hidden=guest);
  if(guest&&$("edHome"))$("edHome").hidden=true;
+ if(guest)renderTasks();
 }
 $("guestConnect").onclick=()=>tg?.openTelegramLink?.("https://t.me/IstiS_DiaryBot?start=connect");
 let loadInFlight=null;

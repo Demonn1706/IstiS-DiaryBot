@@ -169,4 +169,48 @@ body{background:radial-gradient(ellipse 75% 290px at 85% 0%,#26435a78,transparen
  .hero{padding:24px}.grid{padding:9px 0}.stat{padding:15px 20px}.stat-label{min-height:0}.stat-value{font-size:34px}
  .tabbar{max-width:740px}.tab{font-size:11px}
 }
+/* Pulse: live lesson timing, compact day planner and assignment filters. */
+.hero-countdown{display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;margin-top:13px;padding:7px 10px;border-radius:10px;background:#0a1e2d80;border:1px solid #8debd931;color:#c1faee;font-size:12px;font-weight:650;line-height:1.35}
+.countdown-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#8debd9;box-shadow:0 0 0 3px #8debd923}
+.lesson-progress,.day-progress{height:5px;border-radius:99px;background:#06131e75;overflow:hidden;margin-top:12px}
+.lesson-progress>span,.day-progress>span{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#4fbaaa,#a3f4e4);transition:width .4s ease}
+.hero-countdown[hidden],.lesson-progress[hidden],.day-overview[hidden],.day-progress[hidden],.day-task-action[hidden]{display:none!important}
+.day-overview{padding:16px;margin:12px 0 0;border-radius:20px;background:var(--panel);border:1px solid var(--stroke);box-shadow:var(--shadow-soft)}
+.day-top{display:flex;justify-content:space-between;align-items:center;gap:9px;margin-bottom:12px}
+.day-top>div{min-width:0;flex:1}.day-title{font-size:17px;font-weight:760;letter-spacing:-.02em;color:var(--text);line-height:1.15}
+.day-source{color:var(--muted);font-size:11px;line-height:1.4;margin-top:4px;overflow-wrap:anywhere}
+.day-clock{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;color:#b9faeb;background:#1d3d45;border:1px solid #8debd932;border-radius:11px;padding:8px 10px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.day-clock:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.day-summary{display:flex;align-items:stretch;gap:10px;justify-content:space-between;padding:11px 0;border-top:1px solid #9bb5d01f}
+.day-summary>div{min-width:0;display:grid;align-content:center;gap:5px}
+.day-summary>div>strong{font-size:17px;font-weight:760;line-height:1.25;color:#eff8ff;overflow-wrap:anywhere}
+.day-summary>div>span{font-size:11px;line-height:1.45;color:var(--muted)}
+.day-summary>div>span:empty{display:none}
+.day-task-action{display:grid;grid-template-columns:1fr auto;align-content:center;text-align:left;gap:2px 6px;flex:0 0 auto;min-height:47px;max-width:43%;padding:8px 11px;background:#1b3444;border:1px solid #8debd933;border-radius:12px;color:#c4e6ec;font-size:11px;line-height:1.25}
+.day-task-action strong{font-size:16px;line-height:1.05;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums}
+.day-task-action span{grid-column:1/-1;color:var(--muted);font-size:10px;line-height:1.3}
+.day-progress{margin:0 0 13px;background:#263a4d}
+.day-week-title{font-size:12px;font-weight:700;margin:3px 0 9px;color:#d9e7f2}
+.day-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.day-cell{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#1a2c40;border:1px solid #7496b622;border-radius:11px;min-height:72px;padding:6px 1px;color:#b5c8dc;font-variant-numeric:tabular-nums;line-height:1.05}
+.day-cell>span{font-size:10px;font-weight:650;text-transform:capitalize}.day-cell>strong{font-size:17px;font-weight:760;color:#ecf5fc}.day-cell small{font-size:10px;font-weight:700;color:#9eb3c9}
+.day-cell.day-study small,.day-cell.day-shortened small{color:var(--accent)}.day-cell.day-holiday small{color:#a7d8ff}.day-cell.day-cancelled small{color:#ffabb9}.day-cell.day-free small{color:#c4cbd7}
+.day-cell.is-today{background:#1d4248;border-color:#8debd973;box-shadow:inset 0 1px #8debd91c}.day-cell.is-today>strong{color:var(--accent)}
+.day-cell:active{background:#244653;border-color:var(--accent);transform:scale(.97)}
+.day-legend{font-size:10px;line-height:1.35;color:var(--muted);margin:8px 0 0}
+.calendar-tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 9px}.calendar-tools .muted{min-width:0;overflow-wrap:anywhere;font-size:11px}
+#calendarToday{flex:none;border-radius:10px;background:#1e3c46;padding:9px 11px;color:var(--accent);border:1px solid #8debd93b;min-height:36px;font-weight:700}
+.calendar-day.has-task:before{content:"";position:absolute;bottom:5px;left:50%;width:4px;height:4px;background:#eac58b;border-radius:50%;transform:translateX(-50%)}
+.calendar-day.has-event.has-task:after{left:calc(50% - 4px)}.calendar-day.has-event.has-task:before{left:calc(50% + 4px)}.calendar-day.selected.has-task:before{background:#80551d}
+.calendar-legend{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0 0;color:var(--muted);font-size:10px}.calendar-legend span{display:inline-flex;align-items:center;gap:5px}.calendar-legend span:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent)}.calendar-legend span+span:before{background:#eac58b}
+.calendar-detail-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;margin-bottom:10px}
+.calendar-status{font-size:11px;font-weight:650;padding:6px 9px;max-width:100%;color:#aac0d7;background:#1c3043;border:1px solid #7e9cbb26;border-radius:9px;line-height:1.35}
+.calendar-status.status-study,.calendar-status.status-shortened{color:var(--accent);background:#193c3f}.calendar-status.status-holiday{color:#aedaff}.calendar-status.status-cancelled{color:#ffabb9}
+.calendar-tasks-title{font-size:13px;font-weight:700;margin:15px 0 4px;color:#e1edf9}
+.task-controls{padding:12px}.task-search{display:flex;align-items:center;gap:9px;border:1px solid #8daac335;background:#0d1b2a;border-radius:12px;padding:0 12px;min-height:46px;color:var(--muted)}
+.task-search svg{width:19px;height:19px;flex:none;color:var(--accent)}.task-search input{font:inherit;font-size:16px;background:transparent;outline:0;border:0;color:var(--text);width:100%;min-width:0;min-height:44px;padding:9px 0}.task-search input::placeholder{font-size:13px;color:var(--muted)}.task-search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px #8debd91d}
+.task-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}.task-filters button{min-width:0;min-height:42px;padding:8px 4px;background:#1a2d41;border:1px solid #8daac329;border-radius:10px;color:#b9c9dc;font-size:11px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}.task-filters button[aria-pressed=true]{background:#24464d;color:var(--accent);border-color:#8debd94d}
+.task-result{margin:11px 2px 0;font-size:11px}.task-list{padding:5px 14px}.task-entry{border-bottom:1px solid #9bb5d01f;padding:0}.task-entry:last-child{border-bottom:0}.task-entry summary{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none;padding:15px 0}.task-entry summary::-webkit-details-marker{display:none}.task-static{padding:15px 0}.task-main{min-width:0;flex:1}.task-title{font-size:14px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}.task-subject{font-size:12px;color:var(--muted);margin:5px 0 8px;line-height:1.4;overflow-wrap:anywhere}.task-tags{display:flex;gap:5px;flex-wrap:wrap}.task-tags>span{font-size:10px;font-weight:650;border-radius:8px;padding:5px 7px;background:#1f3448;border:1px solid #8daac324;color:#c2d4e5;overflow-wrap:anywhere}.task-tags .due-today{color:#ffe0a2;background:#493c2d;border-color:#eac58b45}.task-tags .due-past{color:#ffbec7;background:#412e3c;border-color:#ffa0ad35}.task-tags .due-tomorrow{color:#b4f5e6;background:#1d3c40;border-color:#8debd93a}.task-chevron{font-size:21px;color:var(--accent);flex:none}.task-entry[open] .task-chevron{transform:rotate(90deg)}.task-detail{background:#0e1c2b;border:1px solid #8daac324;border-radius:12px;padding:12px;margin:0 0 13px;overflow-wrap:anywhere}.task-description{white-space:pre-wrap;line-height:1.55;font-size:13px;color:#e3edf8}.task-detail>.muted{margin:7px 0 0;line-height:1.5}
+@media(max-width:374px){.day-overview{padding:12px}.day-week{gap:3px}.day-cell{min-height:66px;border-radius:9px}.day-cell>span,.day-cell small{font-size:9px}.day-cell>strong{font-size:16px}.day-clock{font-size:11px;padding:7px 8px}.day-summary>div>strong{font-size:15px}.day-task-action{padding:7px 8px}.task-filters button{font-size:10px}}
+@media(min-width:680px){.day-overview{padding:19px}.day-week{gap:9px}.day-cell{min-height:80px}.task-filters{grid-template-columns:repeat(6,minmax(0,1fr))}}
 `;

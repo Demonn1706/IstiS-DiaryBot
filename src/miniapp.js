@@ -2,7 +2,6 @@ export const MINI_APP_HTML = String.raw`<!doctype html>
 <html lang="ru"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#071323"><title>ISTIS</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#090d16;--panel:#111827;--panel2:#151e2e;--line:#253247;--text:#f4f7fc;--muted:#8795aa;--blue:#79a9ff;--blue2:#3e78d8;--green:#69d6a5;--red:#ff7f8e;--gold:#e5bd75}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif}body{padding:env(safe-area-inset-top) 0 calc(82px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 85% -8%,#203b66 0,transparent 36%),var(--bg)}
@@ -453,9 +452,61 @@ body{padding-top:0;padding-bottom:calc(78px + var(--ui-bottom-safe));-webkit-tex
  .tab{font-size:11px;gap:4px}
 }
 @media(prefers-reduced-motion:reduce){.quick-card:active,.tab:active{transform:none}}
-</style></head>
-<body><main class="app">
-<header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник">↻</button><div class="avatar" id="avatar">I</div></div></header>
+
+/* ISTIS Motion — lightweight, one-shot animations, including Telegram mobile. */
+#launchIntro[hidden]{display:none!important}
+#launchIntro{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;overflow:hidden;padding:max(24px,env(safe-area-inset-top,0px)) 24px max(24px,var(--ui-bottom-safe,0px));background:radial-gradient(ellipse at 50% 33%,#244b7e 0%,#102743 32%,#071323 70%);opacity:1;transition:opacity .28s cubic-bezier(.2,.8,.2,1);touch-action:manipulation}
+#launchIntro.is-leaving{opacity:0;pointer-events:none}
+body.intro-active{overflow:hidden}
+.intro-content{display:flex;flex-direction:column;align-items:center;width:min(100%,290px);text-align:center;gap:0}
+.intro-emblem{position:relative;width:104px;height:104px;display:grid;place-items:center;margin-bottom:26px}
+.intro-ring{position:absolute;inset:0;border:1px solid #8ebeff42;border-top:2px solid #b9dfff;border-right-color:#8ebeff8a;border-radius:32px;animation:introOrbit 2.4s linear infinite}
+.intro-ring:after{content:"";position:absolute;inset:8px;border:1px solid #9ed1ff26;border-radius:26px}
+.intro-logo{display:grid;place-items:center;width:78px;height:78px;border:1px solid #b3d9ff55;border-radius:24px;background:linear-gradient(145deg,#345f96,#172f50);box-shadow:0 12px 35px #06142688,inset 0 1px #ffffff38}
+.intro-logo svg{width:46px;height:46px}
+.intro-wordmark{font-size:30px;font-weight:850;letter-spacing:.23em;line-height:1.2;margin-left:.23em}
+.intro-subtitle{font-size:13px;font-weight:500;letter-spacing:.02em;color:#a8c1df;margin:7px 0 32px}
+.intro-track{height:4px;width:144px;border-radius:999px;background:#a2c6ec22;overflow:hidden}
+.intro-track:after{content:"";display:block;width:45%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4c89e1,#b6e5ff);animation:introProgress 1.15s ease-in-out infinite}
+.intro-status{font-size:12px;color:#c0d3eb;margin:16px 0 6px;min-height:17px}
+.intro-skip{background:transparent;color:#a7c3e3;font-size:12px;padding:12px 16px;min-height:44px;border-radius:12px}
+.intro-skip:active{background:#a3caff16}
+#refreshBtn.loading{animation:none}
+.refresh-glyph{display:inline-block}
+#refreshBtn.loading .refresh-glyph{animation:spin .85s linear infinite}
+@keyframes introOrbit{to{transform:rotate(360deg)}}
+@keyframes introProgress{from{transform:translateX(-110%)}to{transform:translateX(325%)}}
+@keyframes introAppear{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes motionScreen{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes motionItem{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes motionBarX{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes motionBarY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@keyframes motionTab{from{transform:scale(.88)}to{transform:scale(1)}}
+@media(prefers-reduced-motion:no-preference){
+ .intro-content{animation:introAppear .4s cubic-bezier(.2,.8,.2,1) both}
+ body.intro-active .screen.active{animation:none!important}
+ body:not(.intro-active) .screen.active{animation:motionScreen .23s cubic-bezier(.2,.8,.2,1) backwards!important}
+ body:not(.intro-active) .screen.active .quick-card,body:not(.intro-active) .screen.active .stat,body:not(.intro-active) .screen.active .hero{animation:motionItem .24s cubic-bezier(.2,.8,.2,1) backwards!important}
+ body:not(.intro-active) .screen.active .quick-card:nth-child(2n),body:not(.intro-active) .screen.active .stat:nth-child(2){animation-delay:.045s!important}
+ body:not(.intro-active) .screen.active .quick-card:nth-child(n+5){animation-delay:.09s!important}
+ body:not(.intro-active) .screen.active .item:nth-child(-n+5),body:not(.intro-active) .screen.active .lesson:nth-child(-n+5),body:not(.intro-active) .screen.active .mail-row:nth-child(-n+5),body:not(.intro-active) .screen.active .notice-row:nth-child(-n+5),body:not(.intro-active) .screen.active .bubble:last-child,body:not(.intro-active) .screen.active .panel:not([hidden]),body:not(.intro-active) .screen.active .schedule-day-card:nth-child(-n+5),body:not(.intro-active) .screen.active .empty,body:not(.intro-active) .screen.active .error{animation:motionItem .2s ease-out backwards!important}
+ .tab.active .ico{animation:motionTab .2s ease-out}
+ .screen.active #subjectStats [style*="width:"][style*="linear-gradient"],.screen.active #gradeDistribution [style*="width:"][style*="background:"]{transform-origin:left center;animation:motionBarX .52s cubic-bezier(.2,.8,.2,1) both}
+ .screen.active #gradeTrend [style*="height:"][style*="linear-gradient"]{transform-origin:center bottom;animation:motionBarY .52s cubic-bezier(.2,.8,.2,1) both}
+ .ed[open],#edHome:not([hidden]),#mailDetail:not([hidden]),#mailCompose:not([hidden]){animation:motionItem .22s ease-out backwards}
+}
+@media(prefers-reduced-motion:reduce){#launchIntro,#launchIntro *{animation:none!important;transition:none!important}.intro-track:after{width:100%;animation:none!important;opacity:.65}}
+</style><noscript><style>#launchIntro{display:none!important}</style></noscript></head>
+<body><div id="launchIntro" aria-label="Запуск ISTIS">
+ <div class="intro-content">
+  <div class="intro-emblem" aria-hidden="true"><div class="intro-ring"></div><div class="intro-logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div></div>
+  <div class="intro-wordmark">ISTIS</div><div class="intro-subtitle">Твой учебный помощник</div>
+  <div class="intro-track" aria-hidden="true"></div><p class="intro-status" id="introStatus" role="status" aria-live="polite">Запускаем приложение…</p>
+  <button class="intro-skip" id="introSkip" type="button">Продолжить</button>
+ </div>
+</div>
+<main class="app">
+<header class="top"><div class="brand"><div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M7 8.5 16 4l9 4.5v15L16 28l-9-4.5v-15Z" stroke="#b9d2ff" stroke-width="1.5"/><path d="M12 11h8M16 11v11M12 22h8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div><div><div class="wordmark">ISTIS</div><div class="sub">STUDENT SPACE</div></div></div><div style="display:flex;align-items:center;gap:9px"><button class="refresh-btn" id="refreshBtn" aria-label="Обновить дневник"><span class="refresh-glyph" aria-hidden="true">↻</span></button><div class="avatar" id="avatar">I</div></div></header>
 <section id="home" class="screen active"><p class="greeting" id="greeting">ТВОЁ УЧЕБНОЕ ПРОСТРАНСТВО</p><h1 class="heading" id="welcome">Добро пожаловать</h1>
 <div class="hero"><div class="hero-label" id="heroLabel">БЛИЖАЙШАЯ ПАРА</div><div class="hero-main" id="nextTitle">Загружаем расписание</div><div class="hero-meta" id="nextMeta">Секунду, получаем данные дневника</div><div class="hero-foot"><span class="pill" id="scheduleCount">Расписание</span><span class="pill" id="taskCount">Задания</span></div></div>
 <div class="section-head"><div class="section-title">Успеваемость</div><button class="section-link" data-go="grades">Все оценки →</button></div>
@@ -508,6 +559,28 @@ body{padding-top:0;padding-bottom:calc(78px + var(--ui-bottom-safe));-webkit-tex
 <button type="button" class="tab" data-tab="notifications" aria-label="Уведомления"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 5-2 6-2 8h16c0-2-2-3-2-8M10 19a2 2 0 0 0 4 0"/></svg></span><span class="tab-label">События</span></button>
 <button type="button" class="tab" data-tab="profile" aria-label="Профиль"><span class="ico"><svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20v-1.5a6.5 6.5 0 0 1 6.5-6.5h2a6.5 6.5 0 0 1 6.5 6.5V20"/></svg></span><span class="tab-label">Профиль</span></button>
 </div></nav>
+<script>
+(()=>{
+ const intro=document.getElementById("launchIntro"), status=document.getElementById("introStatus");
+ const roots=[...document.querySelectorAll("main.app,nav.tabs")];
+ const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+ const started=Date.now();let closed=false,finishTimer=0;
+ document.body.classList.add("intro-active");roots.forEach(el=>el.inert=true);
+ function close(){
+  if(closed)return;closed=true;clearTimeout(watchdog);clearTimeout(finishTimer);
+  document.body.classList.remove("intro-active");roots.forEach(el=>el.inert=false);
+  intro.classList.add("is-leaving");intro.inert=true;
+  if(reduce)intro.hidden=true;else setTimeout(()=>intro.hidden=true,300);
+ }
+ const watchdog=setTimeout(close,5000);
+ document.getElementById("introSkip").addEventListener("click",close);
+ window.addEventListener("istis-launch-stage",event=>{if(!closed)status.textContent=event.detail});
+ window.addEventListener("istis-launch-finished",()=>{
+  if(closed)return;finishTimer=setTimeout(close,reduce?0:Math.max(0,420-(Date.now()-started)));
+ },{once:true});
+})();
+</script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script>
 (function(){
 const tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
@@ -811,10 +884,21 @@ if(aiBusy)return;
 try{const result=await aiRequest({action:"clear"});aiMessages=result.messages||[];renderAI()}
 catch(e){const err=document.createElement("div");err.className="error";err.textContent=e.message;$("chatLog").appendChild(err)}
 });
-$("refreshBtn").addEventListener("click",async()=>{const btn=$("refreshBtn");btn.disabled=true;btn.textContent="…";await load();btn.disabled=false;btn.textContent="↻";if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success")});
+$("refreshBtn").addEventListener("click",async()=>{
+ const btn=$("refreshBtn");btn.disabled=true;btn.classList.add("loading");btn.setAttribute("aria-busy","true");
+ try{const ok=await load();tg?.HapticFeedback?.notificationOccurred?.(ok?"success":"error")}
+ finally{btn.disabled=false;btn.classList.remove("loading");btn.removeAttribute("aria-busy")}
+});
+// Bound startup requests so a stalled connection cannot leave loading indefinitely.
+async function launchRequest(url,body){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+ try{const response=await fetch(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body),signal:controller.signal});return {response,result:await response.json()}}
+ catch(error){if(controller.signal.aborted)throw new Error("Сервер долго не отвечает. Попробуй обновить данные.");throw error}
+ finally{clearTimeout(timer)}
+}
 async function groupScheduleRequest(action="get",group=""){
- const response=await fetch("/api/miniapp/group-schedule",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg?.initData||"",action,group})});
- const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось загрузить расписание группы");return result;
+ const {response,result}=await launchRequest("/api/miniapp/group-schedule",{initData:tg?.initData||"",action,group});
+ if(!response.ok||!result.ok)throw new Error(result.error||"Не удалось загрузить расписание группы");return result;
 }
 async function loadGroupSchedule(action="get",group=""){
  const select=$("groupScheduleSelect"),meta=$("groupScheduleMeta");
@@ -827,9 +911,16 @@ async function loadGroupSchedule(action="get",group=""){
  }catch(error){if(meta)meta.textContent=error.message;if($("scheduleList"))$("scheduleList").innerHTML='<div class="error">'+esc(error.message)+'</div>'}
 }
 $("groupScheduleSelect")?.addEventListener("change",event=>{const code=event.target.value;if(code)loadGroupSchedule("save",code);else{selectedScheduleGroup=null;groupScheduleDays=[];renderSchedule()}});
-async function load(){
-if(!tg||!tg.initData){$("homeLessons").innerHTML='<div class="error">Открой приложение через кнопку ISTIS в Telegram, чтобы загрузить личный дневник.</div>';return}
-try{const r=await fetch("/api/miniapp/data",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({initData:tg.initData})});const j=await r.json();if(r.status===404){
+function launchStage(message){window.dispatchEvent(new CustomEvent("istis-launch-stage",{detail:message}))}
+let loadInFlight=null;
+function load(initial=false){
+ if(!loadInFlight)loadInFlight=loadData(initial).finally(()=>{loadInFlight=null});
+ return loadInFlight;
+}
+async function loadData(initial){
+if(initial)launchStage("Получаем данные дневника…");
+if(!tg||!tg.initData){$("nextTitle").textContent="Открой ISTIS в Telegram";$("nextMeta").textContent="Так мы сможем загрузить твой дневник.";$("homeLessons").innerHTML='<div class="error">Открой приложение через кнопку ISTIS в Telegram, чтобы загрузить личный дневник.</div>';return false}
+try{const {response:r,result:j}=await launchRequest("/api/miniapp/data",{initData:tg.initData});if(r.status===404){
   $("heroLabel").textContent="РАСПИСАНИЕ БЕЗ ВХОДА";
   $("nextTitle").textContent="Выбери группу";
   $("nextMeta").textContent="Для просмотра расписания подключать NetCity не нужно.";
@@ -838,9 +929,9 @@ try{const r=await fetch("/api/miniapp/data",{method:"POST",headers:{"content-typ
   $("guestSchedule").onclick=()=>go("schedule");
   $("guestConnect").onclick=()=>tg.openTelegramLink("https://t.me/IstiS_DiaryBot?start=connect");
   document.querySelectorAll("#home > .section-head,#home > .panel,#home > .grid,#home > .quick").forEach(el=>el.hidden=true);
-  await loadGroupSchedule();return;
-}if(!r.ok||!j.ok)throw new Error(j.error||"Не удалось загрузить дневник");Object.assign(data,j.snapshot||{});await loadGroupSchedule();const u=j.user||{};$("avatar").textContent=(u.firstName||"I").slice(0,1).toUpperCase();$("profileName").textContent=[u.firstName,u.lastName].filter(Boolean).join(" ")||u.username||"Пользователь";$("profileId").textContent=u.id||"—";$("profileSchool").textContent=u.schoolId?"ID "+u.schoolId:"—";$("profileStatus").textContent=u.monitoringActive?"Активен":(u.hasCredentials?"Приостановлен":"Не подключён");$("profileStatus").style.color=u.monitoringActive?"var(--green)":"var(--gold)";$("profileLastCheck").textContent=u.lastCheckedAt?new Date(u.lastCheckedAt).toLocaleString("ru-RU"):"Пока нет данных";render();window.dispatchEvent(new CustomEvent("istis-ready",{detail:j}))}catch(e){$("homeLessons").innerHTML='<div class="error">'+esc(e.message)+'</div>'}
+  if(initial)launchStage("Загружаем расписание…");await loadGroupSchedule();return true;
+}if(!r.ok||!j.ok)throw new Error(j.error||"Не удалось загрузить дневник");Object.assign(data,j.snapshot||{});if(initial)launchStage("Загружаем расписание…");await loadGroupSchedule();const u=j.user||{};$("avatar").textContent=(u.firstName||"I").slice(0,1).toUpperCase();$("profileName").textContent=[u.firstName,u.lastName].filter(Boolean).join(" ")||u.username||"Пользователь";$("profileId").textContent=u.id||"—";$("profileSchool").textContent=u.schoolId?"ID "+u.schoolId:"—";$("profileStatus").textContent=u.monitoringActive?"Активен":(u.hasCredentials?"Приостановлен":"Не подключён");$("profileStatus").style.color=u.monitoringActive?"var(--green)":"var(--gold)";$("profileLastCheck").textContent=u.lastCheckedAt?new Date(u.lastCheckedAt).toLocaleString("ru-RU"):"Пока нет данных";render();window.dispatchEvent(new CustomEvent("istis-ready",{detail:j}));return true}catch(e){if(initial){$("nextTitle").textContent="Не удалось загрузить данные";$("nextMeta").textContent="Проверь подключение и нажми кнопку обновления."}$("homeLessons").innerHTML='<div class="error">'+esc(e.message)+'</div>';return false}
 }
-load();
+load(true).finally(()=>window.dispatchEvent(new Event("istis-launch-finished")));
 })();
 </script></body></html>`;

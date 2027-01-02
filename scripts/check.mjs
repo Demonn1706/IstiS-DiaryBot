@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import vm from "node:vm";
 import assert from "node:assert/strict";
+import { MINI_APP_HTML } from "../src/miniapp.js";
 
-const moduleFiles = ["src/index.js", "src/netcity.js", "src/miniapp.js", "src/push.js"];
+const moduleFiles = ["src/index.js", "src/netcity.js", "src/miniapp.js", "src/push.js", "src/day-overview.js", "src/design-system.js"];
 for (const file of moduleFiles) {
   const result = spawnSync(process.execPath, ["--check", file], { encoding: "utf8" });
   if (result.status !== 0) {
@@ -14,7 +15,7 @@ for (const file of moduleFiles) {
 }
 
 for (const file of ["src/index.js", "src/miniapp.js"]) {
-  const source = readFileSync(file, "utf8");
+  const source = file === "src/miniapp.js" ? MINI_APP_HTML : readFileSync(file, "utf8");
   const scripts = [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
   assert.ok(scripts.length > 0, `No embedded browser script found in ${file}`);
   scripts.forEach((match, index) => {
@@ -23,11 +24,8 @@ for (const file of ["src/index.js", "src/miniapp.js"]) {
   console.log(`✓ Embedded browser scripts: ${file} (${scripts.length})`);
 }
 
-const miniapp = readFileSync("src/miniapp.js", "utf8");
-const renderStart = miniapp.indexOf("function render(){");
-assert.notEqual(renderStart, -1, "Mini App render() function is missing");
-const lessonsDeclaration = miniapp.indexOf("const lessons=[]", renderStart);
-const scheduleCount = miniapp.indexOf('$("scheduleCount")', renderStart);
-assert.ok(lessonsDeclaration >= 0 && scheduleCount >= 0 && lessonsDeclaration < scheduleCount,
-  "Regression: lessons must be initialized before scheduleCount reads lessons.length");
+const miniapp=MINI_APP_HTML;
+assert.match(miniapp,/function renderDayOverview\(\)/);
+assert.match(miniapp,/const now=Date.now\(\),model=dayTools.overview\(effectiveSchedule\(\),personalTasks\(\),now\)/);
+assert.match(miniapp,/setText\("scheduleCount","Пар: "\+model.lessonsTotal\)/);
 console.log("✓ Mini App timetable initialization regression check");

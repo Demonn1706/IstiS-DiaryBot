@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import vm from "node:vm";
 import worker from "../src/index.js";
+import { createDayTools } from "../src/day-overview.js";
 import { MINI_APP_HTML } from "../src/miniapp.js";
 
 test("authenticated Mini App calendar includes holiday and unknown days with no fabricated lessons", async t => {
@@ -44,6 +45,8 @@ test("authenticated Mini App calendar includes holiday and unknown days with no 
   const context = vm.createContext({
     selectedScheduleGroup: result.selectedGroup,
     groupScheduleDays: result.schedule,
+    effectiveSchedule: () => result.schedule,
+    dayTools: createDayTools(),
     scheduleWeekIndex: 0,
     data: {},
     $: key => { if(!elements.has(key)) elements.set(key,{style:{}}); return elements.get(key); },
